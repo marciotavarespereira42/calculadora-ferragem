@@ -972,7 +972,7 @@ const DICAS = [
   [/^Espaçamento da malha/, 'Malha da sapata fora do espaçamento usual (10 a 20 cm).', 'Ajuste o espaçamento ou a bitola.'],
   [/^Sapata rígida/, 'Sapata flexível: o modelo de cálculo usado aqui vale só para sapata rígida.', 'Aumente a altura até h ≥ (A − a0)/3.']
 ];
-function addDicas(R) { (R.checks || []).forEach(c => { if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ') }) }
+function addDicas(R) { (R.checks || []).forEach(c => { if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ').replace(/ entre (mínimo )?(-?[\d.,]+) e (máximo )?/, ' fora do intervalo de $1$2 a $3') }) }
 E.addDicas = addDicas;
 
 function statusOf(ch) { return ch.some(c => c.st === 'fail') ? 'fail' : ch.some(c => c.st === 'out') ? 'out' : ch.some(c => c.st === 'pend') ? 'pend' : 'ok' }

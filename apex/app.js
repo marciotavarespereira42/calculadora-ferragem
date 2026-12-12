@@ -266,12 +266,12 @@ function planInner(o, G, hot) {
   const px = x => x0 + x * sc, py = y => y0 + h - y * sc, isHot = (ax, k) => hot && hot.ax === ax && hot.k === k;
   let s = '';
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = px(g.gx[i]), y = py(g.gy[j + 1]), lw = (g.gx[i + 1] - g.gx[i]) * sc, lh = (g.gy[j + 1] - g.gy[j]) * sc; s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/><text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle" class="mut">L${j * nx + i + 1}</text>` }
-  o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5, mov = v.dirX ? v.k > 0 && v.k < ny : v.k > 0 && v.k < nx, ax = v.dirX ? 'y' : 'x', hc = isHot(ax, v.k) ? ' hot' : '';
+  o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5, mov = v.dirX ? v.k > 0 && v.k < ny : v.k > 0 && v.k < nx, ax = v.dirX ? 'y' : 'x', hc = isHot(ax, v.k) ? ' hot' : '', wc = worstCls(v.res);
     const L = v.dirX ? `x1="${x0}" x2="${x0 + w}" y1="${py(g.gy[v.k])}" y2="${py(g.gy[v.k])}"` : `y1="${y0}" y2="${y0 + h}" x1="${px(g.gx[v.k])}" x2="${px(g.gx[v.k])}"`;
-    s += `<line ${L} class="pl-v${hc}" stroke="var(--acc)" stroke-width="${sw}"/>`;
-    if (mov) s += `<line ${L} class="pl-hit" data-ln="${ax}:${v.k}" stroke="transparent" stroke-width="22"><title>${v.nome}: arraste para mudar o vão</title></line>` });
+    s += `<line ${L} class="pl-v${hc}" stroke="${SVC[wc] || 'var(--acc)'}" stroke-width="${sw}"/>`;
+    s += `<line ${L} class="pl-hit" data-el="${v.nome}"${mov ? ` data-ln="${ax}:${v.k}"` : ''} stroke="transparent" stroke-width="22"><title>${v.nome}${mov ? ': arraste para mudar o vão, toque para ver o diagnóstico' : ': toque para ver o diagnóstico'}</title></line>` });
   (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number), x = px(g.gx[i]), y = py(g.gy[j]), on = planSel === k; s += `<circle cx="${x}" cy="${y}" r="9" fill="${on ? '#2f6bff33' : 'none'}" stroke="${on ? '#2f6bff' : 'var(--ink)'}" stroke-dasharray="3 2"/><text x="${x + 11}" y="${y + 14}" style="font-size:10px" class="mut">vão livre</text><circle cx="${x}" cy="${y}" r="17" fill="transparent" data-n="${k}" class="pl-hit"/>` });
-  o.pilares.forEach(P => { const k = P.i + ',' + P.j, x = px(g.gx[P.i]), y = py(g.gy[P.j]), on = planSel === k; s += `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${on ? '#2f6bff' : 'var(--ink)'}"${on ? ' stroke="#2f6bff" stroke-width="6" stroke-opacity=".35"' : ''}/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text><rect x="${x - 17}" y="${y - 17}" width="34" height="34" fill="transparent" data-n="${k}" class="pl-hit"><title>${P.nome}</title></rect>` });
+  o.pilares.forEach(P => { const k = P.i + ',' + P.j, x = px(g.gx[P.i]), y = py(g.gy[P.j]), on = planSel === k, pc = [worstCls(P.res), worstCls(P.sap)].includes('fail') ? 'fail' : [worstCls(P.res), worstCls(P.sap)].includes('warn') ? 'warn' : ''; s += `${pc ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" fill="none" stroke="${SVC[pc]}" stroke-width="3"/>` : ''}<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${on ? '#2f6bff' : 'var(--ink)'}"${on ? ' stroke="#2f6bff" stroke-width="6" stroke-opacity=".35"' : ''}/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text><rect x="${x - 17}" y="${y - 17}" width="34" height="34" fill="transparent" data-n="${k}" class="pl-hit"><title>${P.nome}</title></rect>` });
   const pill = (cx, cy, t, attr, hc, rot) => { const tw = t.length * 6.6 + 10; return `<g ${attr} class="pl-cota${hc ? ' hot' : ''}"${rot ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}><rect x="${cx - tw / 2}" y="${cy - 9}" width="${tw}" height="18" rx="5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle">${t}</text></g>` };
   for (let i = 0; i < nx; i++) { const a = px(g.gx[i]), b = px(g.gx[i + 1]), hc = hot && hot.ax === 'x' && (i === hot.k - 1 || i === hot.k); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/>` + pill((a + b) / 2, y0 - 24, fmtF(g.gx[i + 1] - g.gx[i], 2), `data-cx="${i}"`, hc) }
   for (let j = 0; j < ny; j++) { const a = py(g.gy[j]), b = py(g.gy[j + 1]), xm = x0 - 14, hc = hot && hot.ax === 'y' && (j === hot.k - 1 || j === hot.k); s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/>` + pill(xm - 10, (a + b) / 2, fmtF(g.gy[j + 1] - g.gy[j], 2), `data-cy="${j}"`, hc, true) }
@@ -280,7 +280,7 @@ function planInner(o, G, hot) {
 }
 function plantaObra(o) {
   const P = planInner(o, o.grid, null);
-  return `<div class="fig plan"><h4>Planta de formas: pilares, vigas (laranja) e lajes</h4><p class="muted" style="margin:0 0 6px">Arraste um pilar ou uma viga interna para mudar o vão. Toque numa cota para digitar a medida. Tudo recalcula e o 3D acompanha.</p><svg class="dg" id="plansvg" viewBox="${P.vb}" role="img" aria-label="Planta da obra editável">${P.s}</svg><div id="plsel">${planSelHTML(o)}</div>${vaosHTML(o)}</div>`;
+  return `<div class="fig plan"><h4>Planta de formas: pilares, vigas e lajes</h4><p class="muted" style="margin:0 0 6px">Arraste um pilar ou uma viga interna para mudar o vão. Toque numa viga para ver o diagnóstico, ou numa cota para digitar a medida. Tudo recalcula e o 3D acompanha.</p><svg class="dg" id="plansvg" viewBox="${P.vb}" role="img" aria-label="Planta da obra editável">${P.s}</svg>${legendSV}<div id="plsel">${planSelHTML(o)}</div>${vaosHTML(o)}</div>`;
 }
 function planSelHTML(o) {
   if (!planSel) return '';
@@ -302,24 +302,27 @@ function bindPlan() {
   const can = (ax, k) => k > 0 && k < (ax === 'x' ? g.nx : g.ny);
   const place = (ax, k, val) => { const arr = ax === 'x' ? G.gx : G.gy, lo = arr[k - 1] + 1, hi = arr[k + 1] - 1; if (hi < lo) return false; arr[k] = +Math.min(hi, Math.max(lo, Math.round(val * 20) / 20)).toFixed(3); return true };
   svg.addEventListener('pointerdown', ev => {
-    const t = ev.target.closest('[data-n],[data-ln]'); if (!t) return;
+    const t = ev.target.closest('[data-n],[data-ln],[data-el]'); if (!t) return;
     const q = toSvg(ev);
+    if (!t.dataset.n && !t.dataset.ln) { drag = { el: t.dataset.el, cx: ev.clientX, cy: ev.clientY, ax: 'n', q }; ev.preventDefault(); return }
     if (t.dataset.n) { const [i, j] = t.dataset.n.split(',').map(Number); drag = { n: t.dataset.n, i, j, q, cx: ev.clientX, cy: ev.clientY, ax: null } }
-    else { const [ax, k] = t.dataset.ln.split(':'); drag = { ax, k: +k, line: 1, q, cx: ev.clientX, cy: ev.clientY } ; drag.v0 = (ax === 'x' ? G.gx : G.gy)[drag.k] }
+    else { const [ax, k] = t.dataset.ln.split(':'); drag = { ax, k: +k, line: 1, q, cx: ev.clientX, cy: ev.clientY, el: t.dataset.el }; drag.v0 = (ax === 'x' ? G.gx : G.gy)[drag.k] }
     try { svg.setPointerCapture(ev.pointerId) } catch (e) { }
     ev.preventDefault();
   });
   svg.addEventListener('pointermove', ev => {
     if (!drag) return; const q = toSvg(ev), dx = (q.x - drag.q.x) / sc, dy = -(q.y - drag.q.y) / sc;
     if (!drag.ax || (drag.n && !drag.k && drag.k !== 0)) {
-      if (Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 6) return;
+      if (Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 6) return; drag.far = 1;
       if (drag.n) { const wantX = Math.abs(dx) >= Math.abs(dy); drag.ax = wantX ? (can('x', drag.i) ? 'x' : can('y', drag.j) ? 'y' : 'n') : (can('y', drag.j) ? 'y' : can('x', drag.i) ? 'x' : 'n'); drag.k = drag.ax === 'x' ? drag.i : drag.j; drag.v0 = drag.ax === 'x' ? G.gx[drag.i] : G.gy[drag.j] }
     }
     if (drag.ax === 'n') return;
+    if (drag.line && !drag.far) { if (Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 6) return; drag.far = 1 }
     if (place(drag.ax, drag.k, drag.v0 + (drag.ax === 'x' ? dx : dy))) { drag.moved = true; redraw({ ax: drag.ax, k: drag.k }) }
   });
   const up = () => {
     if (!drag) return; const d = drag; drag = null;
+    if (d.el && !d.moved && !(d.n)) { if (d.ax === 'n' || !d.far) { S.armOpen = false; openOd(d.el); $('odet').scrollIntoView({ block: 'start' }); return } }
     const changed = G.gx.some((v, i) => v !== g.gx[i]) || G.gy.some((v, i) => v !== g.gy[i]);
     if (d.moved && changed) { commitMalha({ gx: G.gx.slice(), gy: G.gy.slice(), rem: g.rem.slice() }, { planSel: d.n || planSel, sel: d.n }); return }
     redraw(null);
@@ -339,11 +342,13 @@ function loadThree() {
   three.catch(() => { three = null });
   return three;
 }
+const TINT = { ok: 0xa7dcb3, warn: 0xffd65c, fail: 0xff6b5e, out: 0xb0b8c0, pend: 0xe8c27a }, TINTO = { ok: 0x3fae6a, warn: 0xf2b705, fail: 0xe0352b, out: 0x8a949e, pend: 0xc9922e };
 function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z largura
   const B = [], R = [], add = (p, s, col, op = .35, frus, tag) => B.push({ p, s, col, op, frus, tag }), bar = (pts, phi, col) => R.push({ pts, r: Math.max(phi / 1400, .003), col });
   if (tipo === 'viga') {
     const p = r.inp, b = p.b / 100, h = p.h / 100, L = r.fr.Ltot, c = (p.c ?? M.CAA[p.caa].vp) / 100, t = r.est.phit / 1000;
     add([L / 2, h / 2, 0], [L, h, b], 0xbfc4c0, .28);
+    if (r.env) { const z = vigaZonas(r).pts; let a = null; z.forEach((q, i) => { const c = clsU(q.u), nx = z[i + 1], end = !nx || clsU(nx.u) !== c; if (c !== 'ok' && a === null) a = i ? (z[i - 1].x + q.x) / 2 : 0; if (a !== null && end) { const bx = nx ? (q.x + nx.x) / 2 : L; add([(a + bx) / 2, h / 2, 0], [Math.max(.02, bx - a), h * 1.04, b * 1.06], c === 'fail' ? 0xff2d2d : 0xffc21a, .42); a = null } }) }
     r.fr.xs.forEach((x, i) => { if (p.sup[i] !== 'l') add([x, -0.15, 0], [0.2, 0.3, b + .06], 0x6b7378, .9) });
     const yI = c + t + r.inf.phi / 2000, yS = h - c - t - r.sup.phi / 2000, zs = n => { const z0 = -b / 2 + c + t + .006, z1 = b / 2 - c - t - .006; return [...Array(n)].map((_, i) => n > 1 ? z0 + i * (z1 - z0) / (n - 1) : 0) };
     const per = r.inf.perLayer || r.inf.n; zs(Math.min(r.inf.n, per)).forEach(z => bar([[c, yI, z], [L - c, yI, z]], r.inf.phi)); if (r.inf.n > per) zs(r.inf.n - per).forEach(z => bar([[c, yI + .04, z], [L - c, yI + .04, z]], r.inf.phi));
@@ -353,14 +358,14 @@ function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z lar
   }
   if (tipo === 'pilar') {
     const p = r.inp, b = p.b / 100, h = p.h / 100, H = p.H || p.le, c = (p.c ?? M.CAA[p.caa].vp) / 100;
-    add([0, H / 2, 0], [b, H, h], 0xbfc4c0, .28);
+    add([0, H / 2, 0], [b, H, h], TINT[worstCls(r)] || 0xbfc4c0, .3);
     r.arm.L.P.forEach(q => bar([[q[0] / 100 - b / 2, -0.3, q[1] / 100 - h / 2], [q[0] / 100 - b / 2, H + r.transp / 100, q[1] / 100 - h / 2]], r.arm.phi));
     const nE = Math.min(80, Math.ceil(H * 100 / r.est.s) + 1);
     for (let i = 0; i < nE; i++) { const y = .05 + i * (H - .1) / (nE - 1), x0 = -b / 2 + c, x1 = b / 2 - c, z0 = -h / 2 + c, z1 = h / 2 - c; bar([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [x0, y, z0]], r.est.phit, 0xd9a066) }
   }
   if (tipo === 'laje') {
     const p = r.inp, h = p.h / 100, c = (p.c ?? M.CAA[p.caa].laje) / 100;
-    add([p.lx / 2, h / 2, p.ly / 2], [p.lx, h, p.ly], 0xbfc4c0, .25);
+    add([p.lx / 2, h / 2, p.ly / 2], [p.lx, h, p.ly], TINT[worstCls(r)] || 0xbfc4c0, .27);
     if (!p.balanco) {
       const nx = Math.min(60, Math.floor((p.ly - 2 * c) * 100 / r.arm.x.s) + 1), ny = Math.min(60, Math.floor((p.lx - 2 * c) * 100 / r.arm.y.s) + 1);
       for (let i = 0; i < nx; i++) { const z = c + i * (p.ly - 2 * c) / Math.max(1, nx - 1); bar([[c, c, z], [p.lx - c, c, z]], r.arm.x.phi) }
@@ -374,8 +379,8 @@ function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z lar
   }
   if (tipo === 'sapata') {
     const d = r.dim, p = r.inp, c = (p.c ?? 3) / 100, h1 = d.h - d.h0;
-    add([0, d.h0 / 2, 0], [d.A, d.h0, d.B], 0xbfc4c0, .3);
-    add([0, d.h0 + h1 / 2, 0], [d.A, h1, d.B], 0xbfc4c0, .3, [p.a0 / 100 + .05, p.b0 / 100 + .05]);
+    const tc = TINT[worstCls(r)] || 0xbfc4c0; add([0, d.h0 / 2, 0], [d.A, d.h0, d.B], tc, .3);
+    add([0, d.h0 + h1 / 2, 0], [d.A, h1, d.B], tc, .3, [p.a0 / 100 + .05, p.b0 / 100 + .05]);
     add([0, d.h + .3, 0], [p.a0 / 100, .6, p.b0 / 100], 0x9aa1a6, .35);
     add([0, -0.025, 0], [d.A + .1, .05, d.B + .1], 0x6b7378, .8);
     const ax = r.arm.ax, by = r.arm.by, up = d.h - 2 * c;
@@ -386,13 +391,13 @@ function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z lar
   }
   if (tipo === 'obra') {
     const o = r, g = o.grid, pd = r.inp.pd, Df = r.inp.Df, hl = o.hLaje / 100, X = g.gx[g.nx], Y = g.gy[g.ny];
-    o.pilares.forEach(P => { const x = g.gx[P.i], z = g.gy[P.j], d = P.sap.dim, tag = { ix: P.i, iz: P.j, pil: P.i + ',' + P.j };
-      add([x, -Df + d.h0 / 2, z], [d.A, d.h0, d.B], 0x9aa1a6, .9, null, tag); add([x, -Df + d.h0 + (d.h - d.h0) / 2, z], [d.A, d.h - d.h0, d.B], 0x9aa1a6, .9, [P.b / 100 + .05, P.h / 100 + .05], tag);
-      add([x, (-Df + d.h + pd) / 2, z], [P.b / 100, pd + Df - d.h, P.h / 100], 0x8d969b, .95, null, tag) });
+    o.pilares.forEach(P => { const x = g.gx[P.i], z = g.gy[P.j], d = P.sap.dim, tag = { ix: P.i, iz: P.j, pil: P.i + ',' + P.j }, cs = TINTO[worstCls(P.sap)], cp = TINTO[worstCls(P.res)];
+      add([x, -Df + d.h0 / 2, z], [d.A, d.h0, d.B], cs, .9, null, Object.assign({ el: 'S' + P.nome.slice(1) }, tag)); add([x, -Df + d.h0 + (d.h - d.h0) / 2, z], [d.A, d.h - d.h0, d.B], cs, .9, [P.b / 100 + .05, P.h / 100 + .05], Object.assign({ el: 'S' + P.nome.slice(1) }, tag));
+      add([x, (-Df + d.h + pd) / 2, z], [P.b / 100, pd + Df - d.h, P.h / 100], cp, .95, null, Object.assign({ el: P.nome }, tag)) });
     (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number); add([g.gx[i], pd / 2, g.gy[j]], [.3, pd, .3], 0x4ea1ff, .4, null, { ix: i, iz: j, ghost: k }) });
-    const beam = (v, y, col, op) => { const b = v.b / 100, h = v.h / 100; if (v.dirX) add([X / 2, y(h), g.gy[v.k]], [X, h, b], col, op, null, { iz: v.k }); else add([g.gx[v.k], y(h), Y / 2], [b, h, Y], col, op, null, { ix: v.k }) };
-    o.balds.forEach(v => beam(v, h => -h / 2 + .1, 0xc07a4a, .9));
-    o.cintas.forEach(v => beam(v, h => pd - h / 2, 0xff8a3d, .95));
+    const beam = (v, y, col, op) => { const b = v.b / 100, h = v.h / 100; if (v.dirX) add([X / 2, y(h), g.gy[v.k]], [X, h, b], col, op, null, { iz: v.k, el: v.nome }); else add([g.gx[v.k], y(h), Y / 2], [b, h, Y], col, op, null, { ix: v.k, el: v.nome }) };
+    o.balds.forEach(v => beam(v, h => -h / 2 + .1, TINTO[worstCls(v.res)], .9));
+    o.cintas.forEach(v => beam(v, h => pd - h / 2, TINTO[worstCls(v.res)], .95));
     add([X / 2, pd + hl / 2, Y / 2], [X + .14, hl, Y + .14], 0xd8dcd8, .45);
   }
   return { B, R };
@@ -434,10 +439,10 @@ async function show3D(el, tipo, r, onBack, opt = {}) {
   let run = true; const loop = () => { if (!run) return; ctl.update(); ren.render(sc, cam); requestAnimationFrame(loop) }; loop();
   const ro = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w) return; ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }); ro.observe(el);
   view3 = { stop() { run = false; ro.disconnect(); ren.dispose(); sc.traverse(o => { o.geometry && o.geometry.dispose() }) }, cam: () => ({ p: cam.position.toArray(), t: ctl.target.toArray() }), pt: (x, y, z) => { const v = new T3.Vector3(x, y, z).project(cam), b = ren.domElement.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height] } };
-  if (tipo === 'obra' && opt.edit) editObra3D({ T3, el, ren, cam, ctl, grp, r, edit: opt.edit, sel: opt.sel, hint });
+  if (tipo === 'obra' && opt.edit) editObra3D({ T3, el, ren, cam, ctl, grp, r, edit: opt.edit, sel: opt.sel, hint, onEl: opt.onEl });
 }
 /* edição da obra no 3D: tocar num pilar, arrastar a fila, retirar/recolocar */
-function editObra3D({ T3, el, ren, cam, ctl, grp, r, edit, sel: sel0, hint }) {
+function editObra3D({ T3, el, ren, cam, ctl, grp, r, edit, sel: sel0, hint, onEl }) {
   const g = r.grid, pd = r.inp.pd, SNAP = .05, MIN = 1.0, rem = g.rem.slice();
   hint.textContent = 'Toque num pilar para mover ou retirar';
   const gx = g.gx.slice(), gy = g.gy.slice();
@@ -501,7 +506,7 @@ function editObra3D({ T3, el, ren, cam, ctl, grp, r, edit, sel: sel0, hint }) {
   });
   const up = ev => {
     if (!drag) return; const d = drag; drag = null; ctl.enabled = true;
-    if (d.none) { if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6 && sel) select(null); return }
+    if (d.none) { if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) { ndc(ev); const hit = ray.intersectObjects(grp.children.filter(m => m.isMesh && m.userData.el), false)[0]; if (hit && onEl) { onEl(hit.object.userData.el); return } if (sel) select(null) } return }
     drawLabels();
     if (d.moved && (gx[d.i] !== g.gx[d.i] || gy[d.j] !== g.gy[d.j])) commit();
   };
@@ -530,6 +535,185 @@ function termos() {
   bt.addEventListener('click', () => { S.termos = new Date().toISOString(); save(); d.remove() });
   setTimeout(() => ck.focus(), 50);
 }
+
+/* ---------- diagnóstico: uso, semáforo, trava e sugestões ---------- */
+const GU = /^(ELU|ELS|Geotecnia|Ancoragem|Ductilidade|Estabilidade)$/, WARN_U = 0.85;
+const numsOf = s => (s.match(/-?\d+(?:[.,]\d+)?/g) || []).map(x => +x.replace(',', '.'));
+function util(c) {
+  const m = c.t.match(/\s(≤|≥|<|>)\s/); if (!m) return null;
+  let L = c.t.slice(0, m.index); const Rr = c.t.slice(m.index + m[0].length).split(/[(;]/)[0];
+  const open = (L.match(/\(/g) || []).length - (L.match(/\)/g) || []).length; if (open > 0) L = L.slice(L.lastIndexOf('(') + 1);
+  const ln = numsOf(L); if (!ln.length) return null;
+  const rseg = Rr.includes('=') ? Rr.slice(Rr.lastIndexOf('=') + 1) : Rr, rn = numsOf(rseg); if (!rn.length) return null;
+  const sd = ln[ln.length - 1], rd = rn[0], le = m[1] === '≤' || m[1] === '>', u = le ? sd / rd : rd / sd;
+  if (!isFinite(u) || u < 0) return null;
+  const un = (rseg.match(/^\s*-?[\d.,]+\s*(kN·m\/m|kN·m|kN\/m|kN|mm|cm²\/m|cm²|cm|kPa|MPa)/) || [])[1] || '';
+  return { sd, rd, u, le, un };
+}
+const semaf = c => { if (c.st !== 'ok') return c.st; const u = util(c); return u && GU.test(c.g) && u.u > WARN_U ? 'warn' : 'ok' };
+const worstCls = r => { const ch = (r && r.checks) || []; if (r && (r.status === 'fail' || r.status === 'out')) return r.status; return ch.some(c => semaf(c) === 'warn') ? 'warn' : r && r.status === 'pend' ? 'pend' : 'ok' };
+const maxU = r => Math.max(0, ...((r && r.checks) || []).filter(c => GU.test(c.g)).map(c => (util(c) || { u: 0 }).u));
+const SVC = { ok: '#1f9d55', warn: '#e0a100', fail: '#d92d20', pend: '#9a6200', out: '#667085' };
+const pctU = u => u >= 10 ? '>999' : fmt(u * 100, 0);
+const ubar = (u, cls) => `<span class="ub ${cls}" aria-hidden="true"><i style="width:${Math.min(100, u * 100)}%"></i></span>`;
+const KIND = [[/^Flexão|^Flexo|^Armadura (positiva|na direção)|^Negativo/, 'Momento fletor'], [/^Estribos|^Biela|^Cisalhamento/, 'Cortante'], [/^Flecha/, 'Flecha (deformação)'], [/fissuras/, 'Fissuração'], [/^Compressão diagonal/, 'Compressão do concreto junto ao pilar'], [/^Compressão/, 'Compressão'], [/^Tensão|^Excentricidade/, 'Tensão no solo'], [/apoio de extremidade|chegam ao apoio/, 'Ancoragem'], [/^Linha neutra/, 'Ductilidade (ruptura com aviso)'], [/^Esbeltez/, 'Esbeltez'], [/^Espaçamento|cabem/, 'Espaçamento das barras'], [/^Armadura mínima|^Armadura máxima|^As = /, 'Quantidade de aço'], [/^Sem sondagem/, 'Sondagem do solo'], [/^Porta-estribos|^Estribo|^Diâmetro do estribo/, 'Estribos']];
+const kind = c => (KIND.find(k => k[0].test(c.t)) || [0, c.g])[1];
+const ckOf = c => c._k || ckKey(c), ckKey = c => c.g + '|' + c.t.replace(/ [<>≤≥] /, ' ~ ').replace(/ fora do intervalo de /, ' entre ').replace(/-?\d+(?:[.,]\d+)?/g, '#');
+const isLocked = r => !!r && (r.status === 'fail' || r.status === 'out');
+const STMSG = { fail: 'Reprovado: a verificação foi feita e não passou.', out: 'Fora do escopo: o app não tem o método para este caso.', pend: 'Pendente: falta um dado (por exemplo, a sondagem SPT). Não é reprovação.' };
+function diagRow(x) {
+  const c = x.c, u = util(c), st = c.st, est = st === 'pend' ? ' (estimado)' : '';
+  const nums = u ? `<div class="dgn"><div><small>${GU.test(c.g) ? (u.le ? 'Solicitante' : 'Existente') : 'Valor'}${est}</small><strong>${fmt(u.sd, 2)} ${u.un}</strong></div><div><small>${GU.test(c.g) ? (u.le ? 'Resistente / limite' : 'Necessário') : (u.le ? 'Máximo' : 'Mínimo')}</small><strong>${fmt(u.rd, 2)} ${u.un}</strong></div><div><small>Utilização</small><strong class="c-${st}">${pctU(u.u)}%</strong></div></div>${ubar(u.u, st)}` : '';
+  return `<div class="dgi ${st}" data-dgk="${esc(kind(c))}"><div class="dgh"><b>${esc(x.el)}</b><span>${esc(kind(c))}</span>${x.od ? `<button class="btn sm" data-od="${esc(x.el)}">Ver peça</button>` : ''}</div><div class="dgs">${STMSG[st] || ''}</div>${nums}<p class="dgt">${esc(c.t)}</p><p><b>Por que ${st === 'pend' ? 'está pendente' : st === 'out' ? 'está fora do escopo' : 'não passou'}:</b> ${esc(c.causa || '')}</p><p><b>O que fazer:</b> ${esc(c.fazer || '')}</p></div>`;
+}
+function diagBox(items, fig, title = 'Diagnóstico') {
+  if (!items.length && !fig) return '';
+  const nF = items.filter(x => x.c.st === 'fail').length, nO = items.filter(x => x.c.st === 'out').length, nP = items.filter(x => x.c.st === 'pend').length, nW = items.filter(x => x.warn).length;
+  const sum = [nF && `${nF} reprovada${nF > 1 ? 's' : ''}`, nO && `${nO} fora do escopo`, nP && `${nP} pendente${nP > 1 ? 's' : ''}`, nW && `${nW} perto do limite`].filter(Boolean).join(' · ');
+  const hard = items.filter(x => !x.warn), warn = items.filter(x => x.warn);
+  return `<div class="card diag" id="diag"><h3>${title}</h3>${sum ? `<p class="muted" style="margin:0 0 8px">${sum}</p>` : ''}${fig || ''}${hard.map(diagRow).join('')}${warn.length ? `<details class="dgw"><summary>Aprovadas, mas perto do limite (${warn.length})</summary>${warn.map(x => { const u = util(x.c); return `<div class="dgwi"><span>${esc(x.el)} · ${esc(kind(x.c))}</span><b class="c-warn">${pctU(u.u)}%</b>${ubar(u.u, 'warn')}<small>${esc(x.c.t)}</small></div>` }).join('')}</details>` : ''}</div>`;
+}
+const diagItems = (r, el, od) => ((r && r.checks) || []).filter(c => c.st !== 'ok' || semaf(c) === 'warn').map(c => ({ el, c, od, warn: c.st === 'ok' }));
+const legendSV = `<div class="svleg"><span><i style="background:${SVC.ok}"></i>com folga (até 85%)</span><span><i style="background:${SVC.warn}"></i>perto do limite (85 a 100%)</span><span><i style="background:${SVC.fail}"></i>não passou (acima de 100%)</span></div>`;
+/* viga: zonas por momento, cortante e flecha ao longo do comprimento */
+function vigaZonas(r) {
+  const e = r.env, L = r.fr.Ltot, xs = r.fr.xs, n = e.x.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const uMp = e.Mmax[i] > 0 && r.MRd.pos > 0 ? e.Mmax[i] / r.MRd.pos : 0, uMn = e.Mmin[i] < 0 ? (r.MRd.neg > 0 ? -e.Mmin[i] / r.MRd.neg : 0) : 0, uM = Math.max(uMp, uMn);
+    const uV = r.est && r.est.VRd3 > 0 ? Math.max(Math.abs(e.Vmax[i]), Math.abs(e.Vmin[i])) / r.est.VRd3 : 0;
+    let uF = 0; for (let s = 0; s < xs.length - 1; s++) { const a = xs[s], b = xs[s + 1], f = r.flechas[s]; if (!f || e.x[i] < a - 1e-9 || e.x[i] > b + 1e-9) continue; const t = (e.x[i] - a) / (b - a), mid = f.balanco ? (r.inp.sup[0] === 'l' && s === 0 ? t < 0.5 : t > 0.5) : t > 0.25 && t < 0.75; if (mid) uF = Math.max(uF, f.wt / f.lim) }
+    const k = [['Momento fletor', uM], ['Cortante', uV], ['Flecha (deformação)', uF]].sort((a, b) => b[1] - a[1])[0];
+    out.push({ x: e.x[i], u: k[1], k: k[0], uM, uV, uF });
+  }
+  return { pts: out, L };
+}
+const clsU = u => u > 1.0001 ? 'fail' : u > WARN_U ? 'warn' : 'ok';
+function diagViga(r) {
+  if (!r.env || !r.fr) return '';
+  const W = svgW, { pts, L } = vigaZonas(r), x0 = 22, sx = (W - 44) / L, X = x => x0 + x * sx, yb = 46, bh = 14, e = r.env;
+  let s = '';
+  for (let i = 0; i < pts.length; i++) { const a = i ? (pts[i - 1].x + pts[i].x) / 2 : 0, b = i < pts.length - 1 ? (pts[i].x + pts[i + 1].x) / 2 : L, c = clsU(pts[i].u); s += `<rect x="${X(a)}" y="${yb}" width="${Math.max(.5, (b - a) * sx)}" height="${bh}" fill="${SVC[c]}"${c !== 'ok' ? ` class="dgz" data-dgo="${esc(pts[i].k)}"` : ''}><title>${esc(pts[i].k)}: ${pctU(pts[i].u)}%</title></rect>` }
+  r.fr.xs.forEach((x, i) => { if (r.inp.sup[i] !== 'l') s += `<path d="M${X(x)},${yb + bh} l-7,11 h14 z" fill="var(--mut)"/>` });
+  const wmax = Math.max(1e-12, ...e.wqp.map(w => Math.abs(w))), ky = 26 / wmax;
+  s += `<polyline points="${e.x.map((x, i) => `${X(x)},${yb + bh / 2 - e.wqp[i] * ky}`).join(' ')}" fill="none" stroke="#0ea5a4" stroke-width="2" stroke-dasharray="5 3"/>`;
+  const y0 = 150, mmax = Math.max(1e-9, ...e.Mmax.map(Math.abs), ...e.Mmin.map(Math.abs)), km = 38 / mmax;
+  s += `<path d="M${X(e.x[0])},${y0} ${e.x.map((x, i) => `L${X(x)},${y0 + Math.max(0, e.Mmax[i]) * km}`).join(' ')} L${X(e.x[e.x.length - 1])},${y0} z" fill="#ff8a3d33" stroke="var(--acc)"/>`;
+  if (Math.min(...e.Mmin) < -0.01) s += `<path d="M${X(e.x[0])},${y0} ${e.x.map((x, i) => `L${X(x)},${y0 + Math.min(0, e.Mmin[i]) * km}`).join(' ')} L${X(e.x[e.x.length - 1])},${y0} z" fill="#3b82c433" stroke="#3b82c4"/>`;
+  s += `<line x1="${X(0)}" x2="${X(L)}" y1="${y0}" y2="${y0}" stroke="var(--mut)"/>`;
+  const cr = pts.reduce((a, b) => b.u > a.u ? b : a, pts[0]), cc = clsU(cr.u), lx = Math.min(W - 120, Math.max(4, X(cr.x) - 60));
+  s += `<line x1="${X(cr.x)}" x2="${X(cr.x)}" y1="${yb - 6}" y2="${y0 + 40}" stroke="${SVC[cc]}" stroke-dasharray="3 2"/><circle cx="${X(cr.x)}" cy="${yb + bh / 2}" r="9" fill="none" stroke="${SVC[cc]}" stroke-width="3"/><text x="${lx}" y="${yb - 12}" style="font-size:11px;font-weight:700" fill="${SVC[cc]}">Ponto crítico: ${esc(cr.k.replace(' (deformação)', ''))} ${pctU(cr.u)}%</text>`;
+  s += `<text x="${X(0)}" y="${y0 - 44}" style="font-size:10px" class="mut">deformada (esquemática, ampliada)</text><text x="${X(0)}" y="${y0 + 52}" style="font-size:10px" class="mut">momento fletor (laranja +, azul −)</text>`;
+  return `<div class="fig dgfig"><h4>Onde a viga trabalha mais</h4><svg class="dg" viewBox="0 0 ${W} 210" role="img" aria-label="Diagnóstico da viga ao longo do comprimento">${s}</svg>${legendSV}<p class="muted dgnote">A deformação aparece <b>esquemática e ampliada</b>, só para mostrar onde a viga mais desce. Não é simulação de ruptura. Toque num trecho vermelho para ver o diagnóstico.</p></div>`;
+}
+function diagElem(t, r) {
+  if (t === 'viga') return diagViga(r);
+  const W = svgW, cl = worstCls(r), col = SVC[cl] || SVC.ok, fails = (r.checks || []).filter(c => c.st === 'fail' || c.st === 'out' || semaf(c) === 'warn');
+  let shape = '';
+  if (t === 'pilar') shape = `<rect x="${W / 2 - 22}" y="14" width="44" height="150" fill="${col}33" stroke="${col}" stroke-width="3"/>`;
+  if (t === 'laje') shape = `<rect x="40" y="20" width="${W - 80}" height="140" fill="${col}33" stroke="${col}" stroke-width="3"/><circle cx="${W / 2}" cy="90" r="10" fill="none" stroke="${col}" stroke-width="3"/>`;
+  if (t === 'sapata') shape = `<path d="M${W / 2 - 110},150 h220 v-24 l-80,-36 h-60 l-80,36 z" fill="${col}33" stroke="${col}" stroke-width="3"/><rect x="${W / 2 - 18}" y="30" width="36" height="60" fill="var(--conc)" stroke="var(--mut)"/>`;
+  if (!shape) return '';
+  return `<div class="fig dgfig"><h4>Estado da peça</h4><svg class="dg" viewBox="0 0 ${W} 175" role="img" aria-label="Estado da peça">${shape}${fails.slice(0, 4).map((c, i) => `<text x="8" y="${18 + i * 15}" style="font-size:11px;font-weight:600" fill="${SVC[semaf(c)]}">${esc(kind(c))} ${util(c) ? pctU(util(c).u) + '%' : ''}</text>`).join('')}</svg>${legendSV}</div>`;
+}
+/* sugestões testáveis */
+let sugList = [];
+const FCKS = [20, 25, 30, 35, 40, 45, 50];
+function sugCands(t, v) {
+  const C = [], add = (txt, why, patch) => C.push({ txt, why, patch }), fck = +(v.fck || S.cfg.fck), nf = FCKS.find(x => x > fck);
+  const search = (txtF, why, steps) => { for (const st of steps) { let r2; try { r2 = calcPeca(t, Object.assign({}, v, st)) } catch (e) { r2 = null } if (r2 && !r2.bad && r2.checks && !isLocked(r2)) { add(txtF(st), why, st); return } } };
+  if (t === 'viga') {
+    const h = num(v.h), b = num(v.b), sp = parseVaos(v.vaos);
+    if (v.modo === 'ver') add('Deixar o app escolher a ferragem', 'Mesma seção: o app calcula barras e estribos para os esforços.', { modo: 'dim', opInf: '' });
+    add(`Aumentar a altura para ${h + 5} cm${v.modo === 'ver' ? ' (mantendo a ferragem)' : ''}`, 'Viga mais alta resiste mais ao momento e deforma menos.', { h: h + 5, opInf: '' });
+    search(st => `Altura de ${st.h} cm com ferragem calculada pelo app`, 'Menor altura (de 5 em 5 cm) que passa em todas as verificações.', [5, 10, 15, 20, 25, 30].map(d => ({ h: h + d, modo: 'dim', opInf: '' })));
+    if (b < 25) add(`Alargar a viga para ${b + 5} cm`, 'Mais largura ajuda no cortante e dá espaço para as barras.', { b: b + 5, opInf: '' });
+    if (nf) add(`Usar concreto C${nf}`, 'Concreto mais forte ajuda no cortante, na flecha e na compressão.', { fck: String(nf), opInf: '' });
+    if (sp.length === 1 && sp[0] >= 3) add('Acrescentar um apoio (pilar) no meio do vão', `Dois vãos de ${fmtF(sp[0] / 2, 2)} m no lugar de um de ${fmtF(sp[0], 2)} m, com ferragem calculada.`, { vaos: `${String(sp[0] / 2).replace('.', ',')}+${String(sp[0] / 2).replace('.', ',')}`, modo: 'dim', opInf: '' });
+  }
+  if (t === 'pilar') {
+    const b = num(v.b), h = num(v.h);
+    if (v.modo === 'ver') add('Deixar o app escolher a armadura', 'Mesma seção: o app escolhe barras e estribos.', { modo: 'dim', opPil: '' });
+    add(`Aumentar o menor lado para ${Math.min(b, h) + 5} cm${v.modo === 'ver' ? ' (mantendo as barras)' : ''}`, 'Pilar mais grosso fica menos esbelto e resiste mais.', b <= h ? { b: b + 5, opPil: '' } : { h: h + 5, opPil: '' });
+    search(st => `Seção ${Math.min(st.b, st.h)} × ${Math.max(st.b, st.h)} cm com armadura calculada`, 'Menor aumento da seção que passa em todas as verificações.', [[5, 0], [5, 10], [10, 10], [10, 20], [15, 20], [20, 30]].map(([a, c]) => b <= h ? { b: b + a, h: h + c, modo: 'dim', opPil: '' } : { h: h + a, b: b + c, modo: 'dim', opPil: '' }));
+    if (nf) add(`Usar concreto C${nf}`, 'Concreto mais forte aumenta a capacidade.', { fck: String(nf), opPil: '' });
+  }
+  if (t === 'laje') {
+    const h = num(v.h);
+    add(`Aumentar a espessura para ${h + 2} cm`, 'Laje mais grossa deforma menos e resiste mais.', { h: h + 2 });
+    search(st => `Espessura de ${st.h} cm`, 'Menor espessura (de 1 em 1 cm) que passa em todas as verificações.', [3, 4, 5, 6, 7, 8].map(d => ({ h: h + d })));
+    if (nf) add(`Usar concreto C${nf}`, 'Ajuda na flecha e no cisalhamento.', { fck: String(nf) });
+  }
+  if (t === 'sapata') {
+    if (v.arm) add('Deixar o app escolher a malha', 'Bitola e espaçamento calculados para o momento da sapata.', { arm: null });
+    add('Aumentar a base do pilar em 5 × 10 cm', 'Distribui melhor a carga no contorno do pilar.', { a0: num(v.a0) + 5, b0: num(v.b0) + 10 });
+    if (nf) add(`Usar concreto C${nf}`, 'Aumenta a resistência à compressão junto ao pilar.', { fck: String(nf) });
+  }
+  return C;
+}
+function sugEval(r0, r2) {
+  const bad = c => c.st === 'fail' || c.st === 'out', f0 = new Set(r0.checks.filter(bad).map(ckOf));
+  const f2 = r2.checks.filter(bad), f2k = new Set(f2.map(ckOf));
+  const fixed = r0.checks.filter(c => bad(c) && !f2k.has(ckOf(c)));
+  const broke = f2.filter(c => !f0.has(ckOf(c)));
+  const still = f2.filter(c => f0.has(ckOf(c)));
+  return { fixed, broke, still, ok: !f2.length, better: !f2.length || fixed.length > 0 };
+}
+const kgOf = r => r && r.pieces ? M.corte(r.pieces).reduce((s, g) => s + g.kg, 0) : 0;
+function sugPeca(t, r) {
+  sugList = [];
+  if (!(r.status === 'fail' || r.status === 'out')) return '';
+  const v = S.f[t];
+  for (const c of sugCands(t, v)) {
+    const v2 = Object.assign({}, v, c.patch); if (c.patch.arm === null) delete v2.arm;
+    let r2; try { r2 = calcPeca(t, v2) } catch (e) { r2 = null }
+    if (!r2 || r2.bad || !r2.checks) continue;
+    const ev = sugEval(r, r2); if (!ev.better) continue;
+    sugList.push({ ...c, v2, r2, ev, where: 'peca', t });
+  }
+  return sugBox();
+}
+function sugBox(lazy) {
+  const tip = '<p class="muted">Se a carga digitada estiver acima da real, corrija a carga: o app não sugere reduzir carga por conta própria.</p>';
+  if (!sugList.length) return `<div class="card sugs"><h3>Como melhorar</h3><p>Nenhuma mudança simples resolve sozinha. Reveja a carga e as medidas, ou procure um engenheiro estrutural.</p>${tip}</div>`;
+  return `<div class="card sugs"><h3>Como melhorar</h3><p class="muted" style="margin:0 0 8px">Da mais simples e econômica para a mais trabalhosa. “Testar” mostra o antes e depois; nada muda até você confirmar.</p>${sugList.map((x, i) => {
+    const ev = x.ev, tag = !ev ? '<span class="tagq">teste para ver o resultado</span>' : ev.ok ? '<span class="tagok">passa em todas as verificações</span>' : `<span class="tagw">resolve ${ev.fixed.length}, ainda falha: ${esc([...new Set(ev.still.concat(ev.broke).map(kind))].join(', '))}</span>`;
+    const warn = ev && ev.broke.length ? `<div class="sgwarn">Atenção: esta mudança passa a reprovar ${esc([...new Set(ev.broke.map(kind))].join(', '))}.</div>` : '';
+    return `<div class="sg"><div><b>${i + 1}. ${esc(x.txt)}</b><small>${esc(x.why)}</small>${tag}${warn}</div><button class="btn sm" data-sugt="${i}">Testar esta sugestão</button><div class="sgprev" id="sgp-${i}"></div></div>` }).join('')}${tip}</div>`;
+}
+function sugPreview(i) {
+  const x = sugList[i]; if (!x) return;
+  if (x.where === 'obra' && !x.r2) { x.r2 = M.obra(x.np); x.r2.inp = x.np; x.ev = sugEval(obraChecks(obraRes), obraChecks(x.r2)) }
+  const r0 = x.where === 'obra' ? obraChecks(obraRes) : lastRes, r2 = x.where === 'obra' ? obraChecks(x.r2) : x.r2, ev = x.ev;
+  const obra = x.where === 'obra', pick = c => obra ? (c.st === 'fail' || c.st === 'out') : (c.st !== 'ok' || semaf(c) === 'warn');
+  const keys = [...new Set([...r0.checks.filter(pick), ...r2.checks.filter(pick)].map(ckOf))];
+  const row = k => { const a = r0.checks.find(c => ckOf(c) === k), b = r2.checks.find(c => ckOf(c) === k), cell = c => { if (!c) return '<td>–</td>'; const u = util(c), cl = semaf(c); return `<td class="c-${cl}">${u ? pctU(u.u) + '%' : ''} ${STW[c.st] || ''}</td>` }, c0 = a || b; return `<tr><td>${esc((c0.el ? c0.el + ' · ' : '') + kind(c0))}</td>${cell(a)}${cell(b)}</tr>` };
+  const st0 = x.where === 'obra' ? obraRes.status : lastRes.status, st2 = x.where === 'obra' ? x.r2.status : x.r2.status;
+  const kg0 = x.where === 'obra' ? kgOf(obraRes) : kgOf(lastRes), kg2 = kgOf(x.r2), c0 = (x.where === 'obra' ? obraRes : lastRes).conc || 0, c2 = x.r2.conc || 0;
+  $(`sgp-${i}`).innerHTML = `<div class="prev"><table><thead><tr><th>Verificação</th><th>Antes</th><th>Depois</th></tr></thead><tbody><tr><td><b>Estado geral</b></td><td class="c-${st0}"><b>${ST[st0][1]}</b></td><td class="c-${st2}"><b>${ST[st2][1]}</b></td></tr><tr><td>Verificações reprovadas</td><td>${r0.checks.filter(c => c.st === 'fail' || c.st === 'out').length}</td><td>${r2.checks.filter(c => c.st === 'fail' || c.st === 'out').length}</td></tr>${keys.slice(0, 14).map(row).join('')}<tr><td>Aço</td><td>${fmt(kg0, 1)} kg</td><td>${fmt(kg2, 1)} kg</td></tr><tr><td>Concreto</td><td>${fmtF(c0, 2)} m³</td><td>${fmtF(c2, 2)} m³</td></tr></tbody></table>${ev.broke.length ? `<div class="sgwarn">Atenção: resolve uma coisa mas reprova outra (${esc([...new Set(ev.broke.map(kind))].join(', '))}).</div>` : ''}${!ev.ok ? '<p class="muted">Ainda não passa em tudo. Você pode aplicar e combinar com outra sugestão.</p>' : ''}<div class="row"><button class="btn sm pri" data-suga="${i}">Aplicar esta sugestão</button><button class="btn sm" data-sugc="${i}">Cancelar</button></div></div>`;
+}
+function sugApply(i) {
+  const x = sugList[i]; if (!x) return;
+  if (x.where === 'peca') { S.f[x.t] = x.v2; S.armOpen = false; save(); render(); toast('Sugestão aplicada'); return }
+  x.apply(); toast('Sugestão aplicada');
+}
+/* obra: junta as verificações de todas as peças com o nome de cada uma */
+function obraEls(o) { return [['Lajes', o.lajes[0].res], ...o.cintas.map(v => [v.nome, v.res]), ...o.balds.map(v => [v.nome, v.res]), ...o.pilares.map(P => [P.nome, P.res]), ...o.pilares.map(P => ['S' + P.nome.slice(1), P.sap])] }
+function obraChecks(o) { const ch = []; obraEls(o).forEach(([n, r]) => (r.checks || []).forEach(c => ch.push(Object.assign({}, c, { el: n, g: c.g, t: c.t, key: n })))); (o.avisos || []).forEach(a => ch.push({ el: 'Obra', g: 'Escopo', t: a.t, st: a.st })); ch.forEach(c => { c._k = c.el + '|' + ckKey(c) }); return { checks: ch.map(c => Object.assign(c, { g: c.g })), status: o.status } }
+function sugObra(o) {
+  sugList = [];
+  if (!isLocked(o)) return '';
+  const v = S.f.obra, g = o.grid, p = o.inp, fck = +(v.fck || S.cfg.fck), nf = FCKS.find(x => x > fck);
+  const failManual = obraEls(o).some(([n, r]) => r.manual && r.status === 'fail');
+  if (failManual) sugList.push({ where: 'obra', txt: 'Voltar à armadura automática nas peças editadas', why: 'As armaduras digitadas à mão não passaram; o app recalcula as que atendem.', np: Object.assign({}, p, { arm: undefined }), apply: () => { delete S.f.obra.arm; save(); recalcObra(Object.assign({}, obraRes.inp, { arm: undefined }), {}) } });
+  if (g.rem.length) sugList.push({ where: 'obra', txt: 'Recolocar os pilares retirados', why: 'Volta a apoiar as vigas que ficaram com vão livre grande.', np: Object.assign({}, p, { gx: g.gx, gy: g.gy, rem: [] }), apply: () => commitMalha({ gx: g.gx.slice(), gy: g.gy.slice(), rem: [] }, { clearArm: false }) });
+  const bays = [...g.gx.slice(1).map((x, i) => ['x', i, x - g.gx[i]]), ...g.gy.slice(1).map((y, i) => ['y', i, y - g.gy[i]])].sort((a, b) => b[2] - a[2]), big = bays[0];
+  if (big && big[2] >= 2) { const [ax, i, Lb] = big, arr = (ax === 'x' ? g.gx : g.gy).slice(), mid = +(Math.round((arr[i] + arr[i + 1]) / 2 * 20) / 20).toFixed(3), idx = ax === 'x' ? 0 : 1; arr.splice(i + 1, 0, mid); const rem = g.rem.map(k => k.split(',').map(Number)).map(a => { if (a[idx] > i) a[idx]++; return a.join(',') }); const gx = ax === 'x' ? arr : g.gx.slice(), gy = ax === 'y' ? arr : g.gy.slice();
+    sugList.push({ where: 'obra', txt: `Acrescentar uma fila de pilares no maior vão (${fmtF(Lb, 2)} m)`, why: `Divide o vão de ${fmtF(Lb, 2)} m em dois de ${fmtF(Lb / 2, 2)} m.`, np: Object.assign({}, p, { gx, gy, rem, arm: undefined }), apply: () => commitMalha({ gx, gy, rem }, { clearArm: true }) }) }
+  if (nf) sugList.push({ where: 'obra', txt: `Usar concreto C${nf} na obra toda`, why: 'Ajuda nas vigas, pilares e sapatas.', np: Object.assign({}, p, { fck: nf }), apply: () => { S.f.obra.fck = String(nf); save(); recalcObra(Object.assign({}, obraRes.inp, { fck: nf }), {}) } });
+  return sugBox(true);
+}
+const lockCard = (r, what) => `<div class="lock" role="status"><b>🔒 ${what}</b><span>${r.status === 'out' ? 'Há um caso fora do escopo do app.' : 'Há verificação reprovada.'} Veja o diagnóstico e teste uma sugestão. Libera sozinho quando tudo passar.</span><button class="btn sm" data-godiag="1">Ver diagnóstico</button></div>`;
+const exNote = '<p class="exnote">Os valores que aparecem ao abrir são <b>só exemplos</b> para testar o app. Não são recomendação para a sua obra: troque pelos dados reais.</p>';
 
 /* ---------- edição manual de armadura ---------- */
 let armCtx = null;
@@ -636,7 +820,7 @@ function openMemorial(tipo, r, nome) {
 
 /* ---------- blocos de resultado ---------- */
 const stHTML = (st, extra = '') => `<div class="st ${st}"><i aria-hidden="true">${ST[st][0]}</i><b>${ST[st][1]}</b><span>${ST[st][2]}${extra}</span></div>`;
-const checksHTML = ch => { let h = '', g = ''; for (const c of ch) { if (c.g !== g) { g = c.g; h += `</ul><div class="cgrp">${esc(g)}</div><ul class="chk-l">` } h += `<li><span class="dot ${c.st}">${ST[c.st][0]}</span><div>${esc(c.t)} <b class="stw ${c.st}">${STW[c.st]}</b>${c.v ? `<small>${esc(c.v)}</small>` : ''}${c.causa ? `<div class="dica"><b>Por quê:</b> ${esc(c.causa)}<br><b>Como resolver:</b> ${esc(c.fazer)}</div>` : ''}</div></li>` } return `<ul class="chk-l">${h}</ul>` };
+const checksHTML = ch => { let h = '', g = ''; for (const c of ch) { if (c.g !== g) { g = c.g; h += `</ul><div class="cgrp">${esc(g)}</div><ul class="chk-l">` } const u = util(c), sv = semaf(c), showU = u && (GU.test(c.g) || c.st !== 'ok'); h += `<li><span class="dot ${c.st}">${ST[c.st][0]}</span><div>${esc(c.t)} <b class="stw ${c.st}">${STW[c.st]}</b>${showU ? `<span class="uline">${ubar(u.u, sv)}<b class="c-${sv}">uso ${pctU(u.u)}%</b>${sv === 'warn' ? ' <em class="c-warn">perto do limite</em>' : ''}</span>` : ''}${c.v ? `<small>${esc(c.v)}</small>` : ''}${c.causa ? `<div class="dica"><b>Por quê:</b> ${esc(c.causa)}<br><b>Como resolver:</b> ${esc(c.fazer)}</div>` : ''}</div></li>` } return `<ul class="chk-l">${h}</ul>` };
 const kp = items => `<div class="kp">${items.map(i => `<div><small>${esc(i[0])}</small><strong>${i[1]}</strong>${i[2] ? `<em>${esc(i[2])}</em>` : ''}</div>`).join('')}</div>`;
 const barsBuy = (pcs, marg) => M.corte(pcs).map(g => { const n = g.bars + Math.ceil(g.bars * marg / 100); return `<div class="bi"><b>${n}</b><div class="t">barra${n > 1 ? 's' : ''} de ${phiTxt(g.d)}<small>${g.d <= 5 ? 'CA-60' : 'CA-50'} · 12 m</small></div><div class="k">${fmt(n * 12 * M.kgm(g.d), 1)} kg</div></div>` }).join('');
 const pieceTable = pcs => `<div class="scroll"><table><thead><tr><th>Peça</th><th>Ø</th><th class="n">Qtd.</th><th class="n">Cada</th></tr></thead><tbody>${pcs.map(p => `<tr><td>${esc(p.nm)}</td><td>${fmt(p.d, 1)}</td><td class="n">${fmt(p.qty, 0)}</td><td class="n">${fmtF(p.len, 2)} m</td></tr>`).join('')}</tbody></table></div>`;
@@ -669,7 +853,7 @@ function vPecas() {
   const t = S.peca, v = S.f[t], hasModo = t === 'viga' || t === 'pilar';
   return `<div class="chips" role="group" aria-label="Tipo de peça">${['viga', 'pilar', 'laje', 'sapata'].map(k => `<button data-peca="${k}" aria-pressed="${k === t}">${I[k]}${{ viga: 'Viga', pilar: 'Pilar', laje: 'Laje', sapata: 'Sapata' }[k]}</button>`).join('')}</div>
   <div class="card" id="form">${hasModo ? `<div class="seg" role="group" aria-label="Modo"><button data-modo="dim" aria-pressed="${v.modo !== 'ver'}">Dimensionar do zero</button><button data-modo="ver" aria-pressed="${v.modo === 'ver'}">Verificar a existente</button></div>` : ''}${formHTML(t, F[t], v)}
-  <div class="row" style="margin-top:14px"><button class="btn sm" data-reset="1" type="button">Valores de exemplo</button></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn sm" data-reset="1" type="button">Valores de exemplo</button></div>${exNote}</div>
   <div id="res"></div>`;
 }
 function resultPeca() {
@@ -681,19 +865,21 @@ function resultPeca() {
   const nFail = r.checks.filter(c => c.st !== 'ok').length;
   let h = stHTML(r.status, nFail ? ` · ${nFail} ponto${nFail > 1 ? 's' : ''} em Verificações` : ` · ${r.checks.length} verificações`);
   if (r.err) h += `<div class="card">${esc(r.err)}</div>`;
-  if (r.sug) h += `<div class="sug"><span><strong>Sugestão:</strong> com ${esc(r.sug.txt)} a peça passa.</span><button class="btn sm pri" data-sug="1">Usar sugestão</button></div>`;
+  const dgi = diagItems(r, S.f[t].nome || t), wc = worstCls(r);
+  if (r.status !== 'ok' || wc === 'warn') h += diagBox(dgi, diagElem(t, r), r.status === 'ok' ? 'Aprovado, com pontos perto do limite' : 'Diagnóstico');
+  h += sugPeca(t, r);
   armCtx = { where: 'peca', tipo: t };
   if (t !== 'laje' && !(r.err && !r.arm && t === 'pilar')) { const manual = (t === 'sapata' && !!S.f.sapata.arm) || ((t === 'viga' || t === 'pilar') && S.f[t].modo === 'ver'); h += armBar(manual) + `<div id="armp">${S.armOpen ? armPanel(t, r) : ''}</div>` }
   h += optsHTML(t, r);
   h += `<div class="seg no-print" role="tablist">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div>`;
-  h += `<div class="row no-print" style="margin-top:12px"><button class="btn pri full" data-salvar="1">Salvar na obra “${esc(S.obraNome || 'Minha obra')}”</button></div>`;
+  h += `<div class="row no-print" style="margin-top:12px"><button class="btn ${isLocked(r) ? '' : 'pri '}full" data-salvar="1">${isLocked(r) ? `Salvar como rascunho reprovado (fica fora da compra)` : `Salvar na obra “${esc(S.obraNome || 'Minha obra')}”`}</button></div>`;
   h += legalHTML();
   $('res').innerHTML = h; renderTab();
 }
 function optsHTML(t, r) {
   if (t === 'viga' && r.opcoes && r.opcoes.length > 1) {
     let k = 0; const okL = r.opcoes.filter(o => o.status !== 'fail'), cheap = okL.length ? okL[0].phi : null;
-    return `<div class="card opts"><h3>Opções de ferragem de baixo</h3><p class="muted">Cada opção foi recalculada inteira (resistência, cortante, flecha e fissuras). Toque para trocar: desenho, 3D, lista e plano de corte mudam juntos.</p><div class="optrow" role="radiogroup">${r.opcoes.map(o => o.status === 'fail' ? `<button class="opt off" disabled title="${esc(o.motivo)}"><b>Bloqueada</b><span>${o.n ? `${o.n} Ø ${phiTxt(o.phi)}` : `Ø ${phiTxt(o.phi)}`}</span><small>${esc(o.motivo.replace(/ \(.*\)$/, ''))}</small></button>` : `<button class="opt" role="radio" data-opinf="${o.phi}" aria-checked="${o.atual}"><b>Opção ${++k}${o.phi === cheap ? ' · mais leve' : ''}</b><span>${o.n} Ø ${phiTxt(o.phi)}</span><small>${o.layers} camada${o.layers > 1 ? 's' : ''} · ${fmtF(o.As, 2)} cm² · ${fmt(o.kg, 1)} kg de aço</small></button>`).join('')}</div></div>`;
+    return `<div class="card opts"><h3>Opções de ferragem de baixo</h3><p class="muted">Cada opção foi recalculada inteira (resistência, cortante, flecha e fissuras). Toque para trocar: desenho, 3D, lista e plano de corte mudam juntos.</p><div class="optrow" role="radiogroup">${r.opcoes.map(o => o.status === 'fail' ? `<button class="opt off" disabled title="${esc(o.motivo)}"><b>Bloqueada</b><span>${o.n ? `${o.n} Ø ${phiTxt(o.phi)}` : `Ø ${phiTxt(o.phi)}`}</span><small>${esc(o.motivo.replace(/ \(.*\)$/, '').replace(' ≤ ', ' > ').replace(' ≥ ', ' < '))}</small></button>` : `<button class="opt" role="radio" data-opinf="${o.phi}" aria-checked="${o.atual}"><b>Opção ${++k}${o.phi === cheap ? ' · mais leve' : ''}</b><span>${o.n} Ø ${phiTxt(o.phi)}</span><small>${o.layers} camada${o.layers > 1 ? 's' : ''} · ${fmtF(o.As, 2)} cm² · ${fmt(o.kg, 1)} kg de aço</small></button>`).join('')}</div></div>`;
   }
   if (t === 'pilar' && r.opts && r.opts.length > 1) {
     const cur = r.arm ? r.arm.n + '|' + r.arm.phi : '';
@@ -712,15 +898,20 @@ function renderTab() {
     if (t === 'laje') k = r.inp.balanco ? [['Momento no engaste', `${fmt(r.Md.neg[3], 2)} kN·m/m`], ['Negativo', `Ø ${fmt(r.arm.neg[3].phi, 1)} c/ ${r.arm.neg[3].s}`], ['Flecha', `${fmt(r.flecha.wt, 1)} mm`, `limite ${fmt(r.flecha.lim, 1)}`], ['Carga de cálculo', `${fmt(r.cargas.qd, 2)} kN/m²`]] : [['Armadura em x', `Ø ${fmt(r.arm.x.phi, 1)} c/ ${r.arm.x.s}`, `mx = ${fmt(r.Md.mx, 2)} kN·m/m`], ['Armadura em y', `Ø ${fmt(r.arm.y.phi, 1)} c/ ${r.arm.y.s}`, `my = ${fmt(r.Md.my, 2)} kN·m/m`], ['Flecha', `${fmt(r.flecha.wt, 1)} mm`, `limite ${fmt(r.flecha.lim, 1)} mm`], ['Carga de cálculo', `${fmt(r.cargas.qd, 2)} kN/m²`, `g ${fmt(r.cargas.g, 2)} + q ${fmt(r.cargas.q, 2)}`]];
     if (t === 'sapata') k = [['Tamanho', `${fmt(r.dim.A * 100, 0)} × ${fmt(r.dim.B * 100, 0)} cm`], ['Altura', `${fmt(r.dim.h * 100, 0)} cm`, `borda ${fmt(r.dim.h0 * 100, 0)} cm`], ['Tensão no solo', `${fmt(r.dim.sm, 0)} kPa`, r.inp.sigma ? `admissível ${r.inp.sigma}` : 'sem sondagem'], ['Malha', `Ø ${fmt(r.arm.ax.phi, 1)} c/ ${fmt(r.arm.ax.s, 0)}`, `e Ø ${fmt(r.arm.by.phi, 1)} c/ ${fmt(r.arm.by.s, 0)}`]];
     const extra = [['Concreto', `${fmtF(r.conc, 2)} m³`], ['Forma', `${fmtF(r.forma, 1)} m²`]];
-    let h = kp(k) + `<h3 style="margin:6px 0 8px">Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(r.pieces, 0)}</div>` + kp(extra.concat([['Aço', `${fmt(M.corte(r.pieces).reduce((s, g) => s + g.kg, 0), 1)} kg`], ['Arame recozido', `${fmt(Math.max(.5, M.corte(r.pieces).reduce((s, g) => s + g.kgUsed, 0) * .02), 1)} kg`]]));
-    h += `<details class="card"><summary>Lista de peças cortadas</summary>${pieceTable(r.pieces)}</details><details class="card"><summary>Plano de corte</summary>${cutPlan(r.pieces)}</details>`;
+    let h = kp(k);
+    if (isLocked(r)) h += lockCard(r, 'Lista de compra, peças cortadas e plano de corte bloqueados');
+    else {
+      if (r.status === 'pend') h += '<div class="note">Liberado como <b>estimativa</b>: falta a sondagem do solo. Confirme antes de comprar o material da fundação.</div>';
+      h += `<h3 style="margin:6px 0 8px">Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(r.pieces, 0)}</div>` + kp(extra.concat([['Aço', `${fmt(M.corte(r.pieces).reduce((s, g) => s + g.kg, 0), 1)} kg`], ['Arame recozido', `${fmt(Math.max(.5, M.corte(r.pieces).reduce((s, g) => s + g.kgUsed, 0) * .02), 1)} kg`]]));
+      h += `<details class="card"><summary>Lista de peças cortadas</summary>${pieceTable(r.pieces)}</details><details class="card"><summary>Plano de corte</summary>${cutPlan(r.pieces)}</details>`;
+    }
     el.innerHTML = h;
   }
   if (tab === 'desenho') {
     let h = '';
     if (t === 'viga') {
       const e = r.env;
-      h += secViga(r) + elevViga(r);
+      h += diagViga(r) + secViga(r) + elevViga(r);
       h += diag(e.x, [{ y: e.Mmax, c: 'var(--acc)' }, ...(Math.min(...e.Mmin) < -0.01 ? [{ y: e.Mmin, c: '#3b82c4', lab: 1 }] : [])], { title: 'Momento fletor de cálculo (envoltória com carga alternada)', unit: 'kN·m', marks: [{ y: r.MRd.pos, c: 'var(--ok)', t: 'MRd+' }, ...(r.Md.neg ? [{ y: -r.MRd.neg, c: 'var(--ok)', t: 'MRd−' }] : [])] });
       h += diag(e.x, [{ y: e.Vmax, c: '#8b5cf6' }, { y: e.Vmin, c: '#8b5cf6', lab: 1 }], { title: 'Esforço cortante de cálculo', unit: 'kN', inv: false, marks: [{ y: r.est.VRd3, c: 'var(--ok)', t: 'VRd3' }, { y: -r.est.VRd3, c: 'var(--ok)', t: '' }] });
       const kf = r.flechas.length ? r.flechas[0].wt / Math.max(1e-9, Math.max(...e.wqp.map(Math.abs)) * 1000) : 1;
@@ -734,11 +925,11 @@ function renderTab() {
     el.innerHTML = h;
   }
   if (tab === '3d') {
-    el.innerHTML = `<div class="v3d" id="v3d"></div><div class="legend3d"><span><i style="background:#b5652e"></i>Barras principais</span><span><i style="background:#d9a066"></i>Estribos</span><span><i style="background:#e0605a"></i>Negativos e arranques</span><span><i style="background:#bfc4c0"></i>Concreto</span></div>`;
+    el.innerHTML = `<div class="v3d" id="v3d"></div><div class="legend3d"><span><i style="background:#b5652e"></i>Barras principais</span><span><i style="background:#d9a066"></i>Estribos</span><span><i style="background:#e0605a"></i>Negativos e arranques</span><span><i style="background:#bfc4c0"></i>Concreto</span></div>${r.status !== 'ok' || worstCls(r) === 'warn' ? `<p class="muted" style="margin:4px 0">No 3D, o vermelho marca a região que não passou e o amarelo, a que está perto do limite.</p>` : ''}`;
     show3D($('v3d'), t, r, () => { S.tab = 'resumo'; save(); document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === 'resumo')); renderTab(); (document.querySelector('#res .st') || document.querySelector('#odet') || el).scrollIntoView({ block: 'start' }) });
   }
   if (tab === 'verif') el.innerHTML = `<div class="card">${checksHTML(r.checks)}</div>`;
-  if (tab === 'memo') el.innerHTML = `<div class="card"><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol><div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm pri" data-memorial="1">Memorial de cálculo (PDF)</button></div></div>`;
+  if (tab === 'memo') el.innerHTML = `<div class="card">${isLocked(r) ? '<div class="lock"><b>🔒 Memorial final bloqueado</b><span>A peça não passou em todas as verificações. A memória abaixo fica só para estudo e diagnóstico.</span></div>' : ''}<ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol>${isLocked(r) ? '' : `<div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm pri" data-memorial="1">Memorial de cálculo (PDF)</button></div>`}</div>`;
 }
 
 let obraRes = null, obra3DOpen = false, planSel = null;
@@ -777,13 +968,13 @@ function open3DObra(cam, sel) {
   el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#4ea1ff"></i>Vão livre</span></div>';
   obra3DOpen = true;
   show3D($('v3do'), 'obra', obraRes, () => { obra3DOpen = false; $('o3d').innerHTML = ''; $('o3d').closest('.card').scrollIntoView({ block: 'start' }) }, {
-    cam, sel, edit: m => { const lineCount = m.gx.length !== obraRes.grid.gx.length || m.gy.length !== obraRes.grid.gy.length; commitMalha(m, { sel: m.sel, planSel: m.sel, clearArm: lineCount }) }
+    cam, sel, onEl: nome => { S.armOpen = false; openOd(nome); $('odet').scrollIntoView({ block: 'start' }) }, edit: m => { const lineCount = m.gx.length !== obraRes.grid.gx.length || m.gy.length !== obraRes.grid.gy.length; commitMalha(m, { sel: m.sel, planSel: m.sel, clearArm: lineCount }) }
   });
 }
 function vObra() {
   $('ttl').textContent = 'Obra guiada';
   return `<div class="card"><h2 style="margin-bottom:6px">Monte a sua obra</h2><p class="muted" style="margin:0 0 12px">Casa térrea com laje maciça. O app distribui os pilares, calcula a laje, as cintas, os pilares, os baldrames e as sapatas, levando a carga de uma peça para a outra.</p>${formHTML('obra', FO, S.f.obra)}
-  <div class="row" style="margin-top:14px"><button class="btn pri" data-calcobra="1">Calcular a obra</button><button class="btn sm" data-demo="1">Ver exemplo 8 × 6 m</button></div></div><div id="ores"></div>`;
+  <div class="row" style="margin-top:14px"><button class="btn pri" data-calcobra="1">Calcular a obra</button><button class="btn sm" data-demo="1">Ver exemplo 8 × 6 m</button></div>${exNote}</div><div id="ores"></div>`;
 }
 function calcObra() {
   const v = S.f.obra, bad = [];['X', 'Y', 'vaoMax', 'pd'].forEach(i => { if (!(num(v[i]) > 0)) bad.push(i) });
@@ -808,6 +999,8 @@ function renderObra() {
   let h = stHTML(o.status, o.status === 'pend' ? ' · sapatas aguardam sondagem' : nF ? ` · ${nF} peça(s) com pendência` : '');
   h += `<p class="muted" style="margin:0 0 8px">${esc(o.tipologia.nome)} · vão livre máximo desta tipologia ${fmt(o.tipologia.lim, 1)} m</p>`;
   (o.avisos || []).forEach(a => { h += `<div class="st ${a.st}"><i>${ST[a.st][0]}</i><b>${STW[a.st]}</b><span>${esc(a.t)}</span></div>` });
+  { const its = []; obraEls(o).forEach(([n, r]) => diagItems(r, n, true).forEach(x => its.push(x))); (o.avisos || []).filter(a => a.st !== 'ok').forEach(a => its.push({ el: 'Obra', c: { g: 'Escopo', t: a.t, st: a.st, causa: 'O vão livre passou do limite que esta tipologia cobre com segurança no app.', fazer: 'Recoloque um pilar, acrescente uma fila de pilares ou escolha outra tipologia.' } }));
+    const hard = its.filter(x => !x.warn); if (hard.length || its.length) h += diagBox(hard.slice(0, 12).concat(its.filter(x => x.warn)), hard.length > 12 ? `<p class="muted">Mostrando 12 de ${hard.length} itens. Os demais aparecem em cada peça.</p>` : '', isLocked(o) ? 'Diagnóstico da obra' : 'Obra aprovada, com pontos perto do limite'); h += sugObra(o) }
   const secs = a => { const u = [...new Set(a.map(v => `${v.b} × ${v.h}`))]; return u.length === 1 ? u[0] + ' cm' : u.join(' / ') };
   h += kp([['Laje', `${o.hLaje} cm`, `${o.lajes.length} painéis`], ['Cintas', secs(o.cintas), `${o.cintas.length} vigas`], ['Pilares', `${o.pilares.length}`, `${o.pilSec[0]} × ${o.pilSec[1]} cm`], ['Baldrames', secs(o.balds), `parede ${fmt(o.inp.pd, 1)} m`]]);
   if (o.grid.rem.length || S.f.obra.malha) h += `<div class="card"><p style="margin:0">${o.grid.rem.length ? `<strong>${o.grid.rem.length} pilar(es) retirado(s)</strong>: maior vão livre ${fmtF(o.vaoLivreMax, 2)} m. As vigas que passam no vão ficaram mais altas e recebem a viga que chega nelas.` : 'Malha de pilares ajustada à mão.'}</p><button class="btn sm" data-oreset="1" style="margin-top:8px">Voltar à distribuição automática</button></div>`;
@@ -818,8 +1011,8 @@ function renderObra() {
   h += `<div class="card"><h3>Pilares</h3>${Object.entries(pilG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada pilar (${o.pilares.length})</summary>${o.pilares.map(P => elRow(P.nome, P.res, `carga ${fmt(P.Nk, 1)} kN`)).join('')}</details></div>`;
   h += `<div class="card"><h3>Baldrames</h3><details><summary>Ver cada baldrame (${o.balds.length})</summary>${o.balds.map(v => elRow(v.nome, v.res, `${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</details></div>`;
   h += `<div class="card"><h3>Sapatas</h3>${Object.entries(sapG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.map(x => 'S' + x.slice(1)).join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada sapata (${o.pilares.length})</summary>${o.pilares.map(P => elRow('S' + P.nome.slice(1), P.sap, `carga no solo ${fmt(P.Nf, 1)} kN · ${fmt(P.sap.dim.sm, 0)} kPa`)).join('')}</details></div>`;
-  h += `<div class="card"><h3>Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(o.pieces, S.marg)}</div>${kp([['Concreto estrutural', `${fmtF(o.conc, 2)} m³`], ['Concreto magro', `${fmtF(o.magro, 2)} m³`], ['Forma', `${fmt(o.forma, 0)} m²`], ['Aço', `${fmt(M.corte(o.pieces).reduce((s, g) => s + g.kg, 0), 0)} kg`]])}</div>`;
-  h += `<div id="odet"></div><div class="row"><button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button><button class="btn full" data-memobra="1">Memorial da obra (PDF)</button></div>` + legalHTML();
+  h += isLocked(o) ? `<div class="card"><h3>Comprar (barras de 12 m)</h3>${lockCard(o, 'Lista de compra da obra bloqueada')}</div>` : `<div class="card"><h3>Comprar (barras de 12 m)</h3>${o.status === 'pend' ? '<div class="note">Liberado como <b>estimativa</b>: as sapatas dependem da sondagem do solo.</div>' : ''}<div class="bars">${barsBuy(o.pieces, S.marg)}</div>${kp([['Concreto estrutural', `${fmtF(o.conc, 2)} m³`], ['Concreto magro', `${fmtF(o.magro, 2)} m³`], ['Forma', `${fmt(o.forma, 0)} m²`], ['Aço', `${fmt(M.corte(o.pieces).reduce((s, g) => s + g.kg, 0), 0)} kg`]])}</div>`;
+  h += `<div id="odet"></div><div class="row">${isLocked(o) ? '<button class="btn full" data-salvaobra="1">Salvar como rascunho reprovado (fora da compra)</button><button class="btn full" disabled title="Bloqueado: há verificação reprovada">🔒 Memorial da obra bloqueado</button>' : '<button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button><button class="btn full" data-memobra="1">Memorial da obra (PDF)</button>'}</div>` + legalHTML();
   $('ores').innerHTML = h;
   bindPlan();
 }
@@ -829,7 +1022,8 @@ function openOd(nome) {
   const { r, tipo, key } = x; lastRes = r; lastTipo = tipo;
   armCtx = key ? { where: 'obra', tipo, key, nome } : null;
   const canEdit = key && !(tipo === 'pilar' && !r.arm);
-  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(nome)}</h3><button class="btn sm" data-odclose="1">Fechar</button></div>${stHTML(r.status)}${canEdit ? armBar(!!r.manual) + `<div id="armp">${S.armOpen ? armPanel(tipo, r) : ''}</div>` : ''}<div class="seg">${[['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div></div>`;
+  const dg = (r.status !== 'ok' || worstCls(r) === 'warn') ? diagBox(diagItems(r, nome), diagElem(tipo, r), r.status === 'ok' ? 'Perto do limite' : 'Diagnóstico desta peça') + (isLocked(r) ? '<p class="muted">As sugestões para a obra toda ficam acima, em “Como melhorar”.</p>' : '') : '';
+  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(nome)}</h3><button class="btn sm" data-odclose="1">Fechar</button></div>${stHTML(r.status)}${dg}${canEdit ? armBar(!!r.manual) + `<div id="armp">${S.armOpen ? armPanel(tipo, r) : ''}</div>` : ''}<div class="seg">${[['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div></div>`;
   renderTab();
 }
 function obraDetalhe(nome) {
@@ -851,7 +1045,7 @@ function vListaBase() {
   const items = allSaved(), obras = [...new Set(items.map(x => x.s.obra))];
   if (!items.length) return `<div class="card"><h2>Nada salvo ainda</h2><p class="muted">Calcule uma peça ou uma obra e toque em “Salvar”. A lista junta tudo e otimiza o corte das barras de 12 m.</p><div class="row"><button class="btn pri" data-go="obra">Montar obra</button><button class="btn" data-go="pecas">Calcular peça</button></div></div>`;
   const sel = S.listaObra && obras.includes(S.listaObra) ? S.listaObra : '*';
-  const use = items.filter(x => sel === '*' || x.s.obra === sel);
+  const shown = items.filter(x => sel === '*' || x.s.obra === sel), use = shown.filter(x => !isLocked(x.r)), drafts = shown.length - use.length;
   const pcs = use.flatMap(x => x.r.pieces.map(p => ({ ...p, nm: `${x.s.nome} · ${p.nm}` })));
   const ct = M.corte(pcs), marg = S.marg;
   const conc = use.reduce((s, x) => s + (x.r.conc || 0), 0), forma = use.reduce((s, x) => s + (x.r.forma || 0), 0), magro = use.reduce((s, x) => s + (x.r.magro || 0), 0);
@@ -861,7 +1055,7 @@ function vListaBase() {
   const tot = cost.reduce((s, c) => s + c[1], 0);
   const pf = (k, l, u) => `<div class="pr"><span>${l}</span><span class="in price"><span>R$</span><input inputmode="decimal" data-prec="${k}" value="${esc(S.prec[k])}" placeholder="0,00" aria-label="${l}"><span>/${u}</span></span></div>`;
   return `<div class="card"><h3>Obras e peças salvas</h3>${obras.length > 1 ? `<div class="seg">${['*', ...obras].map(o => `<button data-lobra="${esc(o)}" aria-pressed="${sel === o}">${o === '*' ? 'Todas' : esc(o)}</button>`).join('')}</div>` : ''}
-  ${use.map(x => `<div class="list-i"><span class="dot ${x.r.status}">${ST[x.r.status][0]}</span><div><strong>${esc(x.s.nome)}</strong><div class="muted">${esc(x.s.obra)} · ${{ obra: 'Obra completa', viga: 'Viga', pilar: 'Pilar', laje: 'Laje', sapata: 'Sapata' }[x.s.tipo]} · ${new Date(x.s.t).toLocaleDateString('pt-BR')}</div></div><span class="row" style="gap:0">${x.s.tipo !== 'obra' ? `<button class="btn sm" data-abrir="${x.s.id}">Abrir</button>` : `<button class="btn sm" data-abrirobra="${x.s.id}">Abrir</button>`}<button class="x" data-del="${x.s.id}" aria-label="Excluir">Excluir</button></span></div>`).join('')}</div>
+  ${drafts ? `<div class="note">${drafts} item(ns) reprovado(s) ficam como <b>rascunho</b> e não entram na compra nem no orçamento até passarem.</div>` : ''}${shown.map(x => `<div class="list-i"><span class="dot ${x.r.status}">${ST[x.r.status][0]}</span><div><strong>${esc(x.s.nome)}</strong>${isLocked(x.r) ? ' <span class="tag tagr">rascunho reprovado</span>' : ''}<div class="muted">${esc(x.s.obra)} · ${{ obra: 'Obra completa', viga: 'Viga', pilar: 'Pilar', laje: 'Laje', sapata: 'Sapata' }[x.s.tipo]} · ${new Date(x.s.t).toLocaleDateString('pt-BR')}</div></div><span class="row" style="gap:0">${x.s.tipo !== 'obra' ? `<button class="btn sm" data-abrir="${x.s.id}">Abrir</button>` : `<button class="btn sm" data-abrirobra="${x.s.id}">Abrir</button>`}<button class="x" data-del="${x.s.id}" aria-label="Excluir">Excluir</button></span></div>`).join('')}</div>
   <div class="card"><h3>Comprar (barras de 12 m)</h3><p class="muted">O plano de corte junta todas as peças para aproveitar as sobras.</p><div class="bars">${barsBuy(pcs, marg)}</div>
   ${kp([['Aço', `${fmt(kg, 0)} kg`, `aproveitado ${fmt(kgU, 0)} kg`], ['Arame recozido', `${fmt(arame, 1)} kg`, 'regra prática: 2%'], ['Concreto', `${fmtF(conc, 2)} m³`, magro ? `+ ${fmtF(magro, 2)} m³ magro` : ''], ['Forma', `${fmt(forma, 1)} m²`]])}
   <div class="f" style="max-width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(marg).replace('.', ','))}"><span>%</span></div></div>
@@ -969,6 +1163,7 @@ app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S
   if (t.dataset.cfgt) { S.cfg[t.dataset.cfgt] = t.value.trim(); save(); toast('Salvo') } });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.dataset.f) { e.preventDefault(); const all = [...app.querySelectorAll('input[data-f]:not([type=checkbox]),select[data-f]')].filter(n => n.offsetParent); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); else { e.target.blur(); $('res')?.scrollIntoView() } } });
 app.addEventListener('click', async e => {
+  const zz = e.target.closest('[data-dgo]'); if (zz && !e.target.closest('button,a')) { const g = document.querySelector(`#diag [data-dgk="${CSS.escape(zz.dataset.dgo)}"]`) || $('diag'); if (g) { g.scrollIntoView({ block: 'center' }); g.classList.add('flash'); setTimeout(() => g.classList.remove('flash'), 1200) } return }
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
   if (d.go) { go(d.go); return }
   if (d.peca) { S.peca = d.peca; S.armOpen = false; save(); if (S.view !== 'pecas') go('pecas'); else render(); return }
@@ -977,7 +1172,7 @@ app.addEventListener('click', async e => {
   if (d.reset) { S.f[S.peca] = Object.assign({}, DEF[S.peca]); save(); render(); toast('Valores de exemplo'); return }
   if (d.tab) { S.tab = d.tab; save(); document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === d.tab)); renderTab(); return }
   if (d.sug && lastRes && lastRes.sug) { const s = lastRes.sug, v = S.f[S.peca]; if (s.campo === 'h') v.h = s.valor; else { v.b = s.b; v.h = s.valor } save(); render(); toast('Sugestão aplicada'); return }
-  if (d.salvar && lastRes && !lastRes.bad) { S.salvos.push({ id: Date.now() + '' + Math.random().toString(36).slice(2, 6), tipo: S.peca, nome: S.f[S.peca].nome || S.peca, obra: S.obraNome || 'Minha obra', inp: lastRes.inp, form: Object.assign({}, S.f[S.peca]), t: Date.now() }); save(); toast('Salvo na lista'); return }
+  if (d.salvar && lastRes && !lastRes.bad) { S.salvos.push({ id: Date.now() + '' + Math.random().toString(36).slice(2, 6), tipo: S.peca, nome: S.f[S.peca].nome || S.peca, obra: S.obraNome || 'Minha obra', inp: lastRes.inp, form: Object.assign({}, S.f[S.peca]), t: Date.now() }); save(); toast(isLocked(lastRes) ? 'Salvo como rascunho reprovado (fora da compra)' : 'Salvo na lista'); return }
   if (d.calcobra) { calcObra(); return }
   if (d.demo) { S.f.obra = Object.assign({}, DEF.obra, { nome: 'Exemplo 8 × 6 m' }); save(); render(); calcObra(); return }
   if (d.o3d) { const el = $('o3d'); el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#d8dcd8"></i>Laje</span></div>'; open3DObra(); return }
@@ -996,11 +1191,16 @@ app.addEventListener('click', async e => {
   if (d.abrirobra) { const s = S.salvos.find(x => x.id === d.abrirobra); if (s) { S.f.obra = Object.assign({}, DEF.obra, s.form); save(); go('obra'); calcObra() } return }
   if (d.lobra !== undefined) { S.listaObra = d.lobra; save(); render(); return }
   if (d.copylista) { copy(listaTexto(), 'Lista copiada'); return }
-  if (d.copymemo && lastRes) { copy([`${lastTipo.toUpperCase()} — ${ST[lastRes.status][1]}`, ...lastRes.memo.filter(Boolean), '', ...lastRes.checks.map(c => `[${ST[c.st][1]}] ${c.t}`)].join('\n'), 'Memorial copiado'); return }
+  if (d.sugt) { const i = +d.sugt, el = $(`sgp-${i}`); if (el && el.innerHTML) { el.innerHTML = ''; return } b.disabled = true; b.textContent = 'Calculando…'; setTimeout(() => { sugPreview(i); b.disabled = false; b.textContent = 'Testar esta sugestão' }, 20); return }
+  if (d.sugc) { const el = $(`sgp-${d.sugc}`); if (el) el.innerHTML = ''; return }
+  if (d.suga) { sugApply(+d.suga); return }
+  if (d.godiag) { const g = $('diag'); if (g) g.scrollIntoView({ block: 'start' }); return }
+  if (d.dgo) { const g = document.querySelector(`#diag [data-dgk="${CSS.escape(d.dgo)}"]`) || $('diag'); if (g) { g.scrollIntoView({ block: 'center' }); g.classList.add('flash'); setTimeout(() => g.classList.remove('flash'), 1200) } return }
+  if (d.copymemo && lastRes) { if (isLocked(lastRes)) { toast('Bloqueado: a peça foi reprovada'); return } copy([`${lastTipo.toUpperCase()} — ${ST[lastRes.status][1]}`, ...lastRes.memo.filter(Boolean), '', ...lastRes.checks.map(c => `[${ST[c.st][1]}] ${c.t}`)].join('\n'), 'Memorial copiado'); return }
   if (d.opinf) { S.f.viga.opInf = d.opinf; save(); resultPeca(); toast('Opção aplicada'); return }
   if (d.oppil) { S.f.pilar.opPil = d.oppil; save(); resultPeca(); toast('Opção aplicada'); return }
-  if (d.memorial && lastRes) { const nm = $('odet') && $('odet').innerHTML && S.view === 'obra' ? ($('odet').querySelector('h3') || {}).textContent : S.f[lastTipo] && S.f[lastTipo].nome; openMemorial(lastTipo, lastRes, nm); return }
-  if (d.memobra && obraRes) { openMemorial('obra', obraRes, S.f.obra.nome); return }
+  if (d.memorial && lastRes) { if (isLocked(lastRes)) { toast('Memorial bloqueado: a peça foi reprovada'); return } const nm = $('odet') && $('odet').innerHTML && S.view === 'obra' ? ($('odet').querySelector('h3') || {}).textContent : S.f[lastTipo] && S.f[lastTipo].nome; openMemorial(lastTipo, lastRes, nm); return }
+  if (d.memobra && obraRes) { if (isLocked(obraRes)) { toast('Memorial bloqueado: a obra tem verificação reprovada'); return } openMemorial('obra', obraRes, S.f.obra.nome); return }
   if (d.exportsaas) { const blob = new Blob([JSON.stringify(exportSaaS(), null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'apex-dados.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500); toast('Arquivo gerado'); return }
   if (d.print) { try { window.print() } catch (x) { toast('Use o menu do navegador para imprimir') } return }
   if (d.mt) { S.maisTab = d.mt; render(); return }
