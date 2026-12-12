@@ -1,0 +1,145 @@
+✕ viga exemplo (dimensionar)
+✕ viga exemplo (verificar existente)
+✕ viga contínua 3,5 + 4 m com engaste
+✕ viga com balanço 3 + 1,2 m
+✕ viga reprovada 5 m, 14 × 25 (verificar)
+✕ viga modelo II 30°
+✕ obra exemplo 8 × 6 m
+✕ obra salão 12 × 8 m
+✕ obra com vãos diferentes e pilar retirado
+✕ obra com armadura manual
+✕ obra salão 10 × 8 m (ancoragem nos pilares)
+✕ obra casa sem o pilar central
+✕ obra com sondagem (σ = 150)
+Regressão: 14/27 casos idênticos ao snapshot de 2026-12-12T15:09:45.083Z (motor 9.1.0).
+  ✓ viga exemplo (dimensionar) — ok
+  ✓ viga exemplo (verificar existente) — ok
+  ✓ viga contínua 3,5 + 4 m com engaste — ok
+  ✓ viga com balanço 3 + 1,2 m — ok
+  ✓ viga reprovada 5 m, 14 × 25 (verificar) — fail
+  ✓ viga modelo II 30° — ok
+  ✓ pilar exemplo (dimensionar) — ok
+  ✓ pilar exemplo (verificar existente) — ok
+  ✓ pilar em balanço com momento — out
+  ✓ pilar reprovado 14 × 30, 600 kN (verificar) — fail
+  ✓ laje exemplo 4 × 5 m — ok
+  ✓ laje engastada em dois lados — ok
+  ✓ laje em balanço — ok
+  ✓ laje reprovada 5 × 6 m, h = 8 — fail
+  ✓ sapata exemplo (σ = 200 kPa) — ok
+  ✓ sapata sem sondagem — pend
+  ✓ sapata com momento — ok
+  ✓ sapata malha manual — ok
+  ✓ obra exemplo 8 × 6 m — pend
+  ✓ obra salão 12 × 8 m — pend
+  ✓ obra com vãos diferentes e pilar retirado — out
+  ✓ obra com armadura manual — fail
+  ✓ obra salão 10 × 8 m (ancoragem nos pilares) — pend
+  ✓ obra casa sem o pilar central — pend
+  ✓ obra com sondagem (σ = 150) — ok
+  ✓ testes internos do motor
+  ✓ benchmarks normativos
+
+Textos de explicação alterados (não são números): 45
+  · viga exemplo (dimensionar).checks.6.t: "Barras de baixo cabem em 1 camada (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 1 camada: 2 Ø 12,5 (espaço livre ≥ 2,3 cm)"
+  · viga exemplo (verificar existente).checks.1.t: "Flexão positiva: Md = 25.8 kN·m ≤ MRd = 27.8 kN·m" → "Flexão positiva: Md = 25.8 kN·m ≤ MRd = 28.3 kN·m"
+  · viga exemplo (verificar existente).checks.6.t: "Barras de baixo cabem em 2 camadas (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 2 camadas: 2 + 1 Ø 10 (espaço livre ≥ 2,3 cm; entre camadas ≥ 2,0 cm)"
+  · viga exemplo (verificar existente).checks.10.t: "Biela comprimida: Vd = 25.8 kN ≤ VRd2 = 179.2 kN" → "Biela comprimida: Vd = 25.8 kN ≤ VRd2 = 182.3 kN"
+  · viga exemplo (verificar existente).checks.11.t: "Estribos: Vd = 25.8 kN ≤ VRd3 = 62.0 kN" → "Estribos: Vd = 25.8 kN ≤ VRd3 = 63.1 kN"
+  · viga exemplo (verificar existente).checks.13.t: "Espaçamento 15 cm ≤ 17.7 cm (18.3.3.2)" → "Espaçamento 15 cm ≤ 18.0 cm (18.3.3.2)"
+  · viga exemplo (verificar existente).checks.15.t: "Flecha do vão 1: 9.3 mm ≤ L/250 = 16.0 mm (inclui fluência, αf = 1.18)" → "Flecha do vão 1: 9.2 mm ≤ L/250 = 16.0 mm (inclui fluência, αf = 1.18)"
+  · viga exemplo (verificar existente).checks.16.t: "Abertura de fissuras (comb. frequente): wk = 0.13 mm ≤ 0.3 mm (classe 2)" → "Abertura de fissuras (comb. frequente): wk = 0.12 mm ≤ 0.3 mm (classe 2)"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.1.t: "Flexão positiva: Md = 38.8 kN·m > MRd = 17.6 kN·m" → "Flexão positiva: Md = 38.8 kN·m > MRd = 18.1 kN·m"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.2.t: "Linha neutra x/d = 0.27 ≤ 0,45 (14.6.4.3)" → "Linha neutra x/d = 0.26 ≤ 0,45 (14.6.4.3)"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.6.t: "Barras de baixo cabem em 2 camadas (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 2 camadas: 2 + 1 Ø 10 (espaço livre ≥ 2,3 cm; entre camadas ≥ 2,0 cm)"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.10.t: "Biela comprimida: Vd = 31.1 kN ≤ VRd2 = 118.5 kN" → "Biela comprimida: Vd = 31.1 kN ≤ VRd2 = 121.5 kN"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.11.t: "Estribos: Vd = 31.1 kN ≤ VRd3 = 41.0 kN" → "Estribos: Vd = 31.1 kN ≤ VRd3 = 42.0 kN"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.13.t: "Espaçamento 15 cm > 11.7 cm (18.3.3.2)" → "Espaçamento 15 cm > 12.0 cm (18.3.3.2)"
+  · viga reprovada 5 m, 14 × 25 (verificar).checks.15.t: "Flecha do vão 1: 107.7 mm > L/250 = 20.0 mm (inclui fluência, αf = 1.11)" → "Flecha do vão 1: 102.3 mm > L/250 = 20.0 mm (inclui fluência, αf = 1.12)"
+  · viga modelo II 30°.checks.6.t: "Barras de baixo cabem em 1 camada (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 1 camada: 2 Ø 12,5 (espaço livre ≥ 2,3 cm)"
+  · obra com vãos diferentes e pilar retirado.cintas.4.res.checks.6.t: "Barras de baixo cabem em 1 camada (espaço livre ≥ 2.5 cm)" → "Barras de baixo cabem em 1 camada: 3 Ø 25 (espaço livre ≥ 2,5 cm)"
+  · obra com vãos diferentes e pilar retirado.balds.4.res.checks.6.t: "Barras de baixo cabem em 1 camada (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 1 camada: 3 Ø 20 (espaço livre ≥ 2,3 cm)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.checks.3.t: "Flexo-compressão em x: Md = 14.4 ≤ MRd = 30.3 kN·m" → "Flexo-compressão em x: Md = 14.5 ≤ MRd = 30.4 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.checks.4.t: "Flexo-compressão em y: Md = 9.4 ≤ MRd = 70.3 kN·m" → "Flexo-compressão em y: Md = 9.4 ≤ MRd = 70.4 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.memo.0: "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 348.3 kN" → "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 349.7 kN"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.memo.1: "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 7.21 kN·m; αb = 1.00; Md,tot = 14.40 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)" → "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 7.24 kN·m; αb = 1.00; Md,tot = 14.46 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.memo.2: "Direção y (lado 40 cm): λ = 24.2; λ1 = 35.0; M1d,mín = 9.41 kN·m; αb = 1.00; Md,tot = 9.41 kN·m" → "Direção y (lado 40 cm): λ = 24.2; λ1 = 35.0; M1d,mín = 9.44 kN·m; αb = 1.00; Md,tot = 9.44 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.res.memo.4: "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.41%); As,mín = 3.04 cm²; MRd,x = 30.3 kN·m; MRd,y = 70.3 kN·m (análise não linear da seção)" → "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.41%); As,mín = 3.04 cm²; MRd,x = 30.4 kN·m; MRd,y = 70.4 kN·m (análise não linear da seção)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.sap.checks.5.t: "Armadura na direção A: 17 Ø 10 c/ 13,4 cm = 13.35 cm² ≥ 13.20 cm² (Md = 101.1 kN·m)" → "Armadura na direção A: 17 Ø 10 c/ 13,4 cm = 13.35 cm² ≥ 13.20 cm² (Md = 101.4 kN·m)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.sap.checks.7.t: "Armadura na direção B: 15 Ø 10 c/ 13,5 cm = 11.78 cm² ≥ 11.70 cm² (Md = 100.0 kN·m)" → "Armadura na direção B: 15 Ø 10 c/ 13,5 cm = 11.78 cm² ≥ 11.70 cm² (Md = 100.3 kN·m)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.sap.memo.0: "Carga total no solo (pilar + sapata + terra): 416.5 kN; área = N/σ = 4.16 m²" → "Carga total no solo (pilar + sapata + terra): 417.5 kN; área = N/σ = 4.17 m²"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.1.sap.memo.2: "Armadura S1: direção A Md = 101.1 kN·m → As = 13.20 cm²; direção B Md = 100.0 kN·m → As = 11.70 cm²; τSd = 0.72 MPa ≤ τRd2 = 4.34 MPa" → "Armadura S1: direção A Md = 101.4 kN·m → As = 13.20 cm²; direção B Md = 100.3 kN·m → As = 11.70 cm²; τSd = 0.72 MPa ≤ τRd2 = 4.34 MPa"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.checks.3.t: "Flexo-compressão em x: Md = 14.4 ≤ MRd = 30.3 kN·m" → "Flexo-compressão em x: Md = 14.5 ≤ MRd = 30.4 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.checks.4.t: "Flexo-compressão em y: Md = 9.4 ≤ MRd = 70.3 kN·m" → "Flexo-compressão em y: Md = 9.4 ≤ MRd = 70.4 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.memo.0: "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 348.3 kN" → "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 349.7 kN"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.memo.1: "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 7.21 kN·m; αb = 1.00; Md,tot = 14.40 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)" → "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 7.24 kN·m; αb = 1.00; Md,tot = 14.46 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.memo.2: "Direção y (lado 40 cm): λ = 24.2; λ1 = 35.0; M1d,mín = 9.41 kN·m; αb = 1.00; Md,tot = 9.41 kN·m" → "Direção y (lado 40 cm): λ = 24.2; λ1 = 35.0; M1d,mín = 9.44 kN·m; αb = 1.00; Md,tot = 9.44 kN·m"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.res.memo.4: "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.41%); As,mín = 3.04 cm²; MRd,x = 30.3 kN·m; MRd,y = 70.3 kN·m (análise não linear da seção)" → "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.41%); As,mín = 3.04 cm²; MRd,x = 30.4 kN·m; MRd,y = 70.4 kN·m (análise não linear da seção)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.sap.checks.5.t: "Armadura na direção A: 17 Ø 10 c/ 13,4 cm = 13.35 cm² ≥ 13.20 cm² (Md = 101.1 kN·m)" → "Armadura na direção A: 17 Ø 10 c/ 13,4 cm = 13.35 cm² ≥ 13.20 cm² (Md = 101.4 kN·m)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.sap.checks.7.t: "Armadura na direção B: 15 Ø 10 c/ 13,5 cm = 11.78 cm² ≥ 11.70 cm² (Md = 100.0 kN·m)" → "Armadura na direção B: 15 Ø 10 c/ 13,5 cm = 11.78 cm² ≥ 11.70 cm² (Md = 100.3 kN·m)"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.sap.memo.0: "Carga total no solo (pilar + sapata + terra): 416.5 kN; área = N/σ = 4.16 m²" → "Carga total no solo (pilar + sapata + terra): 417.5 kN; área = N/σ = 4.17 m²"
+  · obra salão 10 × 8 m (ancoragem nos pilares).pilares.6.sap.memo.2: "Armadura S1: direção A Md = 101.1 kN·m → As = 13.20 cm²; direção B Md = 100.0 kN·m → As = 11.70 cm²; τSd = 0.72 MPa ≤ τRd2 = 4.34 MPa" → "Armadura S1: direção A Md = 101.4 kN·m → As = 13.20 cm²; direção B Md = 100.3 kN·m → As = 11.70 cm²; τSd = 0.72 MPa ≤ τRd2 = 4.34 MPa"
+  · obra casa sem o pilar central.cintas.4.res.checks.1.t: "Flexão positiva: Md = 173.8 kN·m ≤ MRd = 185.8 kN·m" → "Flexão positiva: Md = 173.8 kN·m ≤ MRd = 188.5 kN·m"
+  · obra casa sem o pilar central.cintas.4.res.checks.6.t: "Barras de baixo cabem em 2 camadas (espaço livre ≥ 2.3 cm)" → "Barras de baixo cabem em 2 camadas: 2 + 1 Ø 20 (espaço livre ≥ 2,3 cm; entre camadas ≥ 2,0 cm)"
+
+DIFERENÇAS NUMÉRICAS OU DE STATUS: 2037
+  ✕ viga exemplo (dimensionar).memo: tamanho 9 → 10
+  ✕ viga exemplo (dimensionar).opcoes.0.kg: 14.46834 → 14.20038
+  ✕ viga exemplo (verificar existente).memo: tamanho 9 → 10
+  ✕ viga exemplo (verificar existente).d: 29.5 → 30
+  ✕ viga exemplo (verificar existente).MRd.pos: 27.82268808 → 28.33490428
+  ✕ viga exemplo (verificar existente).MRd.neg: 13.34791344 → 13.66146265
+  ✕ viga exemplo (verificar existente).MRd.xdPos: 0.1830987455 → 0.1800470997
+  ✕ viga exemplo (verificar existente).MRd.xdNeg: 0.1060069525 → 0.1226999735
+  ✕ viga exemplo (verificar existente).est.VRd2: 179.2125 → 182.25
+  ✕ viga exemplo (verificar existente).est.VRd3: 62.01576876 → 63.06688349
+  ✕ viga exemplo (verificar existente).est.Vc: 31.77990297 → 32.31854539
+  ✕ viga exemplo (verificar existente).est.smax: 17.7 → 18
+  ✕ viga exemplo (verificar existente).est.al: 29.5 → 30
+  ✕ viga exemplo (verificar existente).flechas.0.Ieq: 25157.72423 → 25451.56549
+  ✕ viga exemplo (verificar existente).flechas.0.wi: 4.293135582 → 4.243570837
+  ✕ viga exemplo (verificar existente).flechas.0.wt: 9.345197267 → 9.246352796
+  ✕ viga exemplo (verificar existente).flechas.0.af: 1.176776645 → 1.178908554
+  ✕ viga exemplo (verificar existente).wk: 0.1268285737 → 0.1224669383
+  ✕ viga contínua 3,5 + 4 m com engaste.checks: tamanho 21 → 22
+  ✕ viga contínua 3,5 + 4 m com engaste.memo: tamanho 10 → 11
+  ✕ viga com balanço 3 + 1,2 m.checks: tamanho 21 → 22
+  ✕ viga com balanço 3 + 1,2 m.memo: tamanho 10 → 11
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).memo: tamanho 9 → 10
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).d: 19.5 → 20
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).MRd.pos: 17.59045169 → 18.10266788
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).MRd.neg: 9.007599187 → 9.366666265
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).MRd.xdPos: 0.2661643158 → 0.2595102079
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).MRd.xdNeg: 0.162771227 → 0.1923190116
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).est.VRd2: 118.4625 → 121.5
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).est.VRd3: 40.99347427 → 42.04458899
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).est.Vc: 21.0070545 → 21.54569693
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).est.smax: 11.7 → 12
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).est.al: 19.5 → 20
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).flechas.0.Ieq: 4944.651834 → 5219.23844
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).flechas.0.wi: 50.94213495 → 48.26204511
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).flechas.0.wt: 107.7298489 → 102.272085
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).flechas.0.af: 1.114749392 → 1.119099693
+  ✕ viga reprovada 5 m, 14 × 25 (verificar).wk: 0.3141854389 → 0.3059476144
+  ✕ viga modelo II 30°.memo: tamanho 9 → 10
+  ✕ viga modelo II 30°.opcoes.0.kg: 14.46834 → 14.20038
+  ✕ obra exemplo 8 × 6 m.cintas.0.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.0.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.cintas.1.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.1.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.cintas.2.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.2.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.cintas.3.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.3.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.cintas.4.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.4.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.cintas.5.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.cintas.5.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.balds.0.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.balds.0.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.balds.1.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.balds.1.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.balds.2.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.balds.2.res.memo: tamanho 10 → 11
+  ✕ obra exemplo 8 × 6 m.balds.3.res.checks: tamanho 21 → 22
+  ✕ obra exemplo 8 × 6 m.balds.3.res.memo: tamanho 10 → 11

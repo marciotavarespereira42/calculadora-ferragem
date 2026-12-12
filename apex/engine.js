@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.1.0';
+E.VERSION = '9.2.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -297,33 +297,43 @@ E.viga = function (p) {
     return { req, disp, ok: req <= disp + 1e-9, AsCalc, lb: a.lb, lbnec: a.lbnec };
   };
   R.bApoio = bAp;
+  // ---- posição real das barras (18.3.2.2): ah ≥ máx(2 cm; φ; 1,2 dmáx) entre barras da camada; av ≥ máx(2 cm; φ; 0,5 dmáx) entre camadas
+  const AH = phi => Math.max(2, phi / 10, 1.2 * AGG), AV = phi => Math.max(2, phi / 10, 0.5 * AGG);
+  const lay = o => {
+    if (!o || !(o.n > 0)) return o;
+    const f = E.barOpts(o.As - 1e-9, b, c, phit, o.n, [o.phi])[0], per = f ? f.perLayer : o.n;
+    const n1 = Math.min(o.n, per), n2 = o.n - n1, av = AV(o.phi), off = n2 > 0 ? n2 / o.n * (o.phi / 10 + av) : 0;
+    return Object.assign(o, { perLayer: per, layers: f ? f.layers : (o.n > per ? 3 : 1), fits: !!f, n1, n2, av, ah: AH(o.phi), off, dc: c + phit / 10 + o.phi / 20 + off });
+  };
   // ---- dimensionamento / verificação à flexão
   let inf, sup;
   if (p.modo === 'ver') {
     inf = { phi: p.ver.phiInf, n: p.ver.nInf, As: E.area(p.ver.phiInf, p.ver.nInf) };
     sup = { phi: p.ver.phiSup, n: p.ver.nSup, As: E.area(p.ver.phiSup, p.ver.nSup), porta: !(Mneg > 0) };
-    const fit2 = E.barOpts(inf.As - 1e-9, b, c, phit, inf.n, [inf.phi])[0]; inf.layers = fit2 ? fit2.layers : 1;
+    lay(inf);
   } else {
     const fl = E.flexao(b, h, d, dl, Mpos, p.fck);
     const AsReq = Math.max(fl.As, Asmin);
     const pick = arr => (p.phiInfSel && arr.find(o => o.phi == p.phiInfSel)) || (arr[0] && (!ends.length || ancApoio(arr[0].phi, arr[0].As, d).ok) ? arr[0] : ends.length && arr.find(o => ancApoio(o.phi, o.As, d).ok)) || arr[0];   // prefere bitola que ancora no apoio
     R.optsInf = E.barOpts(AsReq, b, c, phit);
     inf = pick(R.optsInf) || { phi: 25, n: 99, As: AsReq, layers: 3 };
-    if (inf.layers === 2) { d = h - c - phit / 10 - inf.phi / 10 - Math.max(2, inf.phi / 10) / 2; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = pick(R.optsInf) || inf }
-    else d = h - c - phit / 10 - inf.phi / 20;
+    if (inf.layers === 2) { lay(inf); d = h - inf.dc; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = pick(R.optsInf) || inf }
+    lay(inf); d = h - inf.dc;
     const fn = E.flexao(b, h, d, dl, Mneg, p.fck);
     const AsSup = Mneg > 0 ? Math.max(fn.As, Asmin) : 0;
     R.optsSup = AsSup > 0 ? E.barOpts(AsSup, b, c, phit) : [];
-    sup = AsSup > 0 ? (R.optsSup[0] || { phi: 25, n: 99, As: AsSup }) : { phi: p.phiPorta || 8, n: 2, As: E.area(p.phiPorta || 8, 2), porta: true };
+    sup = AsSup > 0 ? ((p.phiSupSel && R.optsSup.find(o => o.phi == p.phiSupSel)) || R.optsSup[0] || { phi: 25, n: 99, As: AsSup }) : { phi: p.phiPorta || 8, n: 2, As: E.area(p.phiPorta || 8, 2), porta: true };
+    if (sup && !sup.porta) sup = { ...sup };
     R.flex = { pos: E.flexao(b, h, d, dl, Mpos, p.fck), neg: fn, AsReqPos: AsReq, AsReqNeg: AsSup };
     if (R.flex.pos.dupla) { const As2 = R.flex.pos.As2; if (sup.As < As2) { const o = E.barOpts(As2, b, c, phit)[0]; if (o) sup = o } }
   }
-  d = h - c - phit / 10 - inf.phi / 20 - ((inf.layers || 1) > 1 ? (inf.phi / 10 + 2) / 2 : 0);
-  const ds = h - c - phit / 10 - sup.phi / 20;
-  R.d = d;
+  inf = lay({ ...inf }); sup = lay({ ...sup });
+  d = h - inf.dc;
+  const ds = h - sup.dc;
+  R.d = d; R.ds = ds; R.ycg = inf.dc; R.ycgSup = sup.dc;
   // momentos resistentes (análise da seção)
-  const barsPos = [{ y: h - d, A: 0 }, { y: d, A: inf.As }, { y: c + phit / 10 + sup.phi / 20, A: sup.As }].filter(s => s.A > 0);
-  const barsNeg = [{ y: ds, A: sup.As }, { y: c + phit / 10 + inf.phi / 20, A: inf.As }].filter(s => s.A > 0);
+  const barsPos = [{ y: h - d, A: 0 }, { y: d, A: inf.As }, { y: sup.dc, A: sup.As }].filter(s => s.A > 0);
+  const barsNeg = [{ y: ds, A: sup.As }, { y: inf.dc, A: inf.As }].filter(s => s.A > 0);
   const MRpos = E.secAnalysis(b, h, barsPos, m.fcd, 0), MRneg = E.secAnalysis(b, h, barsNeg.map(s => ({ y: s.y, A: s.A })), m.fcd, 0);
   R.MRd = { pos: MRpos ? MRpos.M / 100 : 0, neg: MRneg ? MRneg.M / 100 : 0, xdPos: MRpos ? MRpos.x / d : 1, xdNeg: MRneg ? MRneg.x / ds : 1 };
   R.inf = inf; R.sup = sup; R.phit = phit;
@@ -339,8 +349,10 @@ E.viga = function (p) {
   C('Detalhamento', `Armadura mínima: As = ${inf.As.toFixed(2)} cm² ≥ ${Asmin.toFixed(2)} cm² (ρmin = ${(rmin * 100).toFixed(3)}%)`, inf.As >= Asmin - 1e-6 ? 'ok' : 'fail');
   C('Detalhamento', `Armadura máxima: As + As' = ${(inf.As + sup.As).toFixed(2)} cm² ≤ 4% Ac = ${(0.04 * Ac).toFixed(1)} cm²`, inf.As + sup.As <= 0.04 * Ac ? 'ok' : 'fail');
   C('Detalhamento', `Largura mínima ${b} cm ≥ 12 cm (13.2.2)`, b >= 12 ? 'ok' : 'fail');
-  const fit = E.barOpts(inf.As - 1e-9, b, c, phit, inf.n, [inf.phi])[0];
-  C('Detalhamento', fit ? `Barras de baixo cabem em ${fit.layers} camada${fit.layers > 1 ? 's' : ''} (espaço livre ≥ ${Math.max(2, inf.phi / 10, 1.2 * AGG).toFixed(1)} cm)` : 'As barras de baixo não cabem na largura da viga', fit ? 'ok' : 'fail');
+  const fmtc = v => v.toFixed(1).replace('.', ',');
+  C('Detalhamento', inf.fits ? `Barras de baixo cabem em ${inf.layers} camada${inf.layers > 1 ? 's' : ''}: ${inf.n1}${inf.n2 ? ' + ' + inf.n2 : ''} Ø ${fmtPhi(inf.phi)} (espaço livre ≥ ${fmtc(inf.ah)} cm${inf.n2 ? `; entre camadas ≥ ${fmtc(inf.av)} cm` : ''})` : `As barras de baixo (${inf.n} Ø ${fmtPhi(inf.phi)}) não cabem em duas camadas nesta largura`, inf.fits ? 'ok' : 'fail');
+  if (!sup.porta) C('Detalhamento', sup.fits ? `Barras de cima cabem em ${sup.layers} camada${sup.layers > 1 ? 's' : ''}: ${sup.n1}${sup.n2 ? ' + ' + sup.n2 : ''} Ø ${fmtPhi(sup.phi)} (espaço livre ≥ ${fmtc(sup.ah)} cm${sup.n2 ? `; entre camadas ≥ ${fmtc(sup.av)} cm` : ''})` : `As barras de cima (${sup.n} Ø ${fmtPhi(sup.phi)}) não cabem em duas camadas nesta largura`, sup.fits ? 'ok' : 'fail');
+  R.memo.push(`Posição real das barras (18.3.2.2), brita 1 (dmáx = ${(AGG * 10).toFixed(0)} mm): embaixo ${inf.n1}${inf.n2 ? ` + ${inf.n2} (2ª camada, a ${fmtc(inf.av)} cm livres da 1ª)` : ''} Ø ${fmtPhi(inf.phi)}, livre horizontal ≥ ${fmtc(inf.ah)} cm; centro de gravidade a ycg = ${fmtc(inf.dc)} cm da face de baixo → altura útil d = ${fmtc(d)} cm (usada no cálculo). Em cima ${sup.n1}${sup.n2 ? ` + ${sup.n2}` : ''} Ø ${fmtPhi(sup.phi)}, CG a ${fmtc(sup.dc)} cm da face de cima → d' = ${fmtc(ds)} cm.`);
   // ---- cisalhamento: modelo I (θ = 45°) ou modelo II (30° ≤ θ ≤ 45°), estribos verticais (α = 90°) — 17.4.2
   const mod2 = p.modelo === 'II', th = mod2 ? Math.max(30, Math.min(45, p.theta || 30)) : 45, tr = th * Math.PI / 180, cot = 1 / Math.tan(tr);
   const av2 = 1 - p.fck / 250, VRd2 = mod2 ? 0.54 * av2 * m.fcd * b * d * Math.sin(tr) ** 2 * cot : 0.27 * av2 * m.fcd * b * d, Vc0 = 0.6 * (m.fctd / 10) * b * d;
@@ -371,7 +383,20 @@ E.viga = function (p) {
   C('Detalhamento', `Espaçamento ${sEst} cm ≤ ${smax.toFixed(1)} cm (18.3.3.2)`, sEst <= smax + 1e-6 ? 'ok' : 'fail');
   C('Detalhamento', `Diâmetro do estribo Ø ${fmtPhi(phit)}: entre 5 mm e b/10 = ${b} mm`, phit >= 5 && phit <= b ? 'ok' : 'fail');
   // ---- armadura de pele
-  if (h > 60) { const Ap = 0.001 * b * h, sp = Math.min(20, d / 3), np = Math.max(2, Math.ceil((h - 2 * c) / sp) - 1), phiP = Ap / np <= E.area(8) ? (Ap / np <= E.area(6.3) ? 6.3 : 8) : 10; R.pele = { As: Ap, n: np, phi: phiP }; C('Detalhamento', `Armadura de pele (h > 60 cm): ${np} Ø ${fmtPhi(phiP)} por face (0,10% Ac por face)`, 'ok') }
+  // 17.3.5.2.3: h > 60 cm → Asp ≥ 0,10% Ac,alma por face (até 5 cm²/m por face), espaçamento ≤ 20 cm e ≤ d/3
+  if (h > 60) {
+    const Ap = Math.min(0.001 * b * h, 0.05 * h), sp = Math.min(20, d / 3), hl = h - 2 * c - 2 * phit / 10, nMin = Math.max(2, Math.ceil(hl / sp) - 1);
+    const PH = [6.3, 8, 10, 12.5], vp = p.modo === 'ver' && p.ver && p.ver.peleN !== undefined && p.ver.peleN !== '' ? p.ver : null;
+    let pl;
+    if (vp) pl = { n: +vp.peleN || 0, phi: +vp.pelePhi || 8, manual: true };
+    else { const phiP = (p.phiPeleSel && PH.includes(+p.phiPeleSel)) ? +p.phiPeleSel : PH.find(f => nMin * E.area(f) >= Ap - 1e-9) || 12.5; pl = { n: Math.max(nMin, Math.ceil(Ap / E.area(phiP) - 1e-9)), phi: phiP } }
+    pl.As = pl.n * E.area(pl.phi); pl.Areq = Ap; pl.smax = sp; pl.s = pl.n > 0 ? hl / (pl.n + 1) : Infinity;
+    R.pele = pl.n > 0 ? pl : null; R.peleReq = { As: Ap, smax: sp, nMin };
+    const okA = pl.As >= Ap - 1e-6, okS = pl.s <= sp + 1e-6;
+    C('Detalhamento', pl.n > 0 ? `Armadura de pele (h > 60 cm): ${pl.n} Ø ${fmtPhi(pl.phi)} por face = ${pl.As.toFixed(2)} cm² ≥ ${Ap.toFixed(2)} cm² (0,10% Ac,alma; 17.3.5.2.3)` : `Armadura de pele obrigatória (h > 60 cm) foi retirada: precisa ${Ap.toFixed(2)} cm² por face`, pl.n > 0 && okA ? 'ok' : 'fail');
+    if (pl.n > 0) C('Detalhamento', `Espaçamento da armadura de pele ${pl.s.toFixed(1)} cm ≤ ${sp.toFixed(1)} cm (20 cm e d/3)`, okS ? 'ok' : 'fail');
+    R.memo.push(`Armadura de pele (h = ${h} cm > 60 cm): Asp,mín = 0,10% × ${b} × ${h} = ${Ap.toFixed(2)} cm² por face; espaçamento ≤ ${sp.toFixed(1)} cm; adotado ${pl.n} Ø ${fmtPhi(pl.phi)} por face${pl.manual ? ' (informado à mão)' : ''}${p.phiPeleSel ? ' (bitola escolhida por equivalência comercial)' : ''}.`);
+  }
   // ---- ELS: flecha
   const est = E.estadio(b, h, d, inf.As, sup.As, dl, m.Ecs), Ic = est.Ic, yt = h / 2;
   const Mr = 1.5 * (m.fctm / 10) * Ic / yt / 100;                 // kN·m
@@ -426,7 +451,7 @@ E.viga = function (p) {
   const eL = E.estribo(b, h, c, phit), nEst = Math.ceil((Ltot - 2 * c) / sEst) + 1;
   R.estribo = eL;
   pieces.push({ nm: `Estribos ${eL.bi.toFixed(0)} × ${eL.hi.toFixed(0)} cm`, d: phit, len: eL.L / 100, qty: nEst, shape: 'est', bi: eL.bi, hi: eL.hi });
-  if (R.pele) pieces.push({ nm: 'Armadura de pele', d: R.pele.phi, len: (Ltot - 2 * c) / 100, qty: 2 * R.pele.n });
+  if (R.pele) pieces.push({ nm: 'Armadura de pele (2 faces)', d: R.pele.phi, len: (Ltot - 2 * c) / 100, qty: 2 * R.pele.n });
   R.pieces = pieces;
   R.conc = b * h * fr.Ltot / 1e4; R.forma = (2 * h + b) / 100 * fr.Ltot;
   R.status = statusOf(R.checks);
@@ -442,9 +467,26 @@ E.viga = function (p) {
       return { phi, n: rr.inf ? rr.inf.n : 0, layers: rr.inf ? rr.inf.layers || 1 : 0, As: rr.inf ? rr.inf.As : 0, kg, status: rr.status, motivo: bad ? bad.t : '', atual: phi === inf.phi };
     }).filter(o => o.n > 0 || o.motivo).sort((a, b2) => (a.status === 'fail') - (b2.status === 'fail') || a.kg - b2.kg);
   }
+  if (p.modo !== 'ver' && !p._sub) {
+    const kgOf = rr => E.corte(rr.pieces || []).reduce((s2, g) => s2 + g.kgUsed, 0);
+    if (!sup.porta && R.optsSup && R.optsSup.length) {
+      const list = [...new Set(R.optsSup.map(o => o.phi))].slice(0, 4); if (!list.includes(sup.phi)) list.unshift(sup.phi);
+      R.opcoesSup = list.map(phi => { const rr = phi === sup.phi ? R : E.viga({ ...p, phiSupSel: phi, _sub: true }), bad = (rr.checks || []).find(c2 => c2.st === 'fail');
+        if (!rr.sup || rr.sup.phi !== phi) return { phi, n: 0, layers: 3, As: 0, kg: 0, status: 'fail', motivo: `Ø ${fmtPhi(phi)} não cabe em duas camadas nesta largura` };
+        return { phi, n: rr.sup.n, layers: rr.sup.layers || 1, As: rr.sup.As, kg: kgOf(rr), status: rr.status, motivo: bad ? bad.t : '', atual: phi === sup.phi } }).sort((a, b2) => (a.status === 'fail') - (b2.status === 'fail') || a.kg - b2.kg);
+    }
+    if (R.pele) R.opcoesPele = [6.3, 8, 10, 12.5].map(phi => { const rr = phi === R.pele.phi ? R : E.viga({ ...p, phiPeleSel: phi, _sub: true }), bad = (rr.checks || []).find(c2 => c2.st === 'fail');
+      return { phi, n: rr.pele ? rr.pele.n : 0, layers: 1, As: rr.pele ? rr.pele.As : 0, kg: kgOf(rr), status: rr.status, motivo: bad ? bad.t : '', atual: phi === R.pele.phi } }).filter(o => o.n > 0 && o.n <= 12);
+    if ((p.phiInfSel || p.phiSupSel || p.phiPeleSel) && !p._autoTroca) {
+      const o = E.viga({ ...p, phiInfSel: undefined, phiSupSel: undefined, phiPeleSel: undefined, _sub: true });
+      R.original = { inf: o.inf && { n: o.inf.n, phi: o.inf.phi, layers: o.inf.layers }, sup: o.sup && { n: o.sup.n, phi: o.sup.phi, layers: o.sup.layers, porta: o.sup.porta }, pele: o.pele && { n: o.pele.n, phi: o.pele.phi }, kg: kgOf(o), status: o.status };
+      const tx = x => x ? `${x.n} Ø ${fmtPhi(x.phi)}` : '–';
+      R.memo.push(`Equivalência comercial escolhida pelo usuário (todas as verificações refeitas): embaixo ${tx(inf)} (cálculo automático: ${tx(R.original.inf)}); em cima ${tx(sup)} (automático: ${tx(R.original.sup)})${R.pele ? `; pele ${tx(R.pele)} por face (automático: ${tx(R.original.pele)})` : ''}.`);
+    }
+  }
   addDicas(R);
   // se a escolha automática reprova e existe opção comercial que passa em tudo, usa a mais leve delas
-  if (!p._sub && !p.phiInfSel && R.status === 'fail' && R.opcoes) { const okO = R.opcoes.find(o => o.status !== 'fail'); if (okO) { const R2 = E.viga({ ...p, phiInfSel: okO.phi }); R2.autoTroca = true; return R2 } }
+  if (!p._sub && !p.phiInfSel && R.status === 'fail' && R.opcoes) { const okO = R.opcoes.find(o => o.status !== 'fail'); if (okO) { const R2 = E.viga({ ...p, phiInfSel: okO.phi, _autoTroca: true }); R2.autoTroca = true; R2.memo.push(`A bitola de baixo calculada primeiro reprovava; o app trocou sozinho para ${R2.inf.n} Ø ${fmtPhi(R2.inf.phi)}, a opção comercial mais leve que passa em todas as verificações.`); return R2 } }
   return R;
 };
 
@@ -959,6 +1001,8 @@ const DICAS = [
   [/Linha neutra/, 'Linha neutra funda demais (x/d > 0,45): o concreto esmagaria antes do aço escoar, e a peça romperia sem aviso (domínio 4).', 'Aumente a altura h ou a largura b, suba o fck, ou use armadura dupla (barras comprimidas em cima). Tirar aço de baixo não resolve se o momento pede essa área.'],
   [/^Armadura mínima/, 'Abaixo da armadura mínima a peça romperia de forma frágil logo ao fissurar.', 'Aumente o número de barras ou a bitola até passar da área mínima.'],
   [/^Armadura máxima/, 'Aço demais para o tamanho da seção: fica difícil concretar e a ruptura vira frágil.', 'Aumente a seção (b ou h) em vez de colocar mais ferro.'],
+  [/^Armadura de pele obrigatória|^Armadura de pele/, 'Vigas com mais de 60 cm de altura fissuram na lateral da alma sem a armadura de pele (NBR 6118, 17.3.5.2.3).', 'Mantenha pelo menos a armadura de pele indicada em cada face. Não retire nem reduza: há risco de fissuração na alma.'],
+  [/^Espaçamento da armadura de pele/, 'Barras de pele muito afastadas deixam faixas da alma sem controle de fissuras.', 'Aumente a quantidade de barras de pele por face até o espaçamento ficar abaixo do limite.'],
   [/não cabem/, 'As barras não cabem na largura com o espaço mínimo para a brita passar.', 'Use bitola maior com menos barras, aumente a largura b ou distribua em duas camadas.'],
   [/^Largura mínima/, 'Vigas com menos de 12 cm não têm espaço para estribo, barras e cobrimento.', 'Use b ≥ 12 cm (14 cm na alvenaria comum).'],
   [/^Biela comprimida/, 'O cortante esmagaria o concreto da alma da viga. Estribo não resolve isso.', 'Aumente a largura b, a altura h ou o fck.'],
