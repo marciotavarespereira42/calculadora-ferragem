@@ -24,8 +24,8 @@ const I = {
 
 /* ---------- estado ---------- */
 const DEF = {
-  viga: { nome: 'Viga V1', modo: 'dim', cis: 'I', opInf: '', vaos: '4', supE: 'a', supD: 'a', b: 14, h: 35, g: 6, par: 0, q: 2, p1x: '', p1g: '', p1q: '', nInf: 3, phiInf: 10, nSup: 2, phiSup: 8, phit: 5, s: 15, fck: '', caa: '', c: '' },
-  pilar: { nome: 'Pilar P1', modo: 'dim', opPil: '', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
+  viga: { nome: 'Viga V1', modo: 'dim', cis: 'I', opInf: '', phiPorta: 8, vaos: '4', supE: 'a', supD: 'a', b: 14, h: 35, g: 6, par: 0, q: 2, p1x: '', p1g: '', p1q: '', nInf: 3, phiInf: 10, nSup: 2, phiSup: 8, phit: 5, s: 15, fck: '', caa: '', c: '' },
+  pilar: { nome: 'Pilar P1', modo: 'dim', opPil: '', phitP: '', sP: '', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
   laje: { nome: 'Laje L1', tipo: 'apoiada', lx: 4, ly: 5, h: 10, b0: 'a', b1: 'a', b2: 'a', b3: 'a', uso: 'res', g: 1.0, gExtra: 0, Pponta: 0, fck: '', caa: '', c: '' },
   sapata: { nome: 'Sapata S1', a0: 19, b0: 30, Nk: 250, Mk: 0, sond: true, sigma: 200, Df: 1.0, phiPilar: 10, fck: '', caa: '', c: '' },
   obra: { nome: 'Minha casa', tipologia: 'casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0 }
@@ -100,13 +100,13 @@ function calcPeca(tipo, v) {
     if (spans.length === 1 && (sup[0] === 'l' || sup[1] === 'l') && !(sup[0] === 'e' || sup[1] === 'e')) return { bad: ['supE', 'supD'], err: 'Balanço de um vão só precisa de engaste do outro lado.' };
     const gpar = (num(v.par) > 0 ? num(v.par) * 1.8 : 0), g = (num(v.g) || 0) + gpar, q = num(v.q) || 0;
     const P = num(v.p1x) >= 0 && (num(v.p1g) > 0 || num(v.p1q) > 0) ? [{ x: num(v.p1x), Pg: num(v.p1g) || 0, Pq: num(v.p1q) || 0 }] : [];
-    const p = { spans, sup, b: num(v.b), h: num(v.h), ...m, gAdd: spans.map(() => g), q: spans.map(() => q), P, psi1: 0.4, psi2: 0.3, modelo: v.cis && v.cis !== 'I' ? 'II' : 'I', theta: v.cis === 'II38' ? 38 : v.cis === 'II30' ? 30 : 45, phiInfSel: v.modo === 'dim' && num(v.opInf) > 0 ? num(v.opInf) : undefined, modo: v.modo, ver: { nInf: num(v.nInf), phiInf: +v.phiInf, nSup: num(v.nSup), phiSup: +v.phiSup, phit: +v.phit, s: num(v.s) } };
+    const p = { spans, sup, b: num(v.b), h: num(v.h), ...m, gAdd: spans.map(() => g), q: spans.map(() => q), P, psi1: 0.4, psi2: 0.3, modelo: v.cis && v.cis !== 'I' ? 'II' : 'I', theta: v.cis === 'II38' ? 38 : v.cis === 'II30' ? 30 : 45, phiInfSel: v.modo === 'dim' && num(v.opInf) > 0 ? num(v.opInf) : undefined, phiPorta: +v.phiPorta || 8, modo: v.modo, ver: { nInf: num(v.nInf), phiInf: +v.phiInf, nSup: num(v.nSup), phiSup: +v.phiSup, phiPorta: +v.phiPorta || 8, phit: +v.phit, s: num(v.s) } };
     if (v.modo === 'ver') { need(['nInf', 's']); if (bad.length) return { bad } }
     const r = M.viga(p); r.inp = p; if (r.status !== 'ok' && v.modo === 'dim') r.sug = M.sugerir('viga', p); return r;
   }
   if (tipo === 'pilar') {
     need(['b', 'h', 'L', 'Nk']); if (bad.length) return { bad };
-    const p = { b: num(v.b), h: num(v.h), H: num(v.L), le: num(v.L) * (v.vinc === 'bal' ? 2 : 1), Nk: num(v.Nk), Mxa: num(v.Mxa) || 0, Mxb: num(v.Mxb) || 0, Mya: num(v.Mya) || 0, Myb: num(v.Myb) || 0, ...m, sel: v.modo === 'dim' && v.opPil ? { n: +v.opPil.split('|')[0], phi: +v.opPil.split('|')[1] } : undefined, modo: v.modo, ver: { n: num(v.n), phi: +v.phi } };
+    const p = { b: num(v.b), h: num(v.h), H: num(v.L), le: num(v.L) * (v.vinc === 'bal' ? 2 : 1), Nk: num(v.Nk), Mxa: num(v.Mxa) || 0, Mxb: num(v.Mxb) || 0, Mya: num(v.Mya) || 0, Myb: num(v.Myb) || 0, ...m, sel: v.modo === 'dim' && v.opPil ? { n: +v.opPil.split('|')[0], phi: +v.opPil.split('|')[1] } : undefined, modo: v.modo, ver: { n: num(v.n), phi: +v.phi, phit: num(v.phitP) > 0 ? num(v.phitP) : undefined, s: num(v.sP) > 0 ? num(v.sP) : undefined } };
     if (p.b > p.h) { const t = p.b; p.b = p.h; p.h = t }
     const r = M.pilar(p); r.inp = p; if (r.status === 'fail' && v.modo === 'dim') r.sug = M.sugerir('pilar', p); return r;
   }
@@ -117,7 +117,7 @@ function calcPeca(tipo, v) {
   }
   if (tipo === 'sapata') {
     need(['a0', 'b0', 'Nk']); if (v.sond) need(['sigma']); if (bad.length) return { bad };
-    const p = { a0: Math.min(num(v.a0), num(v.b0)), b0: Math.max(num(v.a0), num(v.b0)), Nk: num(v.Nk), Mk: num(v.Mk) || 0, sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1, phiPilar: +v.phiPilar, ...m };
+    const p = { a0: Math.min(num(v.a0), num(v.b0)), b0: Math.max(num(v.a0), num(v.b0)), Nk: num(v.Nk), Mk: num(v.Mk) || 0, sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1, phiPilar: +v.phiPilar, ...m, arm: v.arm || undefined };
     const r = M.sapata(p); r.inp = p; return r;
   }
 }
@@ -261,19 +261,73 @@ function sapataSVG(r) {
   s += `<text x="${X + sw / 2}" y="${yb + 22}" text-anchor="middle">h = ${fmt(d.h * 100, 0)} cm · h0 = ${fmt(d.h0 * 100, 0)} cm</text><text x="${X + sw / 2}" y="${yb + 38}" text-anchor="middle" class="mut">lastro de concreto magro 5 cm</text>`;
   return `<div class="fig"><h4>Planta e corte</h4><svg class="dg" viewBox="0 0 ${W} ${Math.max(h + 30, 200)}" role="img" aria-label="Sapata">${s}</svg></div>`;
 }
-function plantaObra(o) {
-  const g = o.grid, W = svgW, X = g.gx[g.nx], Y = g.gy[g.ny], sc = Math.min((W - 70) / X, 240 / Y), x0 = 44, y0 = 30, w = X * sc, h = Y * sc;
-  const px = x => x0 + x * sc, py = y => y0 + h - y * sc;
+function planInner(o, G, hot) {
+  const g = Object.assign({}, o.grid, { gx: G.gx, gy: G.gy }), nx = g.nx, ny = g.ny, W = svgW, X = g.gx[nx], Y = g.gy[ny], sc = Math.min((W - 70) / X, 240 / Y), x0 = 44, y0 = 36, w = X * sc, h = Y * sc;
+  const px = x => x0 + x * sc, py = y => y0 + h - y * sc, isHot = (ax, k) => hot && hot.ax === ax && hot.k === k;
   let s = '';
-  o.lajes.forEach((L, n) => { const x = px(g.gx[L.i]), y = py(g.gy[L.j + 1]), lw = L.lx * sc, lh = L.ly * sc; s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/><text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle">L${n + 1}</text>` });
-  o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5; if (v.dirX) s += `<line x1="${x0}" x2="${x0 + w}" y1="${py(g.gy[v.k])}" y2="${py(g.gy[v.k])}" stroke="var(--acc)" stroke-width="${sw}"/>`; else s += `<line y1="${y0}" y2="${y0 + h}" x1="${px(g.gx[v.k])}" x2="${px(g.gx[v.k])}" stroke="var(--acc)" stroke-width="${sw}"/>` });
-  (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number), x = px(g.gx[i]), y = py(g.gy[j]); s += `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/><text x="${x + 11}" y="${y + 14}" style="font-size:10px" class="mut">vão livre</text>` });
-  o.pilares.forEach(P => { const x = px(g.gx[P.i]), y = py(g.gy[P.j]); s += `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="var(--ink)"/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text>` });
-  // cotas entre as filas
-  for (let i = 0; i < g.nx; i++) { const a = px(g.gx[i]), b = px(g.gx[i + 1]); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/><text x="${(a + b) / 2}" y="${y0 - 18}" text-anchor="middle" style="font-size:11px">${fmtF(g.gx[i + 1] - g.gx[i], 2)}</text>` }
-  for (let j = 0; j < g.ny; j++) { const a = py(g.gy[j]), b = py(g.gy[j + 1]), xm = x0 - 14; s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/><text x="${xm - 6}" y="${(a + b) / 2}" text-anchor="middle" style="font-size:11px" transform="rotate(-90 ${xm - 6} ${(a + b) / 2})">${fmtF(g.gy[j + 1] - g.gy[j], 2)}</text>` }
-  s += `<text x="${x0 + w / 2}" y="${y0 + h + 20}" text-anchor="middle">${fmt(X)} × ${fmt(Y)} m (medidas em metros, eixo a eixo)</text>`;
-  return `<div class="fig"><h4>Planta de formas: pilares, vigas (laranja) e lajes</h4><svg class="dg" viewBox="0 0 ${W} ${h + y0 + 30}" role="img" aria-label="Planta da obra">${s}</svg></div>`;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = px(g.gx[i]), y = py(g.gy[j + 1]), lw = (g.gx[i + 1] - g.gx[i]) * sc, lh = (g.gy[j + 1] - g.gy[j]) * sc; s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/><text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle" class="mut">L${j * nx + i + 1}</text>` }
+  o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5, mov = v.dirX ? v.k > 0 && v.k < ny : v.k > 0 && v.k < nx, ax = v.dirX ? 'y' : 'x', hc = isHot(ax, v.k) ? ' hot' : '';
+    const L = v.dirX ? `x1="${x0}" x2="${x0 + w}" y1="${py(g.gy[v.k])}" y2="${py(g.gy[v.k])}"` : `y1="${y0}" y2="${y0 + h}" x1="${px(g.gx[v.k])}" x2="${px(g.gx[v.k])}"`;
+    s += `<line ${L} class="pl-v${hc}" stroke="var(--acc)" stroke-width="${sw}"/>`;
+    if (mov) s += `<line ${L} class="pl-hit" data-ln="${ax}:${v.k}" stroke="transparent" stroke-width="22"><title>${v.nome}: arraste para mudar o vão</title></line>` });
+  (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number), x = px(g.gx[i]), y = py(g.gy[j]), on = planSel === k; s += `<circle cx="${x}" cy="${y}" r="9" fill="${on ? '#2f6bff33' : 'none'}" stroke="${on ? '#2f6bff' : 'var(--ink)'}" stroke-dasharray="3 2"/><text x="${x + 11}" y="${y + 14}" style="font-size:10px" class="mut">vão livre</text><circle cx="${x}" cy="${y}" r="17" fill="transparent" data-n="${k}" class="pl-hit"/>` });
+  o.pilares.forEach(P => { const k = P.i + ',' + P.j, x = px(g.gx[P.i]), y = py(g.gy[P.j]), on = planSel === k; s += `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${on ? '#2f6bff' : 'var(--ink)'}"${on ? ' stroke="#2f6bff" stroke-width="6" stroke-opacity=".35"' : ''}/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text><rect x="${x - 17}" y="${y - 17}" width="34" height="34" fill="transparent" data-n="${k}" class="pl-hit"><title>${P.nome}</title></rect>` });
+  const pill = (cx, cy, t, attr, hc, rot) => { const tw = t.length * 6.6 + 10; return `<g ${attr} class="pl-cota${hc ? ' hot' : ''}"${rot ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}><rect x="${cx - tw / 2}" y="${cy - 9}" width="${tw}" height="18" rx="5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle">${t}</text></g>` };
+  for (let i = 0; i < nx; i++) { const a = px(g.gx[i]), b = px(g.gx[i + 1]), hc = hot && hot.ax === 'x' && (i === hot.k - 1 || i === hot.k); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/>` + pill((a + b) / 2, y0 - 24, fmtF(g.gx[i + 1] - g.gx[i], 2), `data-cx="${i}"`, hc) }
+  for (let j = 0; j < ny; j++) { const a = py(g.gy[j]), b = py(g.gy[j + 1]), xm = x0 - 14, hc = hot && hot.ax === 'y' && (j === hot.k - 1 || j === hot.k); s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/>` + pill(xm - 10, (a + b) / 2, fmtF(g.gy[j + 1] - g.gy[j], 2), `data-cy="${j}"`, hc, true) }
+  s += `<text x="${x0 + w / 2}" y="${y0 + h + 20}" text-anchor="middle">${fmtF(X, 2)} × ${fmtF(Y, 2)} m (eixo a eixo)</text>`;
+  return { s, vb: `0 0 ${W} ${h + y0 + 30}`, sc };
+}
+function plantaObra(o) {
+  const P = planInner(o, o.grid, null);
+  return `<div class="fig plan"><h4>Planta de formas: pilares, vigas (laranja) e lajes</h4><p class="muted" style="margin:0 0 6px">Arraste um pilar ou uma viga interna para mudar o vão. Toque numa cota para digitar a medida. Tudo recalcula e o 3D acompanha.</p><svg class="dg" id="plansvg" viewBox="${P.vb}" role="img" aria-label="Planta da obra editável">${P.s}</svg><div id="plsel">${planSelHTML(o)}</div>${vaosHTML(o)}</div>`;
+}
+function planSelHTML(o) {
+  if (!planSel) return '';
+  const [i, j] = planSel.split(',').map(Number), g = o.grid, P = o.pilares.find(x => x.i === i && x.j === j), corner = (i === 0 || i === g.nx) && (j === 0 || j === g.ny);
+  if (i > g.nx || j > g.ny) { planSel = null; return '' }
+  const d = (arr, k) => [k > 0 ? fmtF(arr[k] - arr[k - 1], 2) : null, k < arr.length - 1 ? fmtF(arr[k + 1] - arr[k], 2) : null].filter(Boolean).join(' | ');
+  return `<div class="plsel"><div><b>${P ? P.nome : 'Vão livre (sem pilar)'}</b> <span class="muted">x = ${fmtF(g.gx[i], 2)} m · y = ${fmtF(g.gy[j], 2)} m${P ? ` · carga ${fmt(P.Nk, 1)} kN` : ''}</span><div class="muted">Vãos vizinhos: em x ${d(g.gx, i)} m · em y ${d(g.gy, j)} m</div></div><div class="row">${corner ? '<span class="muted">Pilar de canto: fica no lugar.</span>' : P ? '<button class="btn sm" data-pl="rem">Retirar pilar (vão livre)</button>' : '<button class="btn sm" data-pl="add">Recolocar pilar</button>'}<button class="btn sm" data-pl="close">Fechar</button></div></div>`;
+}
+function vaosHTML(o) {
+  const g = o.grid, rows = (ax) => { const arr = ax === 'x' ? g.gx : g.gy, n = arr.length - 1; let h = ''; for (let i = 0; i < n; i++) { const L = arr[i + 1] - arr[i]; h += `<div class="vrow"><label for="vz-${ax}-${i}">Vão ${i + 1}</label><span class="vin"><input id="vz-${ax}-${i}" data-vz="${ax}:${i}" inputmode="decimal" enterkeyhint="done" value="${fmtF(L, 2)}"> m</span><button class="btn sm" data-vdiv="${ax}:${i}"${L < 2 ? ' disabled' : ''}>Dividir</button>${i < n - 1 ? `<button class="btn sm" data-vjun="${ax}:${i}" aria-label="Juntar o vão ${i + 1} com o vão ${i + 2}">Juntar</button>` : ''}</div>` } return h };
+  return `<details class="vaos" id="vaosdet"${S.vaosOpen ? ' open' : ''}><summary>Medidas de cada vão (${g.nx} × ${g.ny} vãos)</summary><h5>Comprimento (x) · total ${fmtF(g.gx[g.nx], 2)} m</h5>${rows('x')}<h5>Largura (y) · total ${fmtF(g.gy[g.ny], 2)} m</h5>${rows('y')}<p class="muted">Cada vão tem medida própria. Mudar um vão empurra os seguintes e o tamanho total acompanha; arrastar na planta ou no 3D mantém o total. “Dividir” põe uma nova fila de pilares no meio; “Juntar” tira a fila entre dois vãos.</p></details>`;
+}
+function bindPlan() {
+  const svg = $('plansvg'); if (!svg || !obraRes) return;
+  const o = obraRes, g = o.grid, G = { gx: g.gx.slice(), gy: g.gy.slice() }, sc = planInner(o, G, null).sc;
+  let drag = null;
+  const toSvg = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()) };
+  const redraw = hot => { svg.innerHTML = planInner(o, G, hot).s };
+  const can = (ax, k) => k > 0 && k < (ax === 'x' ? g.nx : g.ny);
+  const place = (ax, k, val) => { const arr = ax === 'x' ? G.gx : G.gy, lo = arr[k - 1] + 1, hi = arr[k + 1] - 1; if (hi < lo) return false; arr[k] = +Math.min(hi, Math.max(lo, Math.round(val * 20) / 20)).toFixed(3); return true };
+  svg.addEventListener('pointerdown', ev => {
+    const t = ev.target.closest('[data-n],[data-ln]'); if (!t) return;
+    const q = toSvg(ev);
+    if (t.dataset.n) { const [i, j] = t.dataset.n.split(',').map(Number); drag = { n: t.dataset.n, i, j, q, cx: ev.clientX, cy: ev.clientY, ax: null } }
+    else { const [ax, k] = t.dataset.ln.split(':'); drag = { ax, k: +k, line: 1, q, cx: ev.clientX, cy: ev.clientY } ; drag.v0 = (ax === 'x' ? G.gx : G.gy)[drag.k] }
+    try { svg.setPointerCapture(ev.pointerId) } catch (e) { }
+    ev.preventDefault();
+  });
+  svg.addEventListener('pointermove', ev => {
+    if (!drag) return; const q = toSvg(ev), dx = (q.x - drag.q.x) / sc, dy = -(q.y - drag.q.y) / sc;
+    if (!drag.ax || (drag.n && !drag.k && drag.k !== 0)) {
+      if (Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 6) return;
+      if (drag.n) { const wantX = Math.abs(dx) >= Math.abs(dy); drag.ax = wantX ? (can('x', drag.i) ? 'x' : can('y', drag.j) ? 'y' : 'n') : (can('y', drag.j) ? 'y' : can('x', drag.i) ? 'x' : 'n'); drag.k = drag.ax === 'x' ? drag.i : drag.j; drag.v0 = drag.ax === 'x' ? G.gx[drag.i] : G.gy[drag.j] }
+    }
+    if (drag.ax === 'n') return;
+    if (place(drag.ax, drag.k, drag.v0 + (drag.ax === 'x' ? dx : dy))) { drag.moved = true; redraw({ ax: drag.ax, k: drag.k }) }
+  });
+  const up = () => {
+    if (!drag) return; const d = drag; drag = null;
+    const changed = G.gx.some((v, i) => v !== g.gx[i]) || G.gy.some((v, i) => v !== g.gy[i]);
+    if (d.moved && changed) { commitMalha({ gx: G.gx.slice(), gy: G.gy.slice(), rem: g.rem.slice() }, { planSel: d.n || planSel, sel: d.n }); return }
+    redraw(null);
+    if (d.n && !d.moved) { planSel = planSel === d.n ? null : d.n; redraw(null); $('plsel').innerHTML = planSelHTML(o) }
+  };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('click', ev => { const t = ev.target.closest('[data-cx],[data-cy]'); if (!t) return; const ax = t.dataset.cx !== undefined ? 'x' : 'y', i = t.dataset.cx ?? t.dataset.cy, det = $('vaosdet'); S.vaosOpen = true; det.open = true; const inp = $(`vz-${ax}-${i}`); inp.scrollIntoView({ block: 'center' }); inp.focus(); inp.select() });
+  const det = $('vaosdet'); if (det) det.addEventListener('toggle', () => { S.vaosOpen = det.open });
 }
 
 /* ---------- 3D ---------- */
@@ -477,6 +531,56 @@ function termos() {
   setTimeout(() => ck.focus(), 50);
 }
 
+/* ---------- edição manual de armadura ---------- */
+let armCtx = null;
+const rangeV = (a, b, st = 1) => { const o = []; for (let v = a; v <= b + 1e-9; v += st) o.push(+v.toFixed(2)); return o };
+function armPanel(tipo, r) {
+  const sel = (id, lab, arr, cur, f) => { if (!arr.some(v => +v === +cur)) arr = [...arr, +cur].sort((a, b) => a - b); return `<label class="af"><span>${lab}</span><select data-arm="${id}">${arr.map(v => `<option value="${v}"${+v === +cur ? ' selected' : ''}>${f(v)}</option>`).join('')}</select></label>` };
+  const ph = v => `Ø ${phiTxt(v)}`, nn = v => `${v} barra${v > 1 ? 's' : ''}`, cm = v => `c/ ${fmtF(v, v % 1 ? 1 : 0)} cm`;
+  let h = '';
+  if (tipo === 'viga') {
+    const neg = !r.sup.porta, porta = r.sup.porta ? r.sup.phi : (r.inp.ver && r.inp.modo === 'ver' && r.inp.ver.phiPorta) || r.inp.phiPorta || 8;
+    h += `<div class="afh">Positiva (barras de baixo)</div>` + sel('nInf', 'Quantidade', rangeV(2, 12), r.inf.n, nn) + sel('phiInf', 'Bitola', [6.3, 8, 10, 12.5, 16, 20, 25], r.inf.phi, ph);
+    if (neg) h += `<div class="afh">Negativa (barras de cima nos apoios)</div>` + sel('nSup', 'Quantidade', rangeV(2, 12), r.sup.n, nn) + sel('phiSup', 'Bitola', [6.3, 8, 10, 12.5, 16, 20, 25], r.sup.phi, ph);
+    h += `<div class="afh">Porta-estribos (2 barras em cima)</div>` + sel('phiPorta', 'Bitola', [5, 6.3, 8, 10, 12.5], porta, ph);
+    h += `<div class="afh">Estribos</div>` + sel('phit', 'Bitola', [5, 6.3, 8, 10], r.est.phit, ph) + sel('s', 'Espaçamento', rangeV(5, 30), r.est.s, cm);
+  }
+  if (tipo === 'pilar') {
+    h += `<div class="afh">Barras verticais</div>` + sel('n', 'Quantidade', [4, 6, 8, 10, 12, 14, 16, 18, 20], r.arm.n, nn) + sel('phi', 'Bitola', [10, 12.5, 16, 20, 25], r.arm.phi, ph);
+    h += `<div class="afh">Estribos</div>` + sel('phit', 'Bitola', [5, 6.3, 8, 10], r.est.phit, ph) + sel('s', 'Espaçamento', rangeV(5, 20), r.est.s, cm);
+  }
+  if (tipo === 'sapata') {
+    const sa = Math.round(r.arm.ax.sPed || r.arm.ax.s), sb = Math.round(r.arm.by.sPed || r.arm.by.s);
+    h += `<div class="afh">Malha na direção A (${fmt(r.dim.A * 100, 0)} cm)</div>` + sel('phiA', 'Bitola', [8, 10, 12.5, 16, 20], r.arm.ax.phi, ph) + sel('sA', 'Espaçamento', rangeV(10, 20, 2.5), sa, cm);
+    h += `<div class="afh">Malha na direção B (${fmt(r.dim.B * 100, 0)} cm)</div>` + sel('phiB', 'Bitola', [8, 10, 12.5, 16, 20], r.arm.by.phi, ph) + sel('sB', 'Espaçamento', rangeV(10, 20, 2.5), sb, cm);
+  }
+  return `<div class="armp" role="group" aria-label="Editar armadura"><div class="afg">${h}</div><p class="muted" style="margin:6px 0">Cada mudança refaz na hora as verificações (ELU, cortante, flecha, fissuras e ancoragem), a lista de compra e o plano de corte.</p><div class="row"><button class="btn sm" data-armauto="1">Voltar ao cálculo automático</button><button class="btn sm" data-armclose="1">Fechar</button></div></div>`;
+}
+function armRead() {
+  const o = {}; document.querySelectorAll('#armp [data-arm]').forEach(x => { o[x.dataset.arm] = +x.value });
+  if (armCtx && armCtx.tipo === 'viga') { if (!('nSup' in o)) { o.nSup = 2; o.phiSup = o.phiPorta } }
+  return o;
+}
+function armApply(auto) {
+  if (!armCtx) return;
+  const o = auto ? null : armRead(), y = scrollY;
+  if (armCtx.where === 'peca') {
+    const t = armCtx.tipo, v = S.f[t];
+    if (t === 'viga') { if (auto) v.modo = 'dim'; else Object.assign(v, { modo: 'ver', nInf: o.nInf, phiInf: o.phiInf, nSup: o.nSup, phiSup: o.phiSup, phiPorta: o.phiPorta, phit: o.phit, s: o.s }) }
+    if (t === 'pilar') { if (auto) v.modo = 'dim'; else Object.assign(v, { modo: 'ver', n: o.n, phi: o.phi, phitP: o.phit, sP: o.s }) }
+    if (t === 'sapata') { if (auto) delete v.arm; else v.arm = o }
+    if (auto) S.armOpen = false;
+    save(); render(); scrollTo(0, y);
+  } else {
+    const v = S.f.obra; v.arm = v.arm || {};
+    if (auto) { delete v.arm[armCtx.key]; S.armOpen = false } else v.arm[armCtx.key] = armCtx.tipo === 'pilar' ? { n: o.n, phi: o.phi, phit: o.phit, s: o.s } : o;
+    v.armSig = gridSig(obraRes.inp, obraRes.grid); save();
+    const nome = armCtx.nome; recalcObra(Object.assign({}, obraRes.inp, { arm: v.arm }), {}); openOd(nome); scrollTo(0, y);
+  }
+  toast(auto ? 'Cálculo automático' : 'Armadura aplicada');
+}
+const armBar = (manual) => `<div class="row no-print armbar"><button class="btn sm" data-armedit="1" aria-expanded="${!!S.armOpen}">${S.armOpen ? 'Fechar edição' : 'Editar armadura'}</button>${manual ? '<span class="tag">Armadura manual</span>' : ''}</div>`;
+
 /* ---------- memorial de cálculo (impressão / PDF) ---------- */
 const TIPN = { viga: 'Viga', pilar: 'Pilar', laje: 'Laje maciça', sapata: 'Sapata isolada', obra: 'Obra completa' };
 function inpRows(tipo, p) {
@@ -541,7 +645,7 @@ function cutPlan(pcs) { return M.corte(pcs).map(g => `<h4 style="margin:10px 0 4
 /* ---------- telas ---------- */
 const VIEWS = { inicio: ['Início', I.home], obra: ['Obra', I.obra], pecas: ['Peças', I.peca], lista: ['Lista', I.lista], mais: ['Mais', I.mais] };
 function renderNav() { $('nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${v[1]}<span>${v[0]}</span></button>`).join('') }
-function go(v, push = true) { if (!VIEWS[v]) v = 'inicio'; if (view3) { view3.stop(); view3 = null } S.view = v; save(); renderNav(); render(); if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v); scrollTo(0, 0) }
+function go(v, push = true) { if (!VIEWS[v]) v = 'inicio'; S.armOpen = false; if (view3) { view3.stop(); view3 = null } S.view = v; save(); renderNav(); render(); if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v); scrollTo(0, 0) }
 
 function vInicio() {
   $('ttl').textContent = 'Calculadora Estrutural';
@@ -578,6 +682,8 @@ function resultPeca() {
   let h = stHTML(r.status, nFail ? ` · ${nFail} ponto${nFail > 1 ? 's' : ''} em Verificações` : ` · ${r.checks.length} verificações`);
   if (r.err) h += `<div class="card">${esc(r.err)}</div>`;
   if (r.sug) h += `<div class="sug"><span><strong>Sugestão:</strong> com ${esc(r.sug.txt)} a peça passa.</span><button class="btn sm pri" data-sug="1">Usar sugestão</button></div>`;
+  armCtx = { where: 'peca', tipo: t };
+  if (t !== 'laje' && !(r.err && !r.arm && t === 'pilar')) { const manual = (t === 'sapata' && !!S.f.sapata.arm) || ((t === 'viga' || t === 'pilar') && S.f[t].modo === 'ver'); h += armBar(manual) + `<div id="armp">${S.armOpen ? armPanel(t, r) : ''}</div>` }
   h += optsHTML(t, r);
   h += `<div class="seg no-print" role="tablist">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div>`;
   h += `<div class="row no-print" style="margin-top:12px"><button class="btn pri full" data-salvar="1">Salvar na obra “${esc(S.obraNome || 'Minha obra')}”</button></div>`;
@@ -635,18 +741,43 @@ function renderTab() {
   if (tab === 'memo') el.innerHTML = `<div class="card"><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol><div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm pri" data-memorial="1">Memorial de cálculo (PDF)</button></div></div>`;
 }
 
-let obraRes = null;
+let obraRes = null, obra3DOpen = false, planSel = null;
+const gridSig = (p, g) => `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}|${g ? g.nx + 'x' + g.ny : ''}`;
+function recalcObra(np, opt) {
+  const c = obra3DOpen && view3 && view3.cam ? view3.cam() : null, y = scrollY;
+  obraRes = M.obra(np); obraRes.inp = np;
+  if (view3) { view3.stop(); view3 = null }
+  renderObra();
+  if (obra3DOpen) open3DObra(c, opt.sel);
+  scrollTo(0, y);
+}
+function commitMalha(m, opt = {}) {
+  const v = S.f.obra, p = obraRes.inp, X = +m.gx[m.gx.length - 1].toFixed(3), Y = +m.gy[m.gy.length - 1].toFixed(3);
+  if (X > 30 || Y > 30) { toast('Use até 30 m de lado'); return }
+  v.X = X; v.Y = Y; const ix = $('obra-X'), iy = $('obra-Y'); if (ix) ix.value = String(X).replace('.', ','); if (iy) iy.value = String(Y).replace('.', ',');
+  const np = Object.assign({}, p, { X, Y, gx: m.gx, gy: m.gy, rem: m.rem });
+  if (opt.clearArm) { delete v.arm; delete np.arm } else if (v.arm) { np.arm = v.arm; v.armSig = gridSig(np, { nx: m.gx.length - 1, ny: m.gy.length - 1 }) }
+  v.malha = { key: `${X}|${Y}|${np.vaoMax}|${np.tipologia}`, gx: m.gx, gy: m.gy, rem: m.rem }; save();
+  if (opt.planSel !== undefined) planSel = opt.planSel;
+  recalcObra(np, opt);
+  toast(obraRes.status === 'fail' ? 'Recalculado: alguma peça não passou' : 'Obra recalculada');
+}
+function malhaOp(ax, op, i, val) {
+  const g = obraRes.grid, gx = g.gx.slice(), gy = g.gy.slice(), arr = ax === 'x' ? gx : gy, idx = ax === 'x' ? 0 : 1;
+  let rem = g.rem.slice();
+  const shift = f => { rem = rem.map(k => k.split(',').map(Number)).map(f).filter(Boolean).map(a => a.join(',')) };
+  if (op === 'set') { const L = Math.round(num(val) * 100) / 100; if (!(L >= 1)) { toast('Vão mínimo de 1,00 m'); renderObra(); return } const d = L - (arr[i + 1] - arr[i]); for (let k = i + 1; k < arr.length; k++) arr[k] = +(arr[k] + d).toFixed(3) }
+  if (op === 'div') { if (arr[i + 1] - arr[i] < 2) { toast('Para dividir, o vão precisa ter pelo menos 2 m'); return } arr.splice(i + 1, 0, +(Math.round((arr[i] + arr[i + 1]) / 2 * 20) / 20).toFixed(3)); shift(a => { if (a[idx] > i) a[idx]++; return a }) }
+  if (op === 'jun') { const r0 = i + 1; arr.splice(r0, 1); shift(a => { if (a[idx] === r0) return null; if (a[idx] > r0) a[idx]--; return a }) }
+  commitMalha({ gx, gy, rem }, { clearArm: op !== 'set', planSel: null });
+  if (op !== 'set' && S.f.obra.arm === undefined) { }
+}
 function open3DObra(cam, sel) {
   const el = $('o3d'); if (!el) return;
   el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#4ea1ff"></i>Vão livre</span></div>';
-  show3D($('v3do'), 'obra', obraRes, () => { $('o3d').innerHTML = ''; $('o3d').closest('.card').scrollIntoView({ block: 'start' }) }, {
-    cam, sel, edit: m => {
-      const c = view3 && view3.cam(), v = S.f.obra, p = obraRes.inp;
-      v.malha = { key: `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`, gx: m.gx, gy: m.gy, rem: m.rem }; save();
-      const np = Object.assign({}, p, { gx: m.gx, gy: m.gy, rem: m.rem }); obraRes = M.obra(np); obraRes.inp = np;
-      const y = scrollY; if (view3) { view3.stop(); view3 = null } renderObra(); open3DObra(c, m.sel); scrollTo(0, y);
-      toast(obraRes.status === 'fail' ? 'Atenção: alguma peça não passou' : 'Obra recalculada');
-    }
+  obra3DOpen = true;
+  show3D($('v3do'), 'obra', obraRes, () => { obra3DOpen = false; $('o3d').innerHTML = ''; $('o3d').closest('.card').scrollIntoView({ block: 'start' }) }, {
+    cam, sel, edit: m => { const lineCount = m.gx.length !== obraRes.grid.gx.length || m.gy.length !== obraRes.grid.gy.length; commitMalha(m, { sel: m.sel, planSel: m.sel, clearArm: lineCount }) }
   });
 }
 function vObra() {
@@ -662,8 +793,10 @@ function calcObra() {
   if (p.X > 30 || p.Y > 30) { toast('Use até 30 m de lado'); return }
   const gk = `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`;
   if (v.malha && v.malha.key === gk) Object.assign(p, { gx: v.malha.gx, gy: v.malha.gy, rem: v.malha.rem }); else delete v.malha;
+  const nxy = v.malha ? { nx: v.malha.gx.length - 1, ny: v.malha.gy.length - 1 } : { nx: Math.max(1, Math.ceil(p.X / p.vaoMax - 1e-9)), ny: Math.max(1, Math.ceil(p.Y / p.vaoMax - 1e-9)) };
+  if (v.arm && v.armSig === gridSig(p, nxy)) p.arm = v.arm; else { delete v.arm; delete v.armSig }
   $('ores').innerHTML = '<div class="card">Calculando…</div>';
-  setTimeout(() => { obraRes = M.obra(p); obraRes.inp = p; renderObra() }, 30);
+  setTimeout(() => { obraRes = M.obra(p); obraRes.inp = p; obra3DOpen = false; planSel = null; renderObra() }, 30);
 }
 function renderObra() {
   const o = obraRes; if (!o) return;
@@ -671,7 +804,7 @@ function renderObra() {
   const sapG = {}; o.pilares.forEach(P => { const k = `${fmt(P.sap.dim.A * 100, 0)} × ${fmt(P.sap.dim.B * 100, 0)} × ${fmt(P.sap.dim.h * 100, 0)} cm · Ø ${fmt(P.sap.arm.ax.phi, 1)} c/ ${fmt(P.sap.arm.ax.s, 0)}`; (sapG[k] = sapG[k] || []).push(P.nome) });
   const pilG = {}; o.pilares.forEach(P => { const k = `${P.b} × ${P.h} cm · ${P.res.arm ? P.res.arm.n + ' Ø ' + fmt(P.res.arm.phi, 1) : '–'} · estribo Ø ${P.res.est ? fmt(P.res.est.phit, 1) + ' c/ ' + P.res.est.s : '–'}`; (pilG[k] = pilG[k] || []).push(P.nome) });
   const L0 = o.lajes[0].res;
-  const elRow = (nome, r, det) => `<div class="list-i"><span class="dot ${r.status}">${ST[r.status][0]}</span><div><strong>${esc(nome)}</strong><div class="muted">${det}</div></div><button class="btn sm" data-od="${esc(nome)}">Ver</button></div>`;
+  const elRow = (nome, r, det) => `<div class="list-i"><span class="dot ${r.status}">${ST[r.status][0]}</span><div><strong>${esc(nome)}</strong>${r.manual ? ' <span class="tag">manual</span>' : ''}<div class="muted">${det}</div></div><button class="btn sm" data-od="${esc(nome)}">Ver</button></div>`;
   let h = stHTML(o.status, o.status === 'pend' ? ' · sapatas aguardam sondagem' : nF ? ` · ${nF} peça(s) com pendência` : '');
   h += `<p class="muted" style="margin:0 0 8px">${esc(o.tipologia.nome)} · vão livre máximo desta tipologia ${fmt(o.tipologia.lim, 1)} m</p>`;
   (o.avisos || []).forEach(a => { h += `<div class="st ${a.st}"><i>${ST[a.st][0]}</i><b>${STW[a.st]}</b><span>${esc(a.t)}</span></div>` });
@@ -688,15 +821,26 @@ function renderObra() {
   h += `<div class="card"><h3>Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(o.pieces, S.marg)}</div>${kp([['Concreto estrutural', `${fmtF(o.conc, 2)} m³`], ['Concreto magro', `${fmtF(o.magro, 2)} m³`], ['Forma', `${fmt(o.forma, 0)} m²`], ['Aço', `${fmt(M.corte(o.pieces).reduce((s, g) => s + g.kg, 0), 0)} kg`]])}</div>`;
   h += `<div id="odet"></div><div class="row"><button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button><button class="btn full" data-memobra="1">Memorial da obra (PDF)</button></div>` + legalHTML();
   $('ores').innerHTML = h;
+  bindPlan();
+}
+function openOd(nome) {
+  const el = $('odet'); if (!el) return; let x;
+  try { x = obraDetalhe(nome) } catch (e) { el.innerHTML = ''; return }
+  const { r, tipo, key } = x; lastRes = r; lastTipo = tipo;
+  armCtx = key ? { where: 'obra', tipo, key, nome } : null;
+  const canEdit = key && !(tipo === 'pilar' && !r.arm);
+  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(nome)}</h3><button class="btn sm" data-odclose="1">Fechar</button></div>${stHTML(r.status)}${canEdit ? armBar(!!r.manual) + `<div id="armp">${S.armOpen ? armPanel(tipo, r) : ''}</div>` : ''}<div class="seg">${[['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div></div>`;
+  renderTab();
 }
 function obraDetalhe(nome) {
   const o = obraRes; let r, tipo;
+  let key = null;
   if (nome === 'Lajes') { r = o.lajes[0].res; tipo = 'laje' }
-  else if (nome.startsWith('VC')) { r = o.cintas.find(v => v.nome === nome).res; tipo = 'viga' }
-  else if (nome.startsWith('VB')) { r = o.balds.find(v => v.nome === nome).res; tipo = 'viga' }
-  else if (nome.startsWith('P')) { const P = o.pilares.find(x => x.nome === nome); r = P.res; tipo = 'pilar'; r.inp = r.inp || { b: P.b, h: P.h } }
-  else { const P = o.pilares.find(x => 'S' + x.nome.slice(1) === nome); r = P.sap; tipo = 'sapata' }
-  return { r, tipo };
+  else if (nome.startsWith('VC')) { const v = o.cintas.find(v => v.nome === nome); r = v.res; tipo = 'viga'; key = v.key }
+  else if (nome.startsWith('VB')) { const v = o.balds.find(v => v.nome === nome); r = v.res; tipo = 'viga'; key = v.key }
+  else if (nome.startsWith('P')) { const P = o.pilares.find(x => x.nome === nome); r = P.res; tipo = 'pilar'; r.inp = r.inp || { b: P.b, h: P.h }; key = P.key }
+  else { const P = o.pilares.find(x => 'S' + x.nome.slice(1) === nome); r = P.sap; tipo = 'sapata'; key = P.keyS }
+  return { r, tipo, key };
 }
 
 /* ---------- lista e orçamento ---------- */
@@ -764,7 +908,7 @@ function vMais() {
   <li><strong>Sapatas:</strong> área pela tensão admissível com balanços iguais; com momento, σmáx ≤ 1,3 σadm e e ≤ A/6; altura de sapata rígida h ≥ (A − a0)/3 e que comporte a ancoragem do pilar; armadura pela seção S1 (0,15 a0 dentro da face do pilar); compressão diagonal no contorno do pilar.</li>
   <li><strong>Plano de corte:</strong> barras de 12 m pelo método “maior primeiro”, juntando todas as peças da mesma bitola.</li></ol></div>`;
   if (sec === 'glossario') h += `<div class="card"><h3>Glossário</h3><table><tbody>${[['fck', 'Resistência característica do concreto à compressão, em MPa. C25 = 25 MPa.'], ['kN', 'Quilonewton. 1 tonelada-força ≈ 10 kN.'], ['kN·m', 'Momento fletor: força vezes distância.'], ['Vão', 'Distância entre os apoios de uma viga ou laje.'], ['Engaste', 'Apoio que impede a peça de girar (continuidade ou peça presa).'], ['Balanço', 'Parte que avança sem apoio na ponta (marquise, sacada).'], ['Estribo', 'Ferro fechado que abraça as barras e resiste ao cortante.'], ['Cobrimento', 'Distância do ferro até a face do concreto. Protege contra corrosão.'], ['Flecha', 'Quanto a peça desce no meio do vão.'], ['ELU', 'Estado-limite último: ruptura. Usa cargas majoradas.'], ['ELS', 'Estado-limite de serviço: flecha e fissuras no uso normal.'], ['Esbeltez (λ)', 'Quanto o pilar é fino em relação à altura. Pilar esbelto pode flambar.'], ['Sondagem SPT', 'Ensaio do terreno que dá a resistência do solo em cada profundidade.'], ['Transpasse', 'Comprimento em que duas barras se sobrepõem para emendar.'], ['Ancoragem', 'Comprimento que a barra precisa entrar no concreto para não escorregar.'], ['ART', 'Anotação de Responsabilidade Técnica do engenheiro no CREA.']].map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
-  if (sec === 'escopo') h += `<div class="card"><h3>O que o app faz e o que não faz</h3><p><strong>Faz:</strong> vigas retangulares de 1 a vários vãos com balanços e uma carga concentrada; pilares retangulares com λ ≤ 90; lajes maciças retangulares apoiadas ou engastadas e balanços; sapatas isoladas centradas ou com momento em uma direção; casa térrea, área gourmet, varanda, salão com vão livre ou layout personalizado, com laje maciça, malha de pilares ajustável e pilares retirados (viga apoiada em viga).</p><p><strong>Não faz (fora do escopo):</strong> escadas, lajes treliçadas e nervuradas, vigas T, pilares com λ > 90, efeitos de vento e estabilidade global (γz), sobrados com mais pavimentos, fundações profundas, estruturas protendidas, concreto acima de C50, punção em lajes lisas, movimentar um pilar sozinho fora da fila (o app move a fila inteira para manter as vigas retas e contínuas).</p><p class="muted">Quando um caso cai fora do escopo, o status fica cinza e não aparece resultado inventado.</p></div>`;
+  if (sec === 'escopo') h += `<div class="card"><h3>O que o app faz e o que não faz</h3><p><strong>Faz:</strong> vigas retangulares de 1 a vários vãos com balanços e uma carga concentrada; pilares retangulares com λ ≤ 90; lajes maciças retangulares apoiadas ou engastadas e balanços; sapatas isoladas centradas ou com momento em uma direção; casa térrea, área gourmet, varanda, salão com vão livre ou layout personalizado, com laje maciça, vãos com medidas diferentes em cada trecho (editáveis na planta 2D, no 3D ou digitando), pilares retirados (viga apoiada em viga) e armadura editada à mão em cada peça, com verificação refeita na hora.</p><p><strong>Não faz (fora do escopo):</strong> escadas, lajes treliçadas e nervuradas, vigas T, pilares com λ > 90, efeitos de vento e estabilidade global (γz), sobrados com mais pavimentos, fundações profundas, estruturas protendidas, concreto acima de C50, punção em lajes lisas, tirar um pilar da fila em diagonal (cada vão pode ter medida própria, mas o pilar se move junto com a sua fila para manter as vigas retas e contínuas).</p><p class="muted">Quando um caso cai fora do escopo, o status fica cinza e não aparece resultado inventado.</p></div>`;
   if (sec === 'testes') { const BM = M.benchmarks(), bok = BM.filter(c => c.pass).length; h += `<div class="card"><h3>Auto-validação: ${bok} de ${BM.length} casos clássicos conferem</h3><p class="muted">O valor esperado é calculado à mão pelas fórmulas da norma, fora do motor, e comparado com o que o motor calcula.</p>${BM.map(c => `<div class="bm"><div class="bmh"><span class="dot ${c.pass ? 'ok' : 'fail'}">${c.pass ? '✓' : '✕'}</span><div><strong>${esc(c.nome)}</strong><small>${esc(c.desc)}</small></div></div><div class="scroll"><table><thead><tr><th>Grandeza</th><th class="n">Esperado</th><th class="n">Motor</th><th></th></tr></thead><tbody>${c.linhas.map(l => `<tr><td>${esc(l.g)}</td><td class="n">${typeof l.esp === 'number' ? fmt(l.esp, 3) + ' ' + (l.un || '') : esc(l.esp)}</td><td class="n">${typeof l.calc === 'number' ? fmt(l.calc, 3) + ' ' + (l.un || '') : esc(l.calc)}</td><td>${l.pass ? '✓' : '✕'}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="margin:4px 0 0">${esc(c.fonte)}</p></div>`).join('')}</div>`; const T = M.testes(), ok = T.filter(t => t.pass).length; h += `<div class="card"><h3>Testes de validação: ${ok} de ${T.length} passaram</h3><p class="muted">O motor é comparado com resultados conhecidos da literatura a cada abertura desta tela.</p><ul class="chk-l">${T.map(t => `<li><span class="dot ${t.pass ? 'ok' : 'fail'}">${t.pass ? '✓' : '✕'}</span><div>${esc(t.nome)}<small>calculado ${fmt(t.val, 5)} · referência ${fmt(t.ref, 5)} · ${esc(t.fonte)}</small></div></li>`).join('')}</ul></div>` }
   if (sec === 'config') h += `<div class="card"><h3>Padrões</h3><div class="fields">
   <div class="f wide"><label for="cfg-fck">Concreto padrão</label><div class="in"><select id="cfg-fck" data-cfg="fck">${FCK.slice(1).map(o => `<option value="${o[0]}"${o[0] == S.cfg.fck ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
@@ -820,12 +964,14 @@ function exportSaaS() {
 }
 function aplicaTip(id) { const t = M.TIPOLOGIAS.find(x => x.id === id); if (!t) return; const v = S.f.obra; v.tipologia = id; ['uso', 'revest', 'parede', 'vaoMax'].forEach(k => { if (t[k] !== undefined) v[k] = t[k] }); delete v.malha; save() }
 app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (t.dataset.f === 'tipologia') { aplicaTip(t.value); render() } else if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() }
+  if (t.dataset.arm) { armApply(false); return }
+  if (t.dataset.vz) { const [ax, i] = t.dataset.vz.split(':'); malhaOp(ax, 'set', +i, t.value); return }
   if (t.dataset.cfgt) { S.cfg[t.dataset.cfgt] = t.value.trim(); save(); toast('Salvo') } });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.dataset.f) { e.preventDefault(); const all = [...app.querySelectorAll('input[data-f]:not([type=checkbox]),select[data-f]')].filter(n => n.offsetParent); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); else { e.target.blur(); $('res')?.scrollIntoView() } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
   if (d.go) { go(d.go); return }
-  if (d.peca) { S.peca = d.peca; save(); if (S.view !== 'pecas') go('pecas'); else render(); return }
+  if (d.peca) { S.peca = d.peca; S.armOpen = false; save(); if (S.view !== 'pecas') go('pecas'); else render(); return }
   if (d.modo) { S.f[S.peca].modo = d.modo; save(); render(); return }
   if (d.edge) { const v = S.f.laje; v[d.edge] = v[d.edge] === 'e' ? 'a' : 'e'; save(); const bb = b; bb.classList.toggle('e'); bb.textContent = v[d.edge] === 'e' ? 'Engastada' : 'Apoiada'; resultPeca(); return }
   if (d.reset) { S.f[S.peca] = Object.assign({}, DEF[S.peca]); save(); render(); toast('Valores de exemplo'); return }
@@ -835,9 +981,15 @@ app.addEventListener('click', async e => {
   if (d.calcobra) { calcObra(); return }
   if (d.demo) { S.f.obra = Object.assign({}, DEF.obra, { nome: 'Exemplo 8 × 6 m' }); save(); render(); calcObra(); return }
   if (d.o3d) { const el = $('o3d'); el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#d8dcd8"></i>Laje</span></div>'; open3DObra(); return }
-  if (d.od) { const { r, tipo } = obraDetalhe(d.od); lastRes = r; lastTipo = tipo; $('odet').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(d.od)}</h3><button class="btn sm" data-odclose="1">Fechar</button></div>${stHTML(r.status)}<div class="seg">${[['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div></div>`; renderTab(); $('odet').scrollIntoView(); return }
+  if (d.od) { S.armOpen = false; openOd(d.od); $('odet').scrollIntoView(); return }
   if (d.odclose) { if (view3) { view3.stop(); view3 = null } $('odet').innerHTML = ''; return }
-  if (d.oreset) { delete S.f.obra.malha; save(); calcObra(); return }
+  if (d.pl) { if (d.pl === 'close') { planSel = null; renderObra(); return } const g = obraRes.grid; let rem = g.rem.slice(); if (d.pl === 'rem') rem.push(planSel); else rem = rem.filter(k => k !== planSel); commitMalha({ gx: g.gx.slice(), gy: g.gy.slice(), rem }, { planSel, sel: planSel }); return }
+  if (d.vdiv) { const [ax, i] = d.vdiv.split(':'); malhaOp(ax, 'div', +i); return }
+  if (d.vjun) { const [ax, i] = d.vjun.split(':'); malhaOp(ax, 'jun', +i); return }
+  if (d.armedit) { S.armOpen = !S.armOpen; const pa = $('armp'); if (pa) pa.innerHTML = S.armOpen && armCtx ? armPanel(armCtx.tipo, lastRes) : ''; b.textContent = S.armOpen ? 'Fechar edição' : 'Editar armadura'; b.setAttribute('aria-expanded', !!S.armOpen); if (S.armOpen && pa) pa.scrollIntoView({ block: 'nearest' }); return }
+  if (d.armclose) { S.armOpen = false; const pa = $('armp'); if (pa) pa.innerHTML = ''; const be = document.querySelector('[data-armedit]'); if (be) { be.textContent = 'Editar armadura'; be.setAttribute('aria-expanded', 'false') } return }
+  if (d.armauto) { armApply(true); return }
+  if (d.oreset) { delete S.f.obra.malha; delete S.f.obra.arm; save(); calcObra(); return }
   if (d.salvaobra && obraRes) { S.salvos.push({ id: Date.now() + '' + Math.random().toString(36).slice(2, 6), tipo: 'obra', nome: S.f.obra.nome || 'Obra', obra: S.f.obra.nome || 'Obra', inp: obraRes.inp, form: Object.assign({}, S.f.obra), t: Date.now() }); save(); toast('Obra salva na lista'); return }
   if (d.del) { S.salvos = S.salvos.filter(s => s.id !== d.del); save(); render(); toast('Excluído'); return }
   if (d.abrir) { const s = S.salvos.find(x => x.id === d.abrir); if (s) { S.peca = s.tipo; S.f[s.tipo] = Object.assign({}, DEF[s.tipo], s.form); save(); go('pecas') } return }

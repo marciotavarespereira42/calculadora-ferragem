@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '8.0.0';
+E.VERSION = '9.0.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -288,15 +288,25 @@ E.viga = function (p) {
   R.memo.push(`Peso próprio: 25 × ${(b / 100).toFixed(2)} × ${(h / 100).toFixed(2)} = ${pp.toFixed(2)} kN/m`);
   R.memo.push(`Concreto C${p.fck}: fcd = ${(m.fcd * 10).toFixed(2)} MPa; fctm = ${m.fctm.toFixed(2)} MPa; Ecs = ${(m.Ecs / 1000).toFixed(1)} GPa`);
   R.memo.push(`Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = ${(Mpos / 100).toFixed(2)} kN·m; Md− = ${(-Mneg / 100).toFixed(2)} kN·m; Vd = ${Vd.toFixed(2)} kN`);
+  // ---- ancoragem nos apoios de extremidade (18.3.2.4.1): comprimento necessário × espaço no apoio
+  const bAp = p.bApoio || 20, ends = [0, nS].filter(i => p.sup[i] === 'a'), VdEnd = ends.length ? Math.max(...ends.map(i => Math.abs(R.reac[i].Rd))) : 0;
+  const ancApoio = (phi, AsEf, al) => {     // al em cm; devolve {req, disp, ok, ...}
+    const AsCalc = Math.max((al / Math.max(d, 1)) * VdEnd / FYD, 0), ratio = Math.min(1, AsCalc / Math.max(AsEf, 1e-9));
+    const a = E.ancoragem(phi, p.fck, true, true, ratio), r = (phi < 20 ? 2.5 : 4) * phi / 10;
+    const req = Math.max(a.lbnec, r + 5.5 * phi / 10, 6), disp = bAp - c;
+    return { req, disp, ok: req <= disp + 1e-9, AsCalc, lb: a.lb, lbnec: a.lbnec };
+  };
+  R.bApoio = bAp;
   // ---- dimensionamento / verificação à flexão
   let inf, sup;
   if (p.modo === 'ver') {
     inf = { phi: p.ver.phiInf, n: p.ver.nInf, As: E.area(p.ver.phiInf, p.ver.nInf) };
-    sup = { phi: p.ver.phiSup, n: p.ver.nSup, As: E.area(p.ver.phiSup, p.ver.nSup) };
+    sup = { phi: p.ver.phiSup, n: p.ver.nSup, As: E.area(p.ver.phiSup, p.ver.nSup), porta: !(Mneg > 0) };
+    const fit2 = E.barOpts(inf.As - 1e-9, b, c, phit, inf.n, [inf.phi])[0]; inf.layers = fit2 ? fit2.layers : 1;
   } else {
     const fl = E.flexao(b, h, d, dl, Mpos, p.fck);
     const AsReq = Math.max(fl.As, Asmin);
-    const pick = arr => (p.phiInfSel && arr.find(o => o.phi == p.phiInfSel)) || arr[0];
+    const pick = arr => (p.phiInfSel && arr.find(o => o.phi == p.phiInfSel)) || (arr[0] && (!ends.length || ancApoio(arr[0].phi, arr[0].As, d).ok) ? arr[0] : ends.length && arr.find(o => ancApoio(o.phi, o.As, d).ok)) || arr[0];   // prefere bitola que ancora no apoio
     R.optsInf = E.barOpts(AsReq, b, c, phit);
     inf = pick(R.optsInf) || { phi: 25, n: 99, As: AsReq, layers: 3 };
     if (inf.layers === 2) { d = h - c - phit / 10 - inf.phi / 10 - Math.max(2, inf.phi / 10) / 2; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = pick(R.optsInf) || inf }
@@ -304,7 +314,7 @@ E.viga = function (p) {
     const fn = E.flexao(b, h, d, dl, Mneg, p.fck);
     const AsSup = Mneg > 0 ? Math.max(fn.As, Asmin) : 0;
     R.optsSup = AsSup > 0 ? E.barOpts(AsSup, b, c, phit) : [];
-    sup = AsSup > 0 ? (R.optsSup[0] || { phi: 25, n: 99, As: AsSup }) : { phi: 8, n: 2, As: E.area(8, 2), porta: true };
+    sup = AsSup > 0 ? (R.optsSup[0] || { phi: 25, n: 99, As: AsSup }) : { phi: p.phiPorta || 8, n: 2, As: E.area(p.phiPorta || 8, 2), porta: true };
     R.flex = { pos: E.flexao(b, h, d, dl, Mpos, p.fck), neg: fn, AsReqPos: AsReq, AsReqNeg: AsSup };
     if (R.flex.pos.dupla) { const As2 = R.flex.pos.As2; if (sup.As < As2) { const o = E.barOpts(As2, b, c, phit)[0]; if (o) sup = o } }
   }
@@ -346,6 +356,13 @@ E.viga = function (p) {
   // decalagem do diagrama de momentos (17.4.2.2-c e 17.4.2.3-c)
   const al = mod2 ? Math.max(0.5 * d, 0.5 * d * cot) : (Vd <= Vc ? d : Math.min(d, Math.max(0.5 * d, d * Vd / (2 * (Vd - Vc)))));
   R.est = { phit, s: sEst, aswReq, aswEf, VRd2, VRd3, Vc, smax, modelo: mod2 ? 'II' : 'I', theta: th, al };
+  if (ends.length) {
+    const aa = ancApoio(inf.phi, inf.As, al); R.ancApoio = aa;
+    C('Ancoragem', `Barras de baixo no apoio de extremidade: precisa ${aa.req.toFixed(1)} cm ≤ ${aa.disp.toFixed(1)} cm disponíveis (lb,nec com gancho, mín. r + 5,5φ e 6 cm; apoio de ${bAp} cm menos o cobrimento)`, aa.ok ? 'ok' : 'fail', `As no apoio = (aℓ/d)·Vd/fyd = ${aa.AsCalc.toFixed(2)} cm²`);
+    C('Ancoragem', `Barras que chegam ao apoio: ${inf.n} Ø ${fmtPhi(inf.phi)} (todas, ≥ 1/3 da armadura do vão e ≥ 2 barras)`, inf.n >= 2 ? 'ok' : 'fail');
+    R.memo.push(`Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = ${VdEnd.toFixed(1)} kN; As,calc = (aℓ/d)·Vd/fyd = ${aa.AsCalc.toFixed(2)} cm²; lb = ${aa.lb.toFixed(0)} cm; necessário ${aa.req.toFixed(1)} cm; disponível ${aa.disp.toFixed(1)} cm`);
+  }
+  if (sup.porta) C('Detalhamento', `Porta-estribos ${sup.n} Ø ${fmtPhi(sup.phi)} (mínimo 2 barras nos cantos do estribo)`, sup.n >= 2 ? 'ok' : 'fail');
   R.memo.push(`Cisalhamento, modelo ${mod2 ? 'II' : 'I'} (θ = ${th}°): Vd = ${Vd.toFixed(1)} kN; VRd2 = ${VRd2.toFixed(1)} kN; Vc = ${Vc.toFixed(1)} kN; Asw/s calc = ${aswCalc.toFixed(2)} cm²/m; mín = ${aswMin.toFixed(2)} cm²/m; adotado Ø ${fmtPhi(phit)} c/ ${sEst} = ${aswEf.toFixed(2)} cm²/m → VRd3 = ${VRd3.toFixed(1)} kN`);
   R.memo.push(`Decalagem do diagrama de momentos: aℓ = ${al.toFixed(1)} cm (${mod2 ? '0,5 d cotg θ' : 'd·Vd/[2(Vd − Vc)], entre 0,5d e d'})`);
   C('ELU', `Biela comprimida: Vd = ${Vd.toFixed(1)} kN ≤ VRd2 = ${VRd2.toFixed(1)} kN`, Vd <= VRd2 ? 'ok' : 'fail');
@@ -392,7 +409,7 @@ E.viga = function (p) {
   else p.spans.forEach((L, i) => pieces.push({ nm: `Barras de baixo vão ${i + 1}`, d: inf.phi, len: (L * 100 + 2 * gInf + anc.lbnec) / 100, qty: inf.n }));
   if (sup.porta) pieces.push({ nm: 'Porta-estribos (N2)', d: sup.phi, len: (Ltot - 2 * c + 20) / 100, qty: sup.n });
   else {
-    pieces.push({ nm: 'Porta-estribos (N2)', d: 8, len: (Ltot - 2 * c + 20) / 100, qty: 2 });
+    pieces.push({ nm: 'Porta-estribos (N2)', d: (p.modo === 'ver' && p.ver.phiPorta) || p.phiPorta || 8, len: (Ltot - 2 * c + 20) / 100, qty: 2 });
     const ancS = E.ancoragem(sup.phi, p.fck, h <= 60, true);
     for (let i = 0; i <= nS; i++) {
       const left = i > 0 ? p.spans[i - 1] : 0, right = i < nS ? p.spans[i] : 0;
@@ -423,6 +440,8 @@ E.viga = function (p) {
     }).filter(o => o.n > 0 || o.motivo).sort((a, b2) => (a.status === 'fail') - (b2.status === 'fail') || a.kg - b2.kg);
   }
   addDicas(R);
+  // se a escolha automática reprova e existe opção comercial que passa em tudo, usa a mais leve delas
+  if (!p._sub && !p.phiInfSel && R.status === 'fail' && R.opcoes) { const okO = R.opcoes.find(o => o.status !== 'fail'); if (okO) { const R2 = E.viga({ ...p, phiInfSel: okO.phi }); R2.autoTroca = true; return R2 } }
   return R;
 };
 
@@ -507,9 +526,12 @@ E.pilar = function (p) {
   C('Detalhamento', `As = ${best.As.toFixed(2)} cm² entre mínimo ${Asmin.toFixed(2)} e máximo ${Asmax.toFixed(1)} cm² (4%, fora das emendas)`, best.As >= Asmin - 1e-9 && best.As <= Asmax ? 'ok' : 'fail');
   C('Detalhamento', `Barras longitudinais Ø ${fmtPhi(best.phi)} ≥ 10 mm e ≤ b/8 = ${(bmin * 10 / 8).toFixed(0)} mm`, best.phi >= 10 && best.phi <= bmin * 10 / 8 ? 'ok' : 'fail');
   C('Detalhamento', `Espaçamento entre barras ≤ ${Math.min(40, 2 * bmin)} cm (máx. ${Math.max(best.L.sb, best.L.sh).toFixed(1)} cm)`, Math.max(best.L.sb, best.L.sh) <= Math.min(40, 2 * bmin) ? 'ok' : 'fail');
-  const sEst = Math.floor(Math.min(20, bmin, 12 * best.phi / 10));
+  const sMax = Math.floor(Math.min(20, bmin, 12 * best.phi / 10)), phitMin = Math.max(5, best.phi / 4);
+  if (p.modo === 'ver' && p.ver.phit) best.phit = p.ver.phit;
+  const sEst = p.modo === 'ver' && p.ver.s > 0 ? p.ver.s : sMax;
   R.est = { phit: best.phit, s: sEst };
-  C('Detalhamento', `Estribo Ø ${fmtPhi(best.phit)} c/ ${sEst} cm (≥ 5 mm e ≥ Ø/4; s ≤ 20 cm, menor lado e 12Ø)`, 'ok');
+  C('Detalhamento', `Estribo Ø ${fmtPhi(best.phit)} ≥ ${fmtPhi(+phitMin.toFixed(1))} mm (5 mm e Ø/4) (18.4.3)`, best.phit >= phitMin - 1e-9 ? 'ok' : 'fail');
+  C('Detalhamento', `Espaçamento do estribo ${sEst} cm ≤ ${sMax} cm (20 cm, menor lado e 12Ø)`, sEst <= sMax ? 'ok' : 'fail');
   const prot = 20 * best.phit / 10, faceMax = Math.max(best.L.kb ? best.L.sb : 0, best.L.kh ? best.L.sh : 0);
   if (best.n > 4) C('Detalhamento', faceMax <= prot ? `Barras intermediárias dentro de 20Øt = ${prot.toFixed(0)} cm do canto (sem grampo)` : `Barras intermediárias além de 20Øt = ${prot.toFixed(0)} cm: use grampos suplementares (18.2.4)`, 'ok');
   C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck}; cobrimento ${c} cm ≥ ${caa.vp} cm`, p.fck >= caa.fck && c >= caa.vp - 1e-9 ? 'ok' : 'fail');
@@ -698,6 +720,7 @@ E.laje = function (p) {
 };
 
 /* ======================= SAPATA ISOLADA ======================= */
+const fmtN = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
 E.sapata = function (p) {
   /* p: {a0, b0 (cm, pilar), Nk (kN), Mk (kN·m, na direção de a0), sigma (kPa) | null, Df (m), phiPilar, fck, caa} */
   const R = { checks: [], memo: [], tipo: 'sapata' , inp: p };
@@ -742,10 +765,13 @@ E.sapata = function (p) {
     const Areq = Math.max(fl.As, Amin);
     for (const phi of [8, 10, 12.5, 16, 20]) { const nb = Math.max(Math.ceil(Areq / E.area(phi)), Math.floor((Bw * 100 - 2 * c) / 20) + 1); const s = (Bw * 100 - 2 * c) / (nb - 1); if (s >= 10 || phi === 20) return { M1, Areq, phi, n: nb, s, fl } }
   };
-  const ax = flexDir(A, a0, B, true), by = flexDir(B, b0, A, false);
+  const manual = (o, phi, sw, Bw) => { if (!(phi > 0 && sw > 0)) return o; const n = Math.ceil((Bw * 100 - 2 * c) / sw - 1e-9) + 1, sr = (Bw * 100 - 2 * c) / Math.max(1, n - 1); return { ...o, phi, n, s: sr, sPed: sw, manual: true } };
+  let ax = flexDir(A, a0, B, true), by = flexDir(B, b0, A, false);
+  if (p.arm) { ax = manual(ax, p.arm.phiA, p.arm.sA, B); by = manual(by, p.arm.phiB, p.arm.sB, A) }
   R.arm = { ax, by };
-  C('ELU', `Armadura na direção A: ${ax.n} Ø ${fmtPhi(ax.phi)} c/ ${ax.s.toFixed(0)} cm (Md = ${ax.M1.toFixed(1)} kN·m; As = ${ax.Areq.toFixed(2)} cm²)`, ax.fl.dupla ? 'fail' : 'ok');
-  C('ELU', `Armadura na direção B: ${by.n} Ø ${fmtPhi(by.phi)} c/ ${by.s.toFixed(0)} cm (Md = ${by.M1.toFixed(1)} kN·m; As = ${by.Areq.toFixed(2)} cm²)`, by.fl.dupla ? 'fail' : 'ok');
+  [['A', ax], ['B', by]].forEach(([k, o]) => { const Aef = E.area(o.phi, o.n); o.Aef = Aef;
+    C('ELU', `Armadura na direção ${k}: ${o.n} Ø ${fmtPhi(o.phi)} c/ ${fmtN(o.manual ? o.sPed : o.s)} cm = ${Aef.toFixed(2)} cm² ≥ ${o.Areq.toFixed(2)} cm² (Md = ${o.M1.toFixed(1)} kN·m)`, !o.fl.dupla && Aef >= o.Areq - 1e-6 ? 'ok' : 'fail');
+    const sc = o.manual ? o.sPed : o.s; C('Detalhamento', `Espaçamento da malha ${k}: ${fmtN(sc)} cm entre 10 e 20 cm${o.manual ? ` (pedido; ${o.n} barras ficam a ${o.s.toFixed(1).replace('.', ',')} cm)` : ''}`, sc <= 20 + 1e-6 && sc >= 10 - 1e-6 ? 'ok' : 'fail') });
   const u0 = 2 * (p.a0 + p.b0), tSd = Nd / (u0 * d), tRd2 = 0.27 * (1 - p.fck / 250) * m.fcd;
   C('ELU', `Compressão diagonal no contorno do pilar: τSd = ${(tSd * 10).toFixed(2)} ≤ τRd2 = ${(tRd2 * 10).toFixed(2)} MPa (19.5.3.1)`, tSd <= tRd2 ? 'ok' : 'fail');
   C('ELU', 'Punção: sapata rígida, a ruptura por punção não ocorre; vale a verificação da compressão diagonal acima (22.6.2.2)', 'ok');
@@ -821,7 +847,7 @@ E.obra = function (p) {
     const hs = lines.map(() => hStart), bs = lines.map(() => bV); let res, P = {};
     for (let tries = 0; tries < 14; tries++) {
       for (let it = 0; it < 4; it++) {
-        res = lines.map((L, li) => E.viga({ _sub: true, spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
+        res = lines.map((L, li) => E.viga({ _sub: true, bApoio: L.dirX ? 14 : 30, spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
         const NP = {};
         lines.forEach((L, li) => { const r = res[li]; if (r.err) return; L.sup.forEach((t, s) => { const i = L.dirX ? s : L.k, j = L.dirX ? L.k : s; if (has(i, j) || t !== 'a') return; const other = L.dirX ? 'y' + i : 'x' + j, x = L.dirX ? gy[j] : gx[i]; (NP[other] = NP[other] || []).push({ x, Pg: r.reac[s].Rg, Pq: r.reac[s].Rq }) }) });
         const same = JSON.stringify(NP) === JSON.stringify(P); P = NP; if (same) break;
@@ -832,11 +858,14 @@ E.obra = function (p) {
     }
     return { lines, res, hs, bs, h: Math.max(...hs) };
   };
+  const arm = p.arm || {}, keyOf = (pre, L) => `${pre}:${L.dirX ? 'x' : 'y'}${L.k}`;
+  const manualViga = (set, pre) => set.lines.forEach((L, li) => { const o = arm[keyOf(pre, L)]; if (!o) return; const r0 = set.res[li]; if (r0.err) return; set.res[li] = E.viga({ ...r0.inp, _sub: true, modo: 'ver', ver: o }); set.res[li].manual = true });
   const C = solveSet(true, 0, Math.max(30, Math.ceil(Math.max(...dims) * 100 / 12 / 5) * 5));
   const Bd = solveSet(false, p.parede * p.pd, 30);
+  manualViga(C, 'c'); manualViga(Bd, 'b');
   const nm = (pre, n) => `${pre}${n + 1}`;
-  const cintas = C.lines.map((L, n) => ({ nome: nm('VC', n), dirX: L.dirX, k: L.k, def: L, res: C.res[n], b: C.bs[n], h: C.hs[n] }));
-  const balds = Bd.lines.map((L, n) => ({ nome: nm('VB', n), dirX: L.dirX, k: L.k, def: L, res: Bd.res[n], b: Bd.bs[n], h: Bd.hs[n] }));
+  const cintas = C.lines.map((L, n) => ({ nome: nm('VC', n), key: keyOf('c', L), dirX: L.dirX, k: L.k, def: L, res: C.res[n], b: C.bs[n], h: C.hs[n] }));
+  const balds = Bd.lines.map((L, n) => ({ nome: nm('VB', n), key: keyOf('b', L), dirX: L.dirX, k: L.k, def: L, res: Bd.res[n], b: Bd.bs[n], h: Bd.hs[n] }));
   R.hCinta = C.h; R.hBald = Bd.h;
   const reacAt = (set, i, j) => set.filter(v => v.dirX ? v.k === j : v.k === i).reduce((s, v) => { const r = v.res.reac; return s + (r ? r[v.dirX ? i : j].Rk : 0) }, 0);
   const pil = [];
@@ -849,7 +878,10 @@ E.obra = function (p) {
     P.res = E.pilar({ b: 14, h: 30, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' });
     if (P.res.status === 'fail' || P.res.err) for (const [b, h] of [[19, 30], [19, 40], [20, 50], [25, 50]]) { P.b = b; P.h = h; P.res = E.pilar({ b, h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' }); if (P.res.status !== 'fail' && !P.res.err) break }
     const N = P.Nk + 25 * (P.res.conc || 0.15) + P.Nbald;
-    P.sap = E.sapata({ a0: P.b, b0: P.h, Nk: N, Mk: 0, sigma: p.sigma, Df: p.Df, phiPilar: P.res.arm ? P.res.arm.phi : 10, fck: p.fck, caa: p.caa });
+    const kp = 'p:' + P.i + ',' + P.j, ks = 's:' + P.i + ',' + P.j; P.key = kp; P.keyS = ks;
+    if (arm[kp]) { const rr = E.pilar({ b: P.b, h: P.h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'ver', ver: arm[kp] }); if (!rr.err || rr.checks.length) { P.res = rr; P.res.manual = true } }
+    P.sap = E.sapata({ a0: P.b, b0: P.h, Nk: N, Mk: 0, sigma: p.sigma, Df: p.Df, phiPilar: P.res.arm ? P.res.arm.phi : 10, fck: p.fck, caa: p.caa, arm: arm[ks] });
+    if (arm[ks]) P.sap.manual = true;
     P.Nf = N;
   });
   R.lajes = lajes; R.cintas = cintas; R.balds = balds; R.pilares = pil; R.bV = bV; R.pilSec = [Math.max(...pil.map(P => P.b)), Math.max(...pil.map(P => P.h))];
@@ -932,6 +964,12 @@ const DICAS = [
   [/^Excentricidade/, 'Com tanta excentricidade parte da base levanta do solo.', 'Aumente a sapata na direção do momento ou use viga de equilíbrio.'],
   [/^Compressão diagonal/, 'O concreto em volta do pilar esmagaria.', 'Aumente a seção do pilar na base, a altura da sapata ou o fck.'],
   [/^Armadura na direção/, 'A sapata está baixa demais para o momento na seção S1.', 'Aumente a altura da sapata.'],
+  [/^Barras de baixo no apoio/, 'A barra de baixo não tem espaço dentro do apoio para ancorar: escorregaria e a viga perderia o apoio no cortante.', 'Use bitola menor (com mais barras), apoio mais largo nessa direção (gire ou aumente o pilar) ou ancore com grampo/barra em U.'],
+  [/^Barras que chegam/, 'Poucas barras chegando ao apoio.', 'Leve pelo menos 2 barras de baixo até o apoio.'],
+  [/^Porta-estribos/, 'Sem barras nos cantos de cima o estribo não tem onde ser amarrado.', 'Use pelo menos 2 porta-estribos.'],
+  [/^Estribo Ø/, 'Estribo fino demais para segurar as barras do pilar contra flambagem.', 'Use estribo de pelo menos 5 mm e de 1/4 da bitola das barras.'],
+  [/^Espaçamento do estribo/, 'Estribos espaçados demais: as barras do pilar podem flambar entre eles.', 'Reduza o espaçamento até o máximo indicado.'],
+  [/^Espaçamento da malha/, 'Malha da sapata fora do espaçamento usual (10 a 20 cm).', 'Ajuste o espaçamento ou a bitola.'],
   [/^Sapata rígida/, 'Sapata flexível: o modelo de cálculo usado aqui vale só para sapata rígida.', 'Aumente a altura até h ≥ (A − a0)/3.']
 ];
 function addDicas(R) { (R.checks || []).forEach(c => { if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ') }) }
@@ -980,7 +1018,8 @@ E.testes = function () {
   const ct = E.corte([{ d: 10, len: 4, qty: 3 }]); ok('Plano de corte: 3 peças de 4 m = 1 barra', ct[0].bars, 1, 0, 'Otimização');
   const ct2 = E.corte([{ d: 10, len: 7, qty: 2 }, { d: 10, len: 5, qty: 2 }]); ok('Plano de corte: 7+5 aproveita a sobra', ct2[0].bars, 2, 0, 'Otimização');
   const an = E.ancoragem(10, 25); ok('Ancoragem Ø 10, C25, boa aderência: lb ≈ 38 cm', an.lb, 38, 0.05, 'NBR 6118, 9.4.2.4');
-  const v = E.viga({ spans: [5], sup: ['a', 'a'], b: 15, h: 45, fck: 25, caa: 2, gAdd: [10], q: [5], P: [], psi1: .4, psi2: .3, modo: 'dim' });
+  const an20 = E.ancoragem(20, 25); T.push({ nome: 'Ancoragem no apoio: Ø 20 (0,3 lb = 22,6 cm) não cabe em apoio de 20 cm', val: an20.lb * 0.3, ref: 22.6, pass: Math.abs(an20.lb * 0.3 - 22.6) < 0.3 && an20.lb * 0.3 > 20 - 2.5, fonte: 'NBR 6118, 9.4.2.5 e 18.3.2.4.1' });
+  const v = E.viga({ bApoio: 30, spans: [5], sup: ['a', 'a'], b: 15, h: 45, fck: 25, caa: 2, gAdd: [10], q: [5], P: [], psi1: .4, psi2: .3, modo: 'dim' });
   ok('Viga 5 m: Md = 1,4(g+pp+q)L²/8', v.Md.pos, 1.4 * (10 + 25 * .15 * .45 + 5) * 25 / 8, 0.002, 'Combinação ELU');
   T.push({ nome: 'Viga 5 m, 15×45: dimensionamento aprovado', val: v.status === 'ok' ? 1 : 0, ref: 1, pass: v.status === 'ok', fonte: 'Fluxo completo' });
   const pi = E.pilar({ b: 20, h: 30, le: 2.8, Nk: 400, fck: 25, caa: 2, modo: 'dim' });
@@ -1004,9 +1043,9 @@ E.benchmarks = function () {
   const out = [], fyd = 50 / 1.15, num = (g, esp, calc, un, tol = 0.02) => ({ g, esp, calc, un, pass: Math.abs(calc - esp) <= tol * Math.abs(esp || 1) }), cond = (g, esp, calc, pass) => ({ g, esp, calc, pass });
   const base = { fck: 25, caa: 2, P: [], psi1: 0.4, psi2: 0.3 };
   // 1. viga biapoiada subarmada
-  { const L = 5, g = 15, q = 8, b = 20, h = 50, r = E.viga({ ...base, spans: [L], sup: ['a', 'a'], b, h, gAdd: [g], q: [q], modo: 'dim', _sub: true });
+  { const L = 5, g = 15, q = 8, b = 20, h = 50, r = E.viga({ ...base, bApoio: 30, spans: [L], sup: ['a', 'a'], b, h, gAdd: [g], q: [q], modo: 'dim', _sub: true });
     const pp = 25 * b * h / 1e4, Md = 1.4 * (g + pp + q) * L * L / 8, fcd = 25 / 14, d = r.d, x = 1.25 * d * (1 - Math.sqrt(1 - Md * 100 / (0.425 * fcd * b * d * d))), As = Md * 100 / (fyd * (d - 0.4 * x));
-    out.push({ nome: 'Viga biapoiada subarmada', desc: `Vão ${L} m, ${b} × ${h} cm, C25, g = ${g} + q = ${q} kN/m`, fonte: 'Md = 1,4(g + q)L²/8; bloco retangular 0,8x (NBR 6118, 17.2.2)', linhas: [num('Md', Md, r.Md.pos, 'kN·m', 0.005), num('x/d', x / d, r.flex.pos.xd, '', 0.01), num('As,calc', As, r.flex.pos.As, 'cm²', 0.01), cond('Domínio', '2 ou 3 (dúctil)', `domínio ${E.dominio(r.flex.pos.xd)}`, E.dominio(r.flex.pos.xd) <= 3), cond('Situação', 'ATENDE', r.status === 'ok' ? 'ATENDE' : 'NÃO ATENDE', r.status === 'ok')] }) }
+    out.push({ nome: 'Viga biapoiada subarmada', desc: `Vão ${L} m, ${b} × ${h} cm, C25, g = ${g} + q = ${q} kN/m, apoios de 30 cm`, fonte: 'Md = 1,4(g + q)L²/8; bloco retangular 0,8x (NBR 6118, 17.2.2)', linhas: [num('Md', Md, r.Md.pos, 'kN·m', 0.005), num('x/d', x / d, r.flex.pos.xd, '', 0.01), num('As,calc', As, r.flex.pos.As, 'cm²', 0.01), cond('Domínio', '2 ou 3 (dúctil)', `domínio ${E.dominio(r.flex.pos.xd)}`, E.dominio(r.flex.pos.xd) <= 3), cond('Situação', 'ATENDE', r.status === 'ok' ? 'ATENDE' : 'NÃO ATENDE', r.status === 'ok')] }) }
   // 2. viga superarmada (domínio 4 deve ser bloqueado)
   { const b = 15, h = 30, n = 5, phi = 20, r = E.viga({ ...base, spans: [5], sup: ['a', 'a'], b, h, gAdd: [10], q: [5], modo: 'ver', ver: { nInf: n, phiInf: phi, nSup: 2, phiSup: 8, phit: 5, s: 10 }, _sub: true });
     const As = E.area(phi, n), xEq = As * fyd / (0.68 * 25 / 14 * b), duct = r.checks.find(c => /Linha neutra/.test(c.t));
