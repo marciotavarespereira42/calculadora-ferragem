@@ -24,29 +24,29 @@ const I = {
 
 /* ---------- estado ---------- */
 const DEF = {
-  viga: { nome: 'Viga V1', modo: 'dim', vaos: '4', supE: 'a', supD: 'a', b: 14, h: 35, g: 6, par: 0, q: 2, p1x: '', p1g: '', p1q: '', nInf: 3, phiInf: 10, nSup: 2, phiSup: 8, phit: 5, s: 15, fck: '', caa: '', c: '' },
-  pilar: { nome: 'Pilar P1', modo: 'dim', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
+  viga: { nome: 'Viga V1', modo: 'dim', cis: 'I', opInf: '', vaos: '4', supE: 'a', supD: 'a', b: 14, h: 35, g: 6, par: 0, q: 2, p1x: '', p1g: '', p1q: '', nInf: 3, phiInf: 10, nSup: 2, phiSup: 8, phit: 5, s: 15, fck: '', caa: '', c: '' },
+  pilar: { nome: 'Pilar P1', modo: 'dim', opPil: '', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
   laje: { nome: 'Laje L1', tipo: 'apoiada', lx: 4, ly: 5, h: 10, b0: 'a', b1: 'a', b2: 'a', b3: 'a', uso: 'res', g: 1.0, gExtra: 0, Pponta: 0, fck: '', caa: '', c: '' },
   sapata: { nome: 'Sapata S1', a0: 19, b0: 30, Nk: 250, Mk: 0, sond: true, sigma: 200, Df: 1.0, phiPilar: 10, fck: '', caa: '', c: '' },
-  obra: { nome: 'Minha casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0 }
+  obra: { nome: 'Minha casa', tipologia: 'casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0 }
 };
 let S;
 try { S = JSON.parse(localStorage.getItem('apex7') || 'null') } catch (e) { S = null }
 S = S || {};
 S.view = S.view || 'inicio'; S.peca = S.peca || 'viga'; S.tab = S.tab || 'resumo';
 S.f = S.f || {}; for (const k in DEF) S.f[k] = Object.assign({}, DEF[k], S.f[k] || {});
-S.cfg = Object.assign({ fck: 25, caa: 2 }, S.cfg || {});
+S.cfg = Object.assign({ fck: 25, caa: 2, resp: '', crea: '' }, S.cfg || {});
 S.prec = Object.assign({ aco: '', conc: '', forma: '', arame: '', moArm: '', moConc: '', moForma: '', magro: '' }, S.prec || {});
 S.salvos = S.salvos || [];
 S.marg = S.marg ?? 5;
-const save = () => { try { localStorage.setItem('apex7', JSON.stringify({ view: S.view, peca: S.peca, tab: S.tab, f: S.f, cfg: S.cfg, prec: S.prec, salvos: S.salvos, marg: S.marg, obraNome: S.obraNome })) } catch (e) { } };
+const save = () => { try { localStorage.setItem('apex7', JSON.stringify({ view: S.view, peca: S.peca, tab: S.tab, f: S.f, cfg: S.cfg, prec: S.prec, salvos: S.salvos, marg: S.marg, obraNome: S.obraNome, termos: S.termos })) } catch (e) { } };
 let toastT; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400) };
 
 /* ---------- campos ---------- */
 const N = (id, l, u, h, o = {}) => ({ id, l, u, h, t: 'n', ...o }), SL = (id, l, opts, h, o = {}) => ({ id, l, opts, h, t: 's', ...o }), T = (id, l, h, o = {}) => ({ id, l, h, t: 't', ...o }), CK = (id, l, o = {}) => ({ id, l, t: 'c', ...o }), GR = (g, adv) => ({ g, adv });
 const PHIS = [[5, '5 mm'], [6.3, '6,3 mm (1/4")'], [8, '8 mm (5/16")'], [10, '10 mm (3/8")'], [12.5, '12,5 mm (1/2")'], [16, '16 mm (5/8")'], [20, '20 mm (3/4")'], [25, '25 mm (1")']];
 const SUP = [['a', 'Apoio (pilar ou parede)'], ['e', 'Engaste (preso, contínuo)'], ['l', 'Livre (balanço)']];
-const FCK = [['', 'Padrão das configurações'], [20, 'C20 (20 MPa)'], [25, 'C25 (25 MPa)'], [30, 'C30 (30 MPa)'], [35, 'C35 (35 MPa)'], [40, 'C40 (40 MPa)']];
+const FCK = [['', 'Padrão das configurações'], [20, 'C20 (20 MPa)'], [25, 'C25 (25 MPa)'], [30, 'C30 (30 MPa)'], [35, 'C35 (35 MPa)'], [40, 'C40 (40 MPa)'], [45, 'C45 (45 MPa)'], [50, 'C50 (50 MPa)']];
 const CAAo = [['', 'Padrão das configurações'], ...Object.entries(M.CAA).map(([k, v]) => [k, v.nome])];
 const MAT = [GR('Concreto e ambiente', 1), SL('fck', 'Resistência do concreto (fck)', FCK, 'Está na nota fiscal do concreto usinado. Na obra comum, C25.'), SL('caa', 'Agressividade do ambiente', CAAo, 'Define o cobrimento e o concreto mínimo (NBR 6118, tab. 6.1).'), N('c', 'Cobrimento', 'cm', 'Deixe vazio para usar o da norma.')];
 const F = {
@@ -57,6 +57,7 @@ const F = {
     GR('Cargas (características, sem coeficiente)'), N('g', 'Carga permanente extra (g)', 'kN/m', 'Reação de laje, piso, telhado. O peso próprio já entra sozinho.'),
     N('par', 'Parede em cima: altura', 'm', 'Soma o peso da alvenaria (1,8 kN/m² por metro de altura).'), N('q', 'Carga variável (q)', 'kN/m', 'Parte variável da reação da laje: pessoas e móveis.'),
     GR('Carga concentrada (opcional)', 1), N('p1x', 'Posição a partir da esquerda', 'm', 'Ex.: pilar nascendo sobre a viga.'), N('p1g', 'Parte permanente', 'kN', ''), N('p1q', 'Parte variável', 'kN', ''),
+    GR('Cortante (estribos)', 1), SL('cis', 'Modelo de cálculo', [['I', 'Modelo I (θ = 45°), o usual'], ['II30', 'Modelo II, θ = 30° (menos estribo)'], ['II38', 'Modelo II, θ = 38°']], 'Os dois são da NBR 6118 (17.4.2). O modelo II com θ menor pede menos estribo e mais armadura longitudinal nos apoios (decalagem maior).'),
     GR('Ferragem existente', 0, 'ver'), N('nInf', 'Barras de baixo', 'un', '', { ver: 1 }), SL('phiInf', 'Bitola de baixo', PHIS, '', { ver: 1 }), N('nSup', 'Barras de cima', 'un', '', { ver: 1 }), SL('phiSup', 'Bitola de cima', PHIS, '', { ver: 1 }), SL('phit', 'Estribo', PHIS.slice(0, 4), '', { ver: 1 }), N('s', 'Espaçamento do estribo', 'cm', '', { ver: 1 }),
     ...MAT],
   pilar: [T('nome', 'Nome da peça', 'Ex.: P1'),
@@ -80,8 +81,8 @@ const F = {
     GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Vem do laudo de sondagem. 1 kgf/cm² ≈ 100 kPa.', { only: v => v.sond }), N('Df', 'Profundidade da base', 'm', 'Mínimo 1,5 m junto às divisas (NBR 6122).'),
     ...MAT]
 };
-const FO = [T('nome', 'Nome da obra', ''), GR('Medidas da construção'), N('X', 'Comprimento', 'm', 'Medida externa.'), N('Y', 'Largura', 'm', ''), N('vaoMax', 'Distância máxima entre pilares', 'm', 'De 3 a 5 m é o usual em casas.'), N('pd', 'Pé-direito', 'm', 'Do piso até a laje.'),
-  GR('Uso e acabamento'), SL('uso', 'A laje vai ser', [['cob', 'Cobertura (só manutenção)'], ['res', 'Piso de cômodos (vai ter andar em cima)'], ['serv', 'Piso de área de serviço']], ''), N('revest', 'Revestimento da laje', 'kN/m²', 'Contrapiso e piso ou impermeabilização ≈ 1,0.'), N('parede', 'Peso da parede', 'kN/m²', 'Bloco cerâmico de 14 cm rebocado ≈ 1,8.'),
+const FO = [T('nome', 'Nome da obra', ''), SL('tipologia', 'Tipo de área', M.TIPOLOGIAS.map(t => [t.id, t.nome]), 'Ajusta cargas, paredes, distância entre pilares e o limite de vão livre. Você ainda pode mudar tudo.'), { t: 'tipdesc' }, GR('Medidas da construção'), N('X', 'Comprimento', 'm', 'Medida externa.'), N('Y', 'Largura', 'm', ''), N('vaoMax', 'Distância máxima entre pilares', 'm', 'De 3 a 5 m é o usual em casas.'), N('pd', 'Pé-direito', 'm', 'Do piso até a laje.'),
+  GR('Uso e acabamento'), SL('uso', 'A laje vai ser', [['cob', 'Cobertura (só manutenção) · 1,0 kN/m²'], ['res', 'Piso de cômodos (andar em cima) · 1,5'], ['serv', 'Piso de área de serviço · 2,0'], ['esc', 'Piso de escritório · 2,5'], ['gar', 'Piso de garagem · 3,0'], ['loja', 'Piso de loja · 4,0'], ['salao', 'Piso de salão de festas · 5,0']], 'Carga variável da NBR 6120:2019.'), N('revest', 'Revestimento da laje', 'kN/m²', 'Contrapiso e piso ou impermeabilização ≈ 1,0.'), N('parede', 'Peso da parede', 'kN/m²', 'Bloco cerâmico de 14 cm rebocado ≈ 1,8.'),
   GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Do laudo de sondagem.', { only: v => v.sond }), N('Df', 'Profundidade das sapatas', 'm', ''),
   GR('Concreto e ambiente', 1), SL('fck', 'Resistência do concreto (fck)', FCK, ''), SL('caa', 'Agressividade do ambiente', CAAo, '')];
 
@@ -99,13 +100,13 @@ function calcPeca(tipo, v) {
     if (spans.length === 1 && (sup[0] === 'l' || sup[1] === 'l') && !(sup[0] === 'e' || sup[1] === 'e')) return { bad: ['supE', 'supD'], err: 'Balanço de um vão só precisa de engaste do outro lado.' };
     const gpar = (num(v.par) > 0 ? num(v.par) * 1.8 : 0), g = (num(v.g) || 0) + gpar, q = num(v.q) || 0;
     const P = num(v.p1x) >= 0 && (num(v.p1g) > 0 || num(v.p1q) > 0) ? [{ x: num(v.p1x), Pg: num(v.p1g) || 0, Pq: num(v.p1q) || 0 }] : [];
-    const p = { spans, sup, b: num(v.b), h: num(v.h), ...m, gAdd: spans.map(() => g), q: spans.map(() => q), P, psi1: 0.4, psi2: 0.3, modo: v.modo, ver: { nInf: num(v.nInf), phiInf: +v.phiInf, nSup: num(v.nSup), phiSup: +v.phiSup, phit: +v.phit, s: num(v.s) } };
+    const p = { spans, sup, b: num(v.b), h: num(v.h), ...m, gAdd: spans.map(() => g), q: spans.map(() => q), P, psi1: 0.4, psi2: 0.3, modelo: v.cis && v.cis !== 'I' ? 'II' : 'I', theta: v.cis === 'II38' ? 38 : v.cis === 'II30' ? 30 : 45, phiInfSel: v.modo === 'dim' && num(v.opInf) > 0 ? num(v.opInf) : undefined, modo: v.modo, ver: { nInf: num(v.nInf), phiInf: +v.phiInf, nSup: num(v.nSup), phiSup: +v.phiSup, phit: +v.phit, s: num(v.s) } };
     if (v.modo === 'ver') { need(['nInf', 's']); if (bad.length) return { bad } }
     const r = M.viga(p); r.inp = p; if (r.status !== 'ok' && v.modo === 'dim') r.sug = M.sugerir('viga', p); return r;
   }
   if (tipo === 'pilar') {
     need(['b', 'h', 'L', 'Nk']); if (bad.length) return { bad };
-    const p = { b: num(v.b), h: num(v.h), H: num(v.L), le: num(v.L) * (v.vinc === 'bal' ? 2 : 1), Nk: num(v.Nk), Mxa: num(v.Mxa) || 0, Mxb: num(v.Mxb) || 0, Mya: num(v.Mya) || 0, Myb: num(v.Myb) || 0, ...m, modo: v.modo, ver: { n: num(v.n), phi: +v.phi } };
+    const p = { b: num(v.b), h: num(v.h), H: num(v.L), le: num(v.L) * (v.vinc === 'bal' ? 2 : 1), Nk: num(v.Nk), Mxa: num(v.Mxa) || 0, Mxb: num(v.Mxb) || 0, Mya: num(v.Mya) || 0, Myb: num(v.Myb) || 0, ...m, sel: v.modo === 'dim' && v.opPil ? { n: +v.opPil.split('|')[0], phi: +v.opPil.split('|')[1] } : undefined, modo: v.modo, ver: { n: num(v.n), phi: +v.phi } };
     if (p.b > p.h) { const t = p.b; p.b = p.h; p.h = t }
     const r = M.pilar(p); r.inp = p; if (r.status === 'fail' && v.modo === 'dim') r.sug = M.sugerir('pilar', p); return r;
   }
@@ -123,6 +124,7 @@ function calcPeca(tipo, v) {
 
 /* ---------- formulário ---------- */
 function fieldHTML(pre, f, v) {
+  if (f.t === 'tipdesc') { const t = M.TIPOLOGIAS.find(x => x.id === v.tipologia) || M.TIPOLOGIAS[0]; return `<p class="f wide tipdesc">${esc(t.desc)} Vão livre até ${fmt(t.lim, 1)} m.</p>` }
   if (f.only && !f.only(v)) return '';
   if (f.ver && v.modo !== 'ver') return '';
   const id = `${pre}-${f.id}`, val = v[f.id] ?? '';
@@ -460,9 +462,77 @@ function editObra3D({ T3, el, ren, cam, ctl, grp, r, edit, sel: sel0, hint }) {
   if (sel0 && nodes.includes(sel0)) select(sel0);
 }
 
+/* ---------- aviso legal ---------- */
+const LEGAL = 'Ferramenta de apoio ao pré-dimensionamento e verificação estrutural. Os resultados não substituem o projeto executivo completo e exigem análise, validação e emissão de ART/RRT por profissional legalmente habilitado junto ao sistema CONFEA/CREA.';
+const legalHTML = () => `<p class="legal" role="note"><strong>Aviso:</strong> ${LEGAL}</p>`;
+const STW = { ok: 'ATENDE', fail: 'NÃO ATENDE', pend: 'PENDENTE', out: 'FORA DO ESCOPO' };
+function termos() {
+  if (S.termos || $('termos')) return;
+  const d = document.createElement('div'); d.id = 'termos'; d.className = 'modal'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'termos-t');
+  d.innerHTML = `<div class="mbox"><h2 id="termos-t">Antes de começar</h2><p>${LEGAL}</p><ul><li>O app segue a ABNT NBR 6118:2023, NBR 6120:2019, NBR 6122:2022, NBR 8681:2003 e NBR 7480:2022, dentro do escopo descrito em Mais → Escopo.</li><li>Casos fora do escopo aparecem como “Fora do escopo”, sem resultado inventado.</li><li>Fundações dependem de sondagem do terreno.</li><li>Quem usa o resultado em obra assume a responsabilidade de validá-lo com profissional habilitado.</li></ul><label class="chk"><input type="checkbox" id="termos-ok"> Li e aceito os termos de uso e a responsabilidade técnica</label><button class="btn pri full" id="termos-btn" disabled>Aceitar e continuar</button></div>`;
+  document.body.appendChild(d);
+  const ck = $('termos-ok'), bt = $('termos-btn');
+  ck.addEventListener('change', () => { bt.disabled = !ck.checked });
+  bt.addEventListener('click', () => { S.termos = new Date().toISOString(); save(); d.remove() });
+  setTimeout(() => ck.focus(), 50);
+}
+
+/* ---------- memorial de cálculo (impressão / PDF) ---------- */
+const TIPN = { viga: 'Viga', pilar: 'Pilar', laje: 'Laje maciça', sapata: 'Sapata isolada', obra: 'Obra completa' };
+function inpRows(tipo, p) {
+  const f = (v, d = 2) => fmtF(v, d), sup = { a: 'apoio', e: 'engaste', l: 'livre' }, R = [];
+  if (tipo === 'viga') { R.push(['Vãos', p.spans.map(x => f(x)).join(' + ') + ' m'], ['Apoios', p.sup.map(x => sup[x]).join(' · ')], ['Seção (b × h)', `${p.b} × ${p.h} cm`], ['Carga permanente adicional g', `${f(p.gAdd[0])} kN/m (+ peso próprio)`], ['Carga variável q', `${f(p.q[0])} kN/m`], ...(p.P && p.P.length ? [['Carga concentrada', `x = ${f(p.P[0].x)} m · G = ${f(p.P[0].Pg)} kN · Q = ${f(p.P[0].Pq)} kN`]] : []), ['Modo', p.modo === 'ver' ? 'verificação de armadura existente' : 'dimensionamento'], ['Cortante', p.modelo === 'II' ? `modelo II, θ = ${p.theta}°` : 'modelo I, θ = 45°'], ['ψ1 / ψ2', `${p.psi1} / ${p.psi2}`]) }
+  if (tipo === 'pilar') R.push(['Seção (b × h)', `${p.b} × ${p.h} cm`], ['Comprimento de flambagem ℓe', `${f(p.le)} m`], ['Nk', `${f(p.Nk, 1)} kN`], ['Momentos (topo/base)', `x: ${f(p.Mxa || 0, 1)} / ${f(p.Mxb || 0, 1)} · y: ${f(p.Mya || 0, 1)} / ${f(p.Myb || 0, 1)} kN·m`], ['Modo', p.modo === 'ver' ? 'verificação' : 'dimensionamento']);
+  if (tipo === 'laje') R.push(['Tipo', p.balanco ? 'balanço' : 'apoiada no contorno'], ['Vãos', `${f(p.lx)} × ${f(p.ly)} m`], ['Espessura', `${p.h} cm`], ['Bordas (baixo, dir., cima, esq.)', p.bord.map(x => sup[x]).join(' · ')], ['Uso (NBR 6120)', (M.USOS.find(u => u.id === p.uso) || {}).nome || p.uso], ['Revestimento + outras', `${f(p.g)} + ${f(p.gExtra || 0)} kN/m²`]);
+  if (tipo === 'sapata') R.push(['Pilar', `${p.a0} × ${p.b0} cm, barras Ø ${phiTxt(p.phiPilar)}`], ['Nk / Mk', `${f(p.Nk, 1)} kN / ${f(p.Mk || 0, 1)} kN·m`], ['Tensão admissível', p.sigma ? `${p.sigma} kPa (sondagem)` : 'sem sondagem (estimativa 100 kPa)'], ['Profundidade', `${f(p.Df)} m`]);
+  if (tipo === 'obra') { const t = M.TIPOLOGIAS.find(x => x.id === p.tipologia) || M.TIPOLOGIAS[0]; R.push(['Tipologia', t.nome], ['Medidas', `${f(p.X)} × ${f(p.Y)} m · pé-direito ${f(p.pd)} m`], ['Uso da laje (NBR 6120)', (M.USOS.find(u => u.id === p.uso) || {}).nome || p.uso], ['Revestimento / parede', `${f(p.revest)} kN/m² · ${f(p.parede)} kN/m²`], ['Solo', p.sigma ? `${p.sigma} kPa (sondagem)` : 'sem sondagem'], ['Profundidade das sapatas', `${f(p.Df)} m`]) }
+  R.push(['Concreto', `C${p.fck} (fcd = ${fmtF(M.mat(p.fck).fcd * 10, 2)} MPa${p.fck > 40 ? ', com ηc' : ''})`], ['Aço', 'CA-50 (fyd = 434,8 MPa) e CA-60 nos estribos de 5 mm'], ['Agressividade / cobrimento', `${M.CAA[p.caa].nome}${p.c ? ` · c = ${p.c} cm` : ' · cobrimento da tab. 7.2'}`], ['Coeficientes', 'γc = 1,4 · γs = 1,15 · γf = 1,4 (1,0 favorável) · combinações da NBR 8681']);
+  return R;
+}
+function keyRows(tipo, r) {
+  const f = (v, d = 2) => fmtF(v, d);
+  if (tipo === 'viga') { const R = [['Md+ / Md−', `${f(r.Md.pos)} / ${f(r.Md.neg)} kN·m`], ['Vd', `${f(r.Md.V)} kN`], ['Altura útil d', `${f(r.d, 1)} cm`]]; if (r.flex) R.push(['Linha neutra x / x/d', `${Number.isFinite(r.flex.pos.x) ? f(r.flex.pos.x, 1) : '∞'} cm / ${Number.isFinite(r.flex.pos.xd) ? f(r.flex.pos.xd, 3) : '–'} (domínio ${M.dominio(r.flex.pos.xd)})`], ['As,calc (baixo)', `${Number.isFinite(r.flex.AsReqPos) ? f(r.flex.AsReqPos) : '∞'} cm²`]); R.push(['As,ef (baixo)', `${r.inf.n} Ø ${phiTxt(r.inf.phi)} = ${f(r.inf.As)} cm² (ρ = ${f(100 * r.inf.As / (r.inp.b * r.inp.h), 3)}%)`], ['As,ef (cima)', `${r.sup.n} Ø ${phiTxt(r.sup.phi)} = ${f(r.sup.As)} cm²`], ['MRd+ / MRd−', `${f(r.MRd.pos, 1)} / ${f(r.MRd.neg, 1)} kN·m`], ['Estribos', `Ø ${phiTxt(r.est.phit)} c/ ${r.est.s} cm · VRd2 = ${f(r.est.VRd2, 1)} kN · VRd3 = ${f(r.est.VRd3, 1)} kN`], ['Decalagem aℓ', `${f(r.est.al, 1)} cm`], ['Flecha máxima', `${f(Math.max(...r.flechas.map(x => x.wt)), 1)} mm (limite ${f(Math.min(...r.flechas.map(x => x.lim)), 1)} mm)`], ['Fissura wk', `${f(r.wk)} mm`]); return R }
+  if (tipo === 'pilar') return [['Nd', `${f(r.Nd, 1)} kN (γn = ${f(r.gn)})`], ['λx / λy', `${f(r.dx.lam, 1)} / ${f(r.dy.lam, 1)}`], ['Md,tot x / y', `${f(r.dx.Mtot / 100)} / ${f(r.dy.Mtot / 100)} kN·m`], ...(r.arm ? [['Armadura', `${r.arm.n} Ø ${phiTxt(r.arm.phi)} = ${f(r.arm.As)} cm² (ρ = ${f(100 * r.arm.As / (r.inp.b * r.inp.h))}%)`], ['MRd x / y', `${f(r.arm.cp.MRx / 100)} / ${f(r.arm.cp.MRy / 100)} kN·m`], ['Estribos', `Ø ${phiTxt(r.est.phit)} c/ ${r.est.s} cm`]] : [])];
+  if (tipo === 'laje') return r.inp.balanco ? [['pd', `${f(r.cargas.qd)} kN/m²`], ['Md engaste', `${f(r.Md.neg[3])} kN·m/m`], ['Negativo', `Ø ${phiTxt(r.arm.neg[3].phi)} c/ ${r.arm.neg[3].s} cm`], ['Flecha', `${f(r.flecha.wt, 1)} mm (limite ${f(r.flecha.lim, 1)})`]] : [['pd', `${f(r.cargas.qd)} kN/m²`], ['mx / my', `${f(r.Md.mx)} / ${f(r.Md.my)} kN·m/m`], ['Armadura x', `Ø ${phiTxt(r.arm.x.phi)} c/ ${r.arm.x.s} cm (${f(r.arm.x.Aef)} ≥ ${f(r.arm.x.Areq)} cm²/m)`], ['Armadura y', `Ø ${phiTxt(r.arm.y.phi)} c/ ${r.arm.y.s} cm (${f(r.arm.y.Aef)} ≥ ${f(r.arm.y.Areq)} cm²/m)`], ['Flecha', `${f(r.flecha.wt, 1)} mm (limite ${f(r.flecha.lim, 1)})`]];
+  if (tipo === 'sapata') return [['Carga no solo', `${f(r.dim.N, 1)} kN`], ['Dimensões', `${f(r.dim.A * 100, 0)} × ${f(r.dim.B * 100, 0)} cm · h = ${f(r.dim.h * 100, 0)} cm · h0 = ${f(r.dim.h0 * 100, 0)} cm`], ['Tensão média / máxima', `${f(r.dim.sm, 0)} / ${f(r.dim.smax, 0)} kPa`], ['Malha A', `${r.arm.ax.n} Ø ${phiTxt(r.arm.ax.phi)} c/ ${f(r.arm.ax.s, 0)} cm`], ['Malha B', `${r.arm.by.n} Ø ${phiTxt(r.arm.by.phi)} c/ ${f(r.arm.by.s, 0)} cm`]];
+  return [];
+}
+const tbl = rows => `<table class="mt"><tbody>${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table>`;
+const chkTbl = ch => `<table class="mt mck"><thead><tr><th>Grupo</th><th>Verificação</th><th>Resultado</th></tr></thead><tbody>${ch.map(c => `<tr class="${c.st}"><td>${esc(c.g)}</td><td>${esc(c.t)}${c.v ? ` <em>(${esc(c.v)})</em>` : ''}${c.causa ? `<div class="jus"><b>Justificativa:</b> ${esc(c.causa)} <b>Correção:</b> ${esc(c.fazer)}</div>` : ''}</td><td><b>${STW[c.st]}</b></td></tr>`).join('')}</tbody></table>`;
+function steelRows(pcs) { const g = M.corte(pcs || []); const kg = t => g.filter(x => t ? x.d <= 5 : x.d > 5).reduce((s, x) => s + x.kg, 0); return [['Aço CA-50', `${fmt(kg(false), 1)} kg`], ['Aço CA-60', `${fmt(kg(true), 1)} kg`], ...g.map(x => [`Ø ${phiTxt(x.d)}`, `${x.bars} barra(s) de 12 m · ${fmt(x.kg, 1)} kg (aproveitamento ${fmt(100 * x.kgUsed / Math.max(x.kg, 1e-9), 0)}%)`])] }
+function memorialDoc(tipo, r, nome) {
+  const hoje = new Date().toLocaleDateString('pt-BR'), obra = tipo === 'obra' ? (S.f.obra.nome || 'Obra') : (S.obraNome || 'Minha obra');
+  const tip = (M.TIPOLOGIAS.find(t => t.id === (tipo === 'obra' ? r.inp.tipologia : S.f.obra.tipologia)) || {}).nome || '–';
+  let h = `<header class="mh"><div><b>MEMORIAL DE CÁLCULO ESTRUTURAL</b><span>Calculadora Estrutural APEX · motor ${M.VERSION}</span></div><div>${hoje}</div></header>`;
+  h += tbl([['Obra / área', obra], ['Tipologia', tip], ['Peça', `${TIPN[tipo]}${nome ? ' · ' + nome : ''}`], ['Normas', 'ABNT NBR 6118:2023 · NBR 6120:2019 · NBR 6122:2022 · NBR 8681:2003 · NBR 7480:2022'], ['Responsável técnico', S.cfg.resp || '______________________________'], ['Registro CREA/CAU', S.cfg.crea || '______________'], ['Situação geral', `${STW[r.status]} (${ST[r.status][1]})`]]);
+  h += `<h2>1. Dados de entrada</h2>` + tbl(inpRows(tipo, r.inp));
+  if (tipo !== 'obra') {
+    h += `<h2>2. Esforços e dimensionamento</h2>` + tbl(keyRows(tipo, r));
+    h += `<h2>3. Passo a passo</h2><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol>`;
+    h += `<h2>4. Verificações</h2>` + chkTbl(r.checks);
+  } else {
+    const els = [...r.lajes.slice(0, 1).map(L => ['Lajes (h = ' + r.hLaje + ' cm)', L.res]), ...r.cintas.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.balds.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.pilares.map(P => [`${P.nome} ${P.b}×${P.h} · Nk ${fmt(P.Nk, 1)} kN`, P.res]), ...r.pilares.map(P => [`S${P.nome.slice(1)} ${fmt(P.sap.dim.A * 100, 0)}×${fmt(P.sap.dim.B * 100, 0)}×${fmt(P.sap.dim.h * 100, 0)}`, P.sap])];
+    h += `<h2>2. Malha de pilares</h2>` + tbl([['Filas em x (m)', r.grid.gx.map(x => fmtF(x, 2)).join(' · ')], ['Filas em y (m)', r.grid.gy.map(x => fmtF(x, 2)).join(' · ')], ['Pilares retirados (vão livre)', r.grid.rem.length ? `${r.grid.rem.length} · maior vão livre ${fmtF(r.vaoLivreMax, 2)} m` : 'nenhum']]);
+    if (r.avisos && r.avisos.length) h += `<ul>${r.avisos.map(a => `<li><b>${STW[a.st]}:</b> ${esc(a.t)}</li>`).join('')}</ul>`;
+    h += `<h2>3. Elementos</h2><table class="mt mck"><thead><tr><th>Elemento</th><th>Resultado</th><th>Pontos que não atendem</th></tr></thead><tbody>${els.map(([n, x]) => `<tr class="${x.status}"><td>${esc(n)}</td><td><b>${STW[x.status]}</b></td><td>${(x.checks || []).filter(c => c.st !== 'ok').map(c => esc(c.t) + (c.fazer ? ` — <i>${esc(c.fazer)}</i>` : '')).join('<br>') || '–'}</td></tr>`).join('')}</tbody></table>`;
+    h += `<h2>4. Verificações detalhadas da cinta mais solicitada</h2>`; const vmax = r.cintas.reduce((a, v) => v.res.Md && (!a || v.res.Md.pos > a.res.Md.pos) ? v : a, null); if (vmax) h += `<p>${esc(vmax.nome)}</p>` + tbl(keyRows('viga', vmax.res)) + chkTbl(vmax.res.checks);
+  }
+  h += `<h2>5. Materiais</h2>` + tbl([['Concreto estrutural', `${fmtF(r.conc, 3)} m³`], ...(r.magro ? [['Concreto magro', `${fmtF(r.magro, 3)} m³`]] : []), ['Fôrma', `${fmtF(r.forma, 2)} m²`], ...steelRows(r.pieces)]);
+  h += `<div class="sign"><div>______________________________________<br>${esc(S.cfg.resp || 'Responsável técnico')}<br>${esc(S.cfg.crea ? 'CREA/CAU ' + S.cfg.crea : 'CREA/CAU nº')} · ART/RRT nº __________</div></div>`;
+  h += `<footer class="mf">${LEGAL}</footer>`;
+  return h;
+}
+function openMemorial(tipo, r, nome) {
+  let d = $('printdoc'); if (!d) { d = document.createElement('div'); d.id = 'printdoc'; document.body.appendChild(d) }
+  const draw = () => { d.innerHTML = `<div class="mbar no-print"><button class="btn sm" data-mclose="1">← Voltar</button><button class="btn sm pri" data-mprint="1">Imprimir / salvar PDF</button></div><div class="mresp no-print"><label>Responsável técnico<input id="m-resp" value="${esc(S.cfg.resp || '')}" maxlength="60"></label><label>CREA/CAU<input id="m-crea" value="${esc(S.cfg.crea || '')}" maxlength="30"></label></div><table class="pg"><tbody><tr><td><article class="mdoc">${memorialDoc(tipo, r, nome)}</article></td></tr></tbody><tfoot><tr><td><div class="pgsp"></div></td></tr></tfoot></table>` };
+  draw(); document.body.classList.add('pm'); scrollTo(0, 0);
+  d.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.mclose) { document.body.classList.remove('pm'); d.remove() } if (b.dataset.mprint) { try { window.print() } catch (x) { toast('Use o menu do navegador para imprimir') } } };
+  d.onchange = e => { if (e.target.id === 'm-resp') S.cfg.resp = e.target.value.trim(); if (e.target.id === 'm-crea') S.cfg.crea = e.target.value.trim(); save(); d.querySelector('.mdoc').innerHTML = memorialDoc(tipo, r, nome) };
+}
+
 /* ---------- blocos de resultado ---------- */
 const stHTML = (st, extra = '') => `<div class="st ${st}"><i aria-hidden="true">${ST[st][0]}</i><b>${ST[st][1]}</b><span>${ST[st][2]}${extra}</span></div>`;
-const checksHTML = ch => { let h = '', g = ''; for (const c of ch) { if (c.g !== g) { g = c.g; h += `</ul><div class="cgrp">${esc(g)}</div><ul class="chk-l">` } h += `<li><span class="dot ${c.st}">${ST[c.st][0]}</span><div>${esc(c.t)}${c.v ? `<small>${esc(c.v)}</small>` : ''}</div></li>` } return `<ul class="chk-l">${h}</ul>` };
+const checksHTML = ch => { let h = '', g = ''; for (const c of ch) { if (c.g !== g) { g = c.g; h += `</ul><div class="cgrp">${esc(g)}</div><ul class="chk-l">` } h += `<li><span class="dot ${c.st}">${ST[c.st][0]}</span><div>${esc(c.t)} <b class="stw ${c.st}">${STW[c.st]}</b>${c.v ? `<small>${esc(c.v)}</small>` : ''}${c.causa ? `<div class="dica"><b>Por quê:</b> ${esc(c.causa)}<br><b>Como resolver:</b> ${esc(c.fazer)}</div>` : ''}</div></li>` } return `<ul class="chk-l">${h}</ul>` };
 const kp = items => `<div class="kp">${items.map(i => `<div><small>${esc(i[0])}</small><strong>${i[1]}</strong>${i[2] ? `<em>${esc(i[2])}</em>` : ''}</div>`).join('')}</div>`;
 const barsBuy = (pcs, marg) => M.corte(pcs).map(g => { const n = g.bars + Math.ceil(g.bars * marg / 100); return `<div class="bi"><b>${n}</b><div class="t">barra${n > 1 ? 's' : ''} de ${phiTxt(g.d)}<small>${g.d <= 5 ? 'CA-60' : 'CA-50'} · 12 m</small></div><div class="k">${fmt(n * 12 * M.kgm(g.d), 1)} kg</div></div>` }).join('');
 const pieceTable = pcs => `<div class="scroll"><table><thead><tr><th>Peça</th><th>Ø</th><th class="n">Qtd.</th><th class="n">Cada</th></tr></thead><tbody>${pcs.map(p => `<tr><td>${esc(p.nm)}</td><td>${fmt(p.d, 1)}</td><td class="n">${fmt(p.qty, 0)}</td><td class="n">${fmtF(p.len, 2)} m</td></tr>`).join('')}</tbody></table></div>`;
@@ -508,9 +578,22 @@ function resultPeca() {
   let h = stHTML(r.status, nFail ? ` · ${nFail} ponto${nFail > 1 ? 's' : ''} em Verificações` : ` · ${r.checks.length} verificações`);
   if (r.err) h += `<div class="card">${esc(r.err)}</div>`;
   if (r.sug) h += `<div class="sug"><span><strong>Sugestão:</strong> com ${esc(r.sug.txt)} a peça passa.</span><button class="btn sm pri" data-sug="1">Usar sugestão</button></div>`;
+  h += optsHTML(t, r);
   h += `<div class="seg no-print" role="tablist">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div>`;
   h += `<div class="row no-print" style="margin-top:12px"><button class="btn pri full" data-salvar="1">Salvar na obra “${esc(S.obraNome || 'Minha obra')}”</button></div>`;
+  h += legalHTML();
   $('res').innerHTML = h; renderTab();
+}
+function optsHTML(t, r) {
+  if (t === 'viga' && r.opcoes && r.opcoes.length > 1) {
+    let k = 0; const okL = r.opcoes.filter(o => o.status !== 'fail'), cheap = okL.length ? okL[0].phi : null;
+    return `<div class="card opts"><h3>Opções de ferragem de baixo</h3><p class="muted">Cada opção foi recalculada inteira (resistência, cortante, flecha e fissuras). Toque para trocar: desenho, 3D, lista e plano de corte mudam juntos.</p><div class="optrow" role="radiogroup">${r.opcoes.map(o => o.status === 'fail' ? `<button class="opt off" disabled title="${esc(o.motivo)}"><b>Bloqueada</b><span>${o.n ? `${o.n} Ø ${phiTxt(o.phi)}` : `Ø ${phiTxt(o.phi)}`}</span><small>${esc(o.motivo.replace(/ \(.*\)$/, ''))}</small></button>` : `<button class="opt" role="radio" data-opinf="${o.phi}" aria-checked="${o.atual}"><b>Opção ${++k}${o.phi === cheap ? ' · mais leve' : ''}</b><span>${o.n} Ø ${phiTxt(o.phi)}</span><small>${o.layers} camada${o.layers > 1 ? 's' : ''} · ${fmtF(o.As, 2)} cm² · ${fmt(o.kg, 1)} kg de aço</small></button>`).join('')}</div></div>`;
+  }
+  if (t === 'pilar' && r.opts && r.opts.length > 1) {
+    const cur = r.arm ? r.arm.n + '|' + r.arm.phi : '';
+    return `<div class="card opts"><h3>Opções de armadura do pilar</h3><p class="muted">Todas resistem aos esforços com 2ª ordem e respeitam os limites de bitola e espaçamento. Toque para trocar.</p><div class="optrow" role="radiogroup">${r.opts.slice(0, 4).map((o, i) => `<button class="opt" role="radio" data-oppil="${o.n}|${o.phi}" aria-checked="${o.n + '|' + o.phi === cur}"><b>Opção ${i + 1}${i === 0 ? ' · menos aço' : ''}</b><span>${o.n} Ø ${phiTxt(o.phi)}</span><small>${fmtF(o.As, 2)} cm² · usa ${fmt(o.u * 100, 0)}% da resistência</small></button>`).join('')}</div></div>`;
+  }
+  return '';
 }
 function renderTab() {
   const r = lastRes, t = lastTipo, el = $('tabc'); if (!el || !r) return;
@@ -524,8 +607,6 @@ function renderTab() {
     if (t === 'sapata') k = [['Tamanho', `${fmt(r.dim.A * 100, 0)} × ${fmt(r.dim.B * 100, 0)} cm`], ['Altura', `${fmt(r.dim.h * 100, 0)} cm`, `borda ${fmt(r.dim.h0 * 100, 0)} cm`], ['Tensão no solo', `${fmt(r.dim.sm, 0)} kPa`, r.inp.sigma ? `admissível ${r.inp.sigma}` : 'sem sondagem'], ['Malha', `Ø ${fmt(r.arm.ax.phi, 1)} c/ ${fmt(r.arm.ax.s, 0)}`, `e Ø ${fmt(r.arm.by.phi, 1)} c/ ${fmt(r.arm.by.s, 0)}`]];
     const extra = [['Concreto', `${fmtF(r.conc, 2)} m³`], ['Forma', `${fmtF(r.forma, 1)} m²`]];
     let h = kp(k) + `<h3 style="margin:6px 0 8px">Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(r.pieces, 0)}</div>` + kp(extra.concat([['Aço', `${fmt(M.corte(r.pieces).reduce((s, g) => s + g.kg, 0), 1)} kg`], ['Arame recozido', `${fmt(Math.max(.5, M.corte(r.pieces).reduce((s, g) => s + g.kgUsed, 0) * .02), 1)} kg`]]));
-    if (t === 'viga' && r.optsInf && r.optsInf.length > 1) h += `<div class="card"><h3>Opções equivalentes para baixo</h3><p class="muted">Todas resistem. A primeira é a escolhida.</p><table><tbody>${r.optsInf.slice(0, 5).map(o => `<tr><td>${o.n} Ø ${phiTxt(o.phi)}</td><td class="n">${fmtF(o.As, 2)} cm²</td><td class="n">${o.layers} camada${o.layers > 1 ? 's' : ''}</td></tr>`).join('')}</tbody></table></div>`;
-    if (t === 'pilar' && r.opts && r.opts.length > 1) h += `<div class="card"><h3>Opções equivalentes</h3><table><tbody>${r.opts.slice(0, 5).map(o => `<tr><td>${o.n} Ø ${phiTxt(o.phi)}</td><td class="n">${fmtF(o.As, 2)} cm²</td><td class="n">uso ${fmt(o.u * 100, 0)}%</td></tr>`).join('')}</tbody></table></div>`;
     h += `<details class="card"><summary>Lista de peças cortadas</summary>${pieceTable(r.pieces)}</details><details class="card"><summary>Plano de corte</summary>${cutPlan(r.pieces)}</details>`;
     el.innerHTML = h;
   }
@@ -551,7 +632,7 @@ function renderTab() {
     show3D($('v3d'), t, r, () => { S.tab = 'resumo'; save(); document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === 'resumo')); renderTab(); (document.querySelector('#res .st') || document.querySelector('#odet') || el).scrollIntoView({ block: 'start' }) });
   }
   if (tab === 'verif') el.innerHTML = `<div class="card">${checksHTML(r.checks)}</div>`;
-  if (tab === 'memo') el.innerHTML = `<div class="card"><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol><div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm" data-print="1">Imprimir / PDF</button></div></div>`;
+  if (tab === 'memo') el.innerHTML = `<div class="card"><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol><div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm pri" data-memorial="1">Memorial de cálculo (PDF)</button></div></div>`;
 }
 
 let obraRes = null;
@@ -561,7 +642,7 @@ function open3DObra(cam, sel) {
   show3D($('v3do'), 'obra', obraRes, () => { $('o3d').innerHTML = ''; $('o3d').closest('.card').scrollIntoView({ block: 'start' }) }, {
     cam, sel, edit: m => {
       const c = view3 && view3.cam(), v = S.f.obra, p = obraRes.inp;
-      v.malha = { key: `${p.X}|${p.Y}|${p.vaoMax}`, gx: m.gx, gy: m.gy, rem: m.rem }; save();
+      v.malha = { key: `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`, gx: m.gx, gy: m.gy, rem: m.rem }; save();
       const np = Object.assign({}, p, { gx: m.gx, gy: m.gy, rem: m.rem }); obraRes = M.obra(np); obraRes.inp = np;
       const y = scrollY; if (view3) { view3.stop(); view3 = null } renderObra(); open3DObra(c, m.sel); scrollTo(0, y);
       toast(obraRes.status === 'fail' ? 'Atenção: alguma peça não passou' : 'Obra recalculada');
@@ -577,9 +658,9 @@ function calcObra() {
   const v = S.f.obra, bad = [];['X', 'Y', 'vaoMax', 'pd'].forEach(i => { if (!(num(v[i]) > 0)) bad.push(i) });
   document.querySelectorAll('#app .f').forEach(w => w.classList.remove('bad'));
   if (bad.length) { bad.forEach(i => $(`w-obra-${i}`)?.classList.add('bad')); toast('Confira os campos marcados'); return }
-  const p = { X: num(v.X), Y: num(v.Y), vaoMax: Math.max(2, num(v.vaoMax)), pd: num(v.pd), uso: v.uso, revest: num(v.revest) || 0, parede: num(v.parede) || 0, fck: +(v.fck || S.cfg.fck), caa: +(v.caa || S.cfg.caa), sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1 };
+  const p = { tipologia: v.tipologia || 'casa', X: num(v.X), Y: num(v.Y), vaoMax: Math.max(2, num(v.vaoMax)), pd: num(v.pd), uso: v.uso, revest: num(v.revest) || 0, parede: num(v.parede) || 0, fck: +(v.fck || S.cfg.fck), caa: +(v.caa || S.cfg.caa), sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1 };
   if (p.X > 30 || p.Y > 30) { toast('Use até 30 m de lado'); return }
-  const gk = `${p.X}|${p.Y}|${p.vaoMax}`;
+  const gk = `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`;
   if (v.malha && v.malha.key === gk) Object.assign(p, { gx: v.malha.gx, gy: v.malha.gy, rem: v.malha.rem }); else delete v.malha;
   $('ores').innerHTML = '<div class="card">Calculando…</div>';
   setTimeout(() => { obraRes = M.obra(p); obraRes.inp = p; renderObra() }, 30);
@@ -592,6 +673,8 @@ function renderObra() {
   const L0 = o.lajes[0].res;
   const elRow = (nome, r, det) => `<div class="list-i"><span class="dot ${r.status}">${ST[r.status][0]}</span><div><strong>${esc(nome)}</strong><div class="muted">${det}</div></div><button class="btn sm" data-od="${esc(nome)}">Ver</button></div>`;
   let h = stHTML(o.status, o.status === 'pend' ? ' · sapatas aguardam sondagem' : nF ? ` · ${nF} peça(s) com pendência` : '');
+  h += `<p class="muted" style="margin:0 0 8px">${esc(o.tipologia.nome)} · vão livre máximo desta tipologia ${fmt(o.tipologia.lim, 1)} m</p>`;
+  (o.avisos || []).forEach(a => { h += `<div class="st ${a.st}"><i>${ST[a.st][0]}</i><b>${STW[a.st]}</b><span>${esc(a.t)}</span></div>` });
   const secs = a => { const u = [...new Set(a.map(v => `${v.b} × ${v.h}`))]; return u.length === 1 ? u[0] + ' cm' : u.join(' / ') };
   h += kp([['Laje', `${o.hLaje} cm`, `${o.lajes.length} painéis`], ['Cintas', secs(o.cintas), `${o.cintas.length} vigas`], ['Pilares', `${o.pilares.length}`, `${o.pilSec[0]} × ${o.pilSec[1]} cm`], ['Baldrames', secs(o.balds), `parede ${fmt(o.inp.pd, 1)} m`]]);
   if (o.grid.rem.length || S.f.obra.malha) h += `<div class="card"><p style="margin:0">${o.grid.rem.length ? `<strong>${o.grid.rem.length} pilar(es) retirado(s)</strong>: maior vão livre ${fmtF(o.vaoLivreMax, 2)} m. As vigas que passam no vão ficaram mais altas e recebem a viga que chega nelas.` : 'Malha de pilares ajustada à mão.'}</p><button class="btn sm" data-oreset="1" style="margin-top:8px">Voltar à distribuição automática</button></div>`;
@@ -603,7 +686,7 @@ function renderObra() {
   h += `<div class="card"><h3>Baldrames</h3><details><summary>Ver cada baldrame (${o.balds.length})</summary>${o.balds.map(v => elRow(v.nome, v.res, `${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</details></div>`;
   h += `<div class="card"><h3>Sapatas</h3>${Object.entries(sapG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.map(x => 'S' + x.slice(1)).join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada sapata (${o.pilares.length})</summary>${o.pilares.map(P => elRow('S' + P.nome.slice(1), P.sap, `carga no solo ${fmt(P.Nf, 1)} kN · ${fmt(P.sap.dim.sm, 0)} kPa`)).join('')}</details></div>`;
   h += `<div class="card"><h3>Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(o.pieces, S.marg)}</div>${kp([['Concreto estrutural', `${fmtF(o.conc, 2)} m³`], ['Concreto magro', `${fmtF(o.magro, 2)} m³`], ['Forma', `${fmt(o.forma, 0)} m²`], ['Aço', `${fmt(M.corte(o.pieces).reduce((s, g) => s + g.kg, 0), 0)} kg`]])}</div>`;
-  h += `<div id="odet"></div><button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button>`;
+  h += `<div id="odet"></div><div class="row"><button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button><button class="btn full" data-memobra="1">Memorial da obra (PDF)</button></div>` + legalHTML();
   $('ores').innerHTML = h;
 }
 function obraDetalhe(nome) {
@@ -617,8 +700,9 @@ function obraDetalhe(nome) {
 }
 
 /* ---------- lista e orçamento ---------- */
+function vLista() { return vListaBase() + legalHTML() }
 function allSaved() { return S.salvos.map(s => { let r; try { r = s.tipo === 'obra' ? M.obra(s.inp) : s.tipo === 'viga' ? M.viga(s.inp) : s.tipo === 'pilar' ? M.pilar(s.inp) : s.tipo === 'laje' ? M.laje(s.inp) : M.sapata(s.inp) } catch (e) { r = null } return { s, r } }).filter(x => x.r && x.r.pieces) }
-function vLista() {
+function vListaBase() {
   $('ttl').textContent = 'Lista e orçamento';
   const items = allSaved(), obras = [...new Set(items.map(x => x.s.obra))];
   if (!items.length) return `<div class="card"><h2>Nada salvo ainda</h2><p class="muted">Calcule uma peça ou uma obra e toque em “Salvar”. A lista junta tudo e otimiza o corte das barras de 12 m.</p><div class="row"><button class="btn pri" data-go="obra">Montar obra</button><button class="btn" data-go="pecas">Calcular peça</button></div></div>`;
@@ -661,16 +745,18 @@ function vMais() {
   const sec = S.maisTab || 'normas', tabs = [['normas', 'Normas'], ['formulas', 'Fórmulas'], ['glossario', 'Glossário'], ['escopo', 'Escopo'], ['testes', 'Testes'], ['config', 'Ajustes']];
   let h = `<div class="seg">${tabs.map(([k, l]) => `<button data-mt="${k}" aria-pressed="${sec === k}">${l}</button>`).join('')}</div>`;
   if (sec === 'normas') h += `<div class="card"><h3>Normas usadas</h3><table><tbody>${[
-    ['ABNT NBR 6118:2023', 'Projeto de estruturas de concreto', 'Materiais, durabilidade (cobrimentos, classe de agressividade), ELU de flexão, cisalhamento (modelo I), pilares (momento mínimo, esbeltez, curvatura aproximada, flexão oblíqua), lajes (espessuras, armaduras mínimas, charneiras), ELS de flecha e fissuração, ancoragem e detalhamento.'],
+    ['ABNT NBR 6118:2023', 'Projeto de estruturas de concreto', 'Materiais, durabilidade (cobrimentos, classe de agressividade), ELU de flexão, cisalhamento (modelos I e II, decalagem aℓ), pilares (momento mínimo, esbeltez, curvatura aproximada, flexão oblíqua), lajes (espessuras, armaduras mínimas, charneiras), ELS de flecha e fissuração, ancoragem e detalhamento.'],
     ['ABNT NBR 6120:2019', 'Ações para o cálculo de estruturas de edificações', 'Peso específico do concreto armado (25 kN/m³) e cargas variáveis por uso.'],
     ['ABNT NBR 6122:2022', 'Projeto e execução de fundações', 'Dimensão mínima da sapata (60 cm), tensão admissível vinda de sondagem, profundidade junto às divisas, lastro.'],
     ['ABNT NBR 8681:2003', 'Ações e segurança nas estruturas', 'Combinações: γg = 1,4 (ou 1,0 favorável), γq = 1,4; ψ1 e ψ2 para serviço.'],
     ['ABNT NBR 7480:2022', 'Aço destinado a armaduras', 'Bitolas comerciais, massa nominal por metro, CA-50 e CA-60.']
-  ].map(r => `<tr><td><strong>${r[0]}</strong><br><span class="muted">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('')}</tbody></table><p class="muted">Concretos até C40: o coeficiente de fragilidade ηc da NBR 6118:2023 só reduz a resistência acima de 40 MPa, por isso não entra aqui. Confira sempre o texto oficial da ABNT.</p></div>`;
+  ].map(r => `<tr><td><strong>${r[0]}</strong><br><span class="muted">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('')}</tbody></table><p class="muted">Concretos de C20 a C50 (Grupo I). Acima de C40 o app aplica o fator de fragilidade ηc = (40/fck)^(1/3) da NBR 6118:2023 na resistência de cálculo do concreto. Coeficientes: γc = 1,4; γs = 1,15; γf = 1,4 (1,0 quando favorável). Confira sempre o texto oficial da ABNT.</p></div>`;
   if (sec === 'formulas') h += `<div class="card"><h3>Como o app calcula</h3><ol class="memo">
   <li><strong>Vigas:</strong> método dos deslocamentos com elementos de barra (Euler-Bernoulli), 16 elementos por vão. A carga variável é aplicada vão a vão e a envoltória soma só as parcelas desfavoráveis: é o pior caso de carga alternada em cada ponto.</li>
   <li><strong>Flexão:</strong> bloco retangular 0,85 fcd × 0,8x; x/d ≤ 0,45 (ductilidade); armadura dupla quando passa do limite; As,mín pela tabela 17.3; As + As' ≤ 4% Ac.</li>
-  <li><strong>Cisalhamento:</strong> modelo I (θ = 45°): VRd2 = 0,27 αv2 fcd bw d; Vc = 0,6 fctd bw d; Asw/s = (Vsd − Vc)/(0,9 d fywd); ρsw,mín = 0,2 fctm/fywk.</li>
+  <li><strong>Cisalhamento:</strong> modelo I (θ = 45°): VRd2 = 0,27 αv2 fcd bw d; Vc = 0,6 fctd bw d; Asw/s = (Vsd − Vc)/(0,9 d fywd); ρsw,mín = 0,2 fctm/fywk. Modelo II (30° ≤ θ ≤ 45°): VRd2 = 0,54 αv2 fcd bw d sen²θ cotg θ; Vc1 interpolado entre Vc0 e zero; Asw/s = (Vsd − Vc1)/(0,9 d fywd cotg θ).</li>
+  <li><strong>Decalagem:</strong> aℓ = d·Vsd/[2(Vsd − Vc)] entre 0,5d e d (modelo I) ou 0,5 d cotg θ (modelo II); negativos estendidos 0,25ℓ + aℓ + 10φ.</li>
+  <li><strong>Opções de ferragem:</strong> cada opção oferecida é recalculada pelo motor completo (ELU e ELS); as que não passam aparecem bloqueadas com o motivo.</li>
   <li><strong>Flecha:</strong> combinação quase permanente (ψ2 = 0,3), inércia equivalente de Branson e fluência αf = Δξ/(1 + 50ρ'), com Δξ = 1,32; limite L/250.</li>
   <li><strong>Fissuras:</strong> wk = menor de φ/(12,5η1)·σs/Es·3σs/fctm e φ/(12,5η1)·σs/Es·(4/ρr + 45), combinação frequente (ψ1 = 0,4).</li>
   <li><strong>Pilares:</strong> M1d,mín = Nd(0,015 + 0,03h); λ1 = (25 + 12,5 e1/h)/αb entre 35 e 90; 2ª ordem pelo pilar-padrão com curvatura aproximada até λ = 90; capacidade calculada pela análise não linear da seção (domínios 2 a 5); flexão oblíqua por (Mx/MRx)^1,2 + (My/MRy)^1,2 ≤ 1.</li>
@@ -678,14 +764,15 @@ function vMais() {
   <li><strong>Sapatas:</strong> área pela tensão admissível com balanços iguais; com momento, σmáx ≤ 1,3 σadm e e ≤ A/6; altura de sapata rígida h ≥ (A − a0)/3 e que comporte a ancoragem do pilar; armadura pela seção S1 (0,15 a0 dentro da face do pilar); compressão diagonal no contorno do pilar.</li>
   <li><strong>Plano de corte:</strong> barras de 12 m pelo método “maior primeiro”, juntando todas as peças da mesma bitola.</li></ol></div>`;
   if (sec === 'glossario') h += `<div class="card"><h3>Glossário</h3><table><tbody>${[['fck', 'Resistência característica do concreto à compressão, em MPa. C25 = 25 MPa.'], ['kN', 'Quilonewton. 1 tonelada-força ≈ 10 kN.'], ['kN·m', 'Momento fletor: força vezes distância.'], ['Vão', 'Distância entre os apoios de uma viga ou laje.'], ['Engaste', 'Apoio que impede a peça de girar (continuidade ou peça presa).'], ['Balanço', 'Parte que avança sem apoio na ponta (marquise, sacada).'], ['Estribo', 'Ferro fechado que abraça as barras e resiste ao cortante.'], ['Cobrimento', 'Distância do ferro até a face do concreto. Protege contra corrosão.'], ['Flecha', 'Quanto a peça desce no meio do vão.'], ['ELU', 'Estado-limite último: ruptura. Usa cargas majoradas.'], ['ELS', 'Estado-limite de serviço: flecha e fissuras no uso normal.'], ['Esbeltez (λ)', 'Quanto o pilar é fino em relação à altura. Pilar esbelto pode flambar.'], ['Sondagem SPT', 'Ensaio do terreno que dá a resistência do solo em cada profundidade.'], ['Transpasse', 'Comprimento em que duas barras se sobrepõem para emendar.'], ['Ancoragem', 'Comprimento que a barra precisa entrar no concreto para não escorregar.'], ['ART', 'Anotação de Responsabilidade Técnica do engenheiro no CREA.']].map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
-  if (sec === 'escopo') h += `<div class="card"><h3>O que o app faz e o que não faz</h3><p><strong>Faz:</strong> vigas retangulares de 1 a vários vãos com balanços e uma carga concentrada; pilares retangulares com λ ≤ 90; lajes maciças retangulares apoiadas ou engastadas e balanços; sapatas isoladas centradas ou com momento em uma direção; casa térrea com laje maciça, com a malha de pilares ajustável e pilares retirados (viga apoiada em viga).</p><p><strong>Não faz (fora do escopo):</strong> escadas, lajes treliçadas e nervuradas, vigas T, pilares com λ > 90, efeitos de vento e estabilidade global (γz), sobrados com mais pavimentos, fundações profundas, estruturas protendidas, concreto acima de C40, punção em lajes lisas.</p><p class="muted">Quando um caso cai fora do escopo, o status fica cinza e não aparece resultado inventado.</p></div>`;
-  if (sec === 'testes') { const T = M.testes(), ok = T.filter(t => t.pass).length; h += `<div class="card"><h3>Testes de validação: ${ok} de ${T.length} passaram</h3><p class="muted">O motor é comparado com resultados conhecidos da literatura a cada abertura desta tela.</p><ul class="chk-l">${T.map(t => `<li><span class="dot ${t.pass ? 'ok' : 'fail'}">${t.pass ? '✓' : '✕'}</span><div>${esc(t.nome)}<small>calculado ${fmt(t.val, 5)} · referência ${fmt(t.ref, 5)} · ${esc(t.fonte)}</small></div></li>`).join('')}</ul></div>` }
+  if (sec === 'escopo') h += `<div class="card"><h3>O que o app faz e o que não faz</h3><p><strong>Faz:</strong> vigas retangulares de 1 a vários vãos com balanços e uma carga concentrada; pilares retangulares com λ ≤ 90; lajes maciças retangulares apoiadas ou engastadas e balanços; sapatas isoladas centradas ou com momento em uma direção; casa térrea, área gourmet, varanda, salão com vão livre ou layout personalizado, com laje maciça, malha de pilares ajustável e pilares retirados (viga apoiada em viga).</p><p><strong>Não faz (fora do escopo):</strong> escadas, lajes treliçadas e nervuradas, vigas T, pilares com λ > 90, efeitos de vento e estabilidade global (γz), sobrados com mais pavimentos, fundações profundas, estruturas protendidas, concreto acima de C50, punção em lajes lisas, movimentar um pilar sozinho fora da fila (o app move a fila inteira para manter as vigas retas e contínuas).</p><p class="muted">Quando um caso cai fora do escopo, o status fica cinza e não aparece resultado inventado.</p></div>`;
+  if (sec === 'testes') { const BM = M.benchmarks(), bok = BM.filter(c => c.pass).length; h += `<div class="card"><h3>Auto-validação: ${bok} de ${BM.length} casos clássicos conferem</h3><p class="muted">O valor esperado é calculado à mão pelas fórmulas da norma, fora do motor, e comparado com o que o motor calcula.</p>${BM.map(c => `<div class="bm"><div class="bmh"><span class="dot ${c.pass ? 'ok' : 'fail'}">${c.pass ? '✓' : '✕'}</span><div><strong>${esc(c.nome)}</strong><small>${esc(c.desc)}</small></div></div><div class="scroll"><table><thead><tr><th>Grandeza</th><th class="n">Esperado</th><th class="n">Motor</th><th></th></tr></thead><tbody>${c.linhas.map(l => `<tr><td>${esc(l.g)}</td><td class="n">${typeof l.esp === 'number' ? fmt(l.esp, 3) + ' ' + (l.un || '') : esc(l.esp)}</td><td class="n">${typeof l.calc === 'number' ? fmt(l.calc, 3) + ' ' + (l.un || '') : esc(l.calc)}</td><td>${l.pass ? '✓' : '✕'}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="margin:4px 0 0">${esc(c.fonte)}</p></div>`).join('')}</div>`; const T = M.testes(), ok = T.filter(t => t.pass).length; h += `<div class="card"><h3>Testes de validação: ${ok} de ${T.length} passaram</h3><p class="muted">O motor é comparado com resultados conhecidos da literatura a cada abertura desta tela.</p><ul class="chk-l">${T.map(t => `<li><span class="dot ${t.pass ? 'ok' : 'fail'}">${t.pass ? '✓' : '✕'}</span><div>${esc(t.nome)}<small>calculado ${fmt(t.val, 5)} · referência ${fmt(t.ref, 5)} · ${esc(t.fonte)}</small></div></li>`).join('')}</ul></div>` }
   if (sec === 'config') h += `<div class="card"><h3>Padrões</h3><div class="fields">
   <div class="f wide"><label for="cfg-fck">Concreto padrão</label><div class="in"><select id="cfg-fck" data-cfg="fck">${FCK.slice(1).map(o => `<option value="${o[0]}"${o[0] == S.cfg.fck ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
   <div class="f wide"><label for="cfg-caa">Agressividade padrão</label><div class="in"><select id="cfg-caa" data-cfg="caa">${CAAo.slice(1).map(o => `<option value="${o[0]}"${o[0] == S.cfg.caa ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
   <div class="f wide"><label for="obranome">Nome da obra atual (para salvar peças)</label><div class="in"><input id="obranome" value="${esc(S.obraNome || 'Minha obra')}" maxlength="40"></div></div></div></div>
-  <div class="card"><h3>Cópia de segurança</h3><p class="muted">Os dados ficam só neste aparelho. Copie o texto abaixo para guardar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-backup="1">Copiar cópia de segurança</button></div><div class="f" style="margin-top:12px"><label for="imp">Colar cópia de segurança</label><div class="in"><textarea id="imp" rows="3"></textarea></div></div><div class="row" style="margin-top:8px"><button class="btn sm" data-import="1">Restaurar</button><button class="btn sm" data-wipe="1" style="color:var(--fail);border-color:var(--fail)">Apagar tudo</button></div></div>
-  <p class="muted">Motor ${M.VERSION} · NBR 6118:2023</p>`;
+  <div class="card"><h3>Responsável técnico</h3><p class="muted">Sai no cabeçalho e na assinatura do memorial de cálculo.</p><div class="fields"><div class="f wide"><label for="cfg-resp">Nome</label><div class="in"><input id="cfg-resp" data-cfgt="resp" value="${esc(S.cfg.resp || '')}" maxlength="60"></div></div><div class="f wide"><label for="cfg-crea">Registro CREA/CAU</label><div class="in"><input id="cfg-crea" data-cfgt="crea" value="${esc(S.cfg.crea || '')}" maxlength="30"></div></div></div></div>
+  <div class="card"><h3>Cópia de segurança</h3><p class="muted">Os dados ficam só neste aparelho. Copie o texto abaixo para guardar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-backup="1">Copiar cópia de segurança</button><button class="btn sm" data-exportsaas="1">Exportar dados (JSON para sistema)</button></div><div class="f" style="margin-top:12px"><label for="imp">Colar cópia de segurança</label><div class="in"><textarea id="imp" rows="3"></textarea></div></div><div class="row" style="margin-top:8px"><button class="btn sm" data-import="1">Restaurar</button><button class="btn sm" data-wipe="1" style="color:var(--fail);border-color:var(--fail)">Apagar tudo</button></div></div>
+  <p class="muted">Motor ${M.VERSION} · NBR 6118:2023 · termos aceitos em ${S.termos ? new Date(S.termos).toLocaleDateString('pt-BR') : '–'}</p>${legalHTML()}`;
   return h;
 }
 
@@ -707,7 +794,8 @@ app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.f) {
     const form = S.view === 'obra' ? 'obra' : S.peca, f = (S.view === 'obra' ? FO : F[form]).find(x => x.id === t.dataset.f);
-    S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save();
+    S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (form === 'viga' && ['vaos', 'b', 'h', 'g', 'q', 'par', 'supE', 'supD', 'fck'].includes(f && f.id)) S.f.viga.opInf = ''; if (form === 'pilar' && ['b', 'h', 'L', 'Nk', 'fck'].includes(f && f.id)) S.f.pilar.opPil = ''; save();
+    if (f && f.id === 'tipologia') { aplicaTip(t.value); render(); return }
     if (f && (f.t === 's' || f.t === 'c') && (['tipo', 'sond', 'modo'].includes(f.id))) { render(); return }
     if (S.view === 'pecas') { clearTimeout(debT); debT = setTimeout(() => { resultPeca(); if (['lx', 'ly'].includes(t.dataset.f)) { const bx = document.querySelector('.edges .box'); if (bx) bx.textContent = `${fmt(num(S.f.laje.lx) || 0)} × ${fmt(num(S.f.laje.ly) || 0)} m` } }, 280) }
     return;
@@ -716,7 +804,23 @@ app.addEventListener('input', e => {
   if (t.id === 'marg') { const m = num(t.value); S.marg = m >= 0 && m <= 50 ? m : 0; save(); clearTimeout(debT); debT = setTimeout(() => { render(); const n = $('marg'); if (n) { n.focus() } }, 700); return }
   if (t.id === 'obranome') { S.obraNome = t.value; save() }
 });
-app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() } });
+function exportSaaS() {
+  const now = new Date().toISOString(), obras = {};
+  S.salvos.forEach(s => { const k = s.obra || 'Minha obra'; (obras[k] = obras[k] || []).push(s) });
+  const pecas = [];
+  const out = { $schema: 'https://apex.app/schema/apex.schema.json', schemaVersion: '1.0.0', exportedAt: now, engine: M.VERSION,
+    usuario: { id: null, nome: S.cfg.resp || null, registroProfissional: S.cfg.crea ? { conselho: 'CREA', numero: S.cfg.crea, uf: null } : null, plano: 'free', termosAceitosEm: S.termos || null },
+    obras: Object.entries(obras).map(([nome, arr], i) => { const oid = 'obra-' + (i + 1), ob = arr.find(x => x.tipo === 'obra');
+      arr.forEach(s => { let r = null; try { r = s.tipo === 'obra' ? M.obra(s.inp) : M[s.tipo](s.inp) } catch (e) { } const g = r && r.pieces ? M.corte(r.pieces) : [];
+        pecas.push({ id: s.id, obraId: oid, tipo: s.tipo, nome: s.nome, entradas: s.inp, status: r ? r.status : 'fail', resultado: r ? { concretoM3: +(r.conc || 0).toFixed(4), formaM2: +(r.forma || 0).toFixed(3), acoKg: { CA50: +g.filter(x => x.d > 5).reduce((a, x) => a + x.kg, 0).toFixed(2), CA60: +g.filter(x => x.d <= 5).reduce((a, x) => a + x.kg, 0).toFixed(2) }, planoCorte: g.map(x => ({ bitolaMm: x.d, barras12m: x.bars, kg: +x.kg.toFixed(2), aproveitamento: +(x.kgUsed / Math.max(x.kg, 1e-9)).toFixed(4) })) } : null, criadoEm: new Date(s.t).toISOString() }) });
+      return { id: oid, nome, tipologia: ob ? ob.inp.tipologia || 'casa' : 'custom', parametros: { fck: ob ? ob.inp.fck : S.cfg.fck, caa: ob ? ob.inp.caa : S.cfg.caa, solo: ob && ob.inp.sigma ? { tensaoAdmissivelKPa: ob.inp.sigma, fonte: 'sondagem' } : { tensaoAdmissivelKPa: null, fonte: 'sem_sondagem' } }, geometria: ob ? { X: ob.inp.X, Y: ob.inp.Y, peDireito: ob.inp.pd, filasX: ob.inp.gx || null, filasY: ob.inp.gy || null, pilaresRetirados: ob.inp.rem || [] } : null, criadoEm: now } }),
+    pecas };
+  out.consolidado = out.obras.map(o => { const ps = pecas.filter(p => p.obraId === o.id && p.resultado); return { obraId: o.id, concretoM3: +ps.reduce((a, p) => a + p.resultado.concretoM3, 0).toFixed(3), formaM2: +ps.reduce((a, p) => a + p.resultado.formaM2, 0).toFixed(2), acoKg: { CA50: +ps.reduce((a, p) => a + p.resultado.acoKg.CA50, 0).toFixed(1), CA60: +ps.reduce((a, p) => a + p.resultado.acoKg.CA60, 0).toFixed(1) } } });
+  return out;
+}
+function aplicaTip(id) { const t = M.TIPOLOGIAS.find(x => x.id === id); if (!t) return; const v = S.f.obra; v.tipologia = id; ['uso', 'revest', 'parede', 'vaoMax'].forEach(k => { if (t[k] !== undefined) v[k] = t[k] }); delete v.malha; save() }
+app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (t.dataset.f === 'tipologia') { aplicaTip(t.value); render() } else if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() }
+  if (t.dataset.cfgt) { S.cfg[t.dataset.cfgt] = t.value.trim(); save(); toast('Salvo') } });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.dataset.f) { e.preventDefault(); const all = [...app.querySelectorAll('input[data-f]:not([type=checkbox]),select[data-f]')].filter(n => n.offsetParent); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); else { e.target.blur(); $('res')?.scrollIntoView() } } });
 app.addEventListener('click', async e => {
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
@@ -741,6 +845,11 @@ app.addEventListener('click', async e => {
   if (d.lobra !== undefined) { S.listaObra = d.lobra; save(); render(); return }
   if (d.copylista) { copy(listaTexto(), 'Lista copiada'); return }
   if (d.copymemo && lastRes) { copy([`${lastTipo.toUpperCase()} — ${ST[lastRes.status][1]}`, ...lastRes.memo.filter(Boolean), '', ...lastRes.checks.map(c => `[${ST[c.st][1]}] ${c.t}`)].join('\n'), 'Memorial copiado'); return }
+  if (d.opinf) { S.f.viga.opInf = d.opinf; save(); resultPeca(); toast('Opção aplicada'); return }
+  if (d.oppil) { S.f.pilar.opPil = d.oppil; save(); resultPeca(); toast('Opção aplicada'); return }
+  if (d.memorial && lastRes) { const nm = $('odet') && $('odet').innerHTML && S.view === 'obra' ? ($('odet').querySelector('h3') || {}).textContent : S.f[lastTipo] && S.f[lastTipo].nome; openMemorial(lastTipo, lastRes, nm); return }
+  if (d.memobra && obraRes) { openMemorial('obra', obraRes, S.f.obra.nome); return }
+  if (d.exportsaas) { const blob = new Blob([JSON.stringify(exportSaaS(), null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'apex-dados.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500); toast('Arquivo gerado'); return }
   if (d.print) { try { window.print() } catch (x) { toast('Use o menu do navegador para imprimir') } return }
   if (d.mt) { S.maisTab = d.mt; render(); return }
   if (d.backup) { copy(JSON.stringify({ apex: M.VERSION, f: S.f, cfg: S.cfg, prec: S.prec, salvos: S.salvos }), 'Cópia copiada. Guarde em um lugar seguro.'); return }
@@ -750,5 +859,5 @@ app.addEventListener('click', async e => {
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && v !== S.view) go(v, false) });
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }) } catch (e) { }
 const h0 = location.hash.slice(1); if (VIEWS[h0]) S.view = h0;
-renderNav(); render();
+renderNav(); render(); termos();
 })();

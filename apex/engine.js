@@ -3,7 +3,10 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '7.0.0';
+E.VERSION = '8.0.0';
+// Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
+E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
+E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
 const ES = 21000;            // kN/cm²  (Es = 210 GPa)
 const FYK = 50;              // kN/cm²  CA-50
 const FYD = FYK / 1.15;      // 43,48 kN/cm²
@@ -18,12 +21,13 @@ E.area = (phi, n = 1) => n * Math.PI * (phi / 10) ** 2 / 4;           // cm²
 E.kgm = phi => { const b = E.BIT.find(x => x[0] == phi); return b ? b[1] : 0.00617 * phi * phi };
 
 E.mat = fck => {
-  const fcd = fck / 14;                          // kN/cm²
+  const etac = fck > 40 ? Math.cbrt(40 / fck) : 1;  // fator de fragilidade (NBR 6118:2023)
+  const fcd = etac * fck / 14;                    // kN/cm² (γc = 1,4), já com ηc
   const fctm = 0.3 * Math.cbrt(fck * fck);       // MPa
   const fctkinf = 0.7 * fctm, fctd = fctkinf / 1.4;
   const Eci = 5600 * Math.sqrt(fck);             // MPa (granito/gnaisse, αE = 1)
   const ai = Math.min(1, 0.8 + 0.2 * fck / 80);
-  return { fck, fcd, fctm, fctkinf, fctd, Eci, Ecs: ai * Eci, ai };
+  return { fck, fcd, fctm, fctkinf, fctd, Eci, Ecs: ai * Eci, ai, etac };
 };
 // Tabela 7.2 (cobrimento nominal, Δc = 10 mm) e 7.1 (classe mínima) — cm
 E.CAA = {
@@ -32,7 +36,9 @@ E.CAA = {
   3: { nome: 'III – forte (marinha ou industrial)', laje: 3.5, vp: 4.0, solo: 4.0, fck: 30, wk: 0.3 },
   4: { nome: 'IV – muito forte (respingos de maré, química)', laje: 4.5, vp: 5.0, solo: 5.0, fck: 40, wk: 0.2 }
 };
-E.rhoMin = fck => ({ 20: .0015, 25: .0015, 30: .0015, 35: .00164, 40: .00179 })[fck] || .0015;   // Tabela 17.3
+E.rhoMin = fck => ({ 20: .0015, 25: .0015, 30: .0015, 35: .00164, 40: .00179, 45: .00194, 50: .00208 })[fck] || .0015;
+E.fckOk = fck => fck >= E.FCK_MIN && fck <= E.FCK_MAX;
+const fckCheck = (C, fck) => C('Materiais', `Concreto C${fck} no Grupo I (C${E.FCK_MIN} a C${E.FCK_MAX}) usado pelas regras simplificadas${fck > 40 ? `; ηc = ${Math.cbrt(40 / fck).toFixed(3)} aplicado (fck > 40 MPa)` : ''}`, E.fckOk(fck) ? 'ok' : 'out');   // Tabela 17.3
 // NBR 6120:2019 — cargas variáveis usuais (kN/m²)
 E.USOS = [
   { id: 'res', nome: 'Residencial: sala, quarto, cozinha, banheiro', q: 1.5, psi1: 0.4, psi2: 0.3 },
@@ -40,7 +46,16 @@ E.USOS = [
   { id: 'cob', nome: 'Cobertura com acesso só para manutenção', q: 1.0, psi1: 0.4, psi2: 0.3 },
   { id: 'esc', nome: 'Escritório', q: 2.5, psi1: 0.6, psi2: 0.4 },
   { id: 'loja', nome: 'Loja / comércio', q: 4.0, psi1: 0.6, psi2: 0.4 },
-  { id: 'gar', nome: 'Garagem de carros (até 30 kN)', q: 3.0, psi1: 0.7, psi2: 0.6 }
+  { id: 'gar', nome: 'Garagem de carros (até 30 kN)', q: 3.0, psi1: 0.7, psi2: 0.6 },
+  { id: 'salao', nome: 'Salão de festas / área de reunião', q: 5.0, psi1: 0.6, psi2: 0.4 }
+];
+/* Tipologias da obra: ajustam cargas, paredes, distância entre pilares e o limite de vão livre */
+E.TIPOLOGIAS = [
+  { id: 'casa', nome: 'Casa térrea (cômodos)', desc: 'Paredes de bloco sobre os baldrames, pilares nos cantos e encontros.', uso: 'cob', revest: 1.0, parede: 1.8, vaoMax: 4.5, lim: 6.0 },
+  { id: 'gourmet', nome: 'Área gourmet / edícula', desc: 'Poucas paredes, ambiente aberto. Churrasqueira e coifa são cargas concentradas: confira à parte.', uso: 'cob', revest: 1.0, parede: 1.0, vaoMax: 5.0, lim: 6.5 },
+  { id: 'varanda', nome: 'Varanda / garagem coberta', desc: 'Cobertura sobre pilares, sem paredes. Bom para vãos de até 5 m.', uso: 'cob', revest: 0.8, parede: 0, vaoMax: 5.0, lim: 6.5 },
+  { id: 'salao', nome: 'Salão com vão livre', desc: 'Só pilares no contorno: o meio fica livre. Vigas mais altas.', uso: 'cob', revest: 1.0, parede: 1.0, vaoMax: 6.0, lim: 8.0, semInternos: true },
+  { id: 'custom', nome: 'Layout personalizado', desc: 'Você define tudo: medidas, uso, cargas e onde ficam os pilares.', lim: 8.0 }
 ];
 
 /* ---------------- álgebra ---------------- */
@@ -168,16 +183,19 @@ E.secAnalysis = function (b, h, bars, fcd, N) {      // bars: [{y (cm do topo), 
 
 /* ---------------- flexão simples: armadura necessária ---------------- */
 E.flexao = function (b, h, d, dl, Md, fck) {         // cm, kN·cm
-  const fcd = fck / 14, xlim = 0.45 * d;           // 14.6.4.3 (fck ≤ 50)
+  const fcd = E.mat(fck).fcd, xlim = 0.45 * d;           // 14.6.4.3 (fck ≤ 50)
   Md = Math.abs(Md);
   const K = Md / (0.85 * fcd * b * d * d);
   let x = 2 * K <= 1 ? d / 0.8 * (1 - Math.sqrt(1 - 2 * K)) : Infinity;
   if (x <= xlim) return { x, As: Md / (FYD * (d - 0.4 * x)), As2: 0, dupla: false, xd: x / d };
   const Mlim = 0.68 * fcd * b * xlim * (d - 0.4 * xlim), dM = Md - Mlim;
+  if (!(xlim > dl)) return { x: Infinity, As: Infinity, As2: Infinity, dupla: true, xd: 9 };
   const es2 = 0.0035 * (xlim - dl) / xlim, s2 = Math.min(FYD, ES * es2);
   const As = Mlim / (FYD * (d - 0.4 * xlim)) + dM / (FYD * (d - dl)), As2 = dM / (s2 * (d - dl));
   return { x: xlim, As, As2, dupla: true, xd: 0.45 };
 };
+
+E.dominio = xd => xd <= 0.259 ? 2 : xd <= 0.628 ? 3 : xd <= 1 ? 4 : 5;   // CA-50: εyd = 2,07‰ → x34 = 0,628d
 
 /* escolha de barras numa viga: devolve opções equivalentes */
 E.barOpts = function (As, bw, c, phit, minN = 2, phis = [8, 10, 12.5, 16, 20, 25]) {
@@ -235,6 +253,7 @@ E.viga = function (p) {
   const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
   const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? caa.vp;
   const b = p.b, h = p.h, nS = p.spans.length;
+  fckCheck(C, p.fck);
   const pp = 25 * b * h / 1e4;                        // kN/m
   const EI = m.Ecs * 1000 * (b / 100) * (h / 100) ** 3 / 12;
   const casesG = [{ w: p.spans.map((_, i) => pp + (p.gAdd[i] || 0)), P: (p.P || []).map(o => ({ x: o.x, P: o.Pg || 0 })) }];
@@ -277,9 +296,10 @@ E.viga = function (p) {
   } else {
     const fl = E.flexao(b, h, d, dl, Mpos, p.fck);
     const AsReq = Math.max(fl.As, Asmin);
+    const pick = arr => (p.phiInfSel && arr.find(o => o.phi == p.phiInfSel)) || arr[0];
     R.optsInf = E.barOpts(AsReq, b, c, phit);
-    inf = R.optsInf[0] || { phi: 25, n: 99, As: AsReq, layers: 3 };
-    if (inf.layers === 2) { d = h - c - phit / 10 - inf.phi / 10 - Math.max(2, inf.phi / 10) / 2; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = R.optsInf[0] || inf }
+    inf = pick(R.optsInf) || { phi: 25, n: 99, As: AsReq, layers: 3 };
+    if (inf.layers === 2) { d = h - c - phit / 10 - inf.phi / 10 - Math.max(2, inf.phi / 10) / 2; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = pick(R.optsInf) || inf }
     else d = h - c - phit / 10 - inf.phi / 20;
     const fn = E.flexao(b, h, d, dl, Mneg, p.fck);
     const AsSup = Mneg > 0 ? Math.max(fn.As, Asmin) : 0;
@@ -297,6 +317,11 @@ E.viga = function (p) {
   const MRpos = E.secAnalysis(b, h, barsPos, m.fcd, 0), MRneg = E.secAnalysis(b, h, barsNeg.map(s => ({ y: s.y, A: s.A })), m.fcd, 0);
   R.MRd = { pos: MRpos ? MRpos.M / 100 : 0, neg: MRneg ? MRneg.M / 100 : 0, xdPos: MRpos ? MRpos.x / d : 1, xdNeg: MRneg ? MRneg.x / ds : 1 };
   R.inf = inf; R.sup = sup; R.phit = phit;
+  if (R.flex) {
+    const fp = R.flex.pos, xd = fp.xd;
+    R.memo.push(`Flexão positiva: d = ${d.toFixed(1)} cm; x = ${Number.isFinite(fp.x) ? fp.x.toFixed(1) : '∞'} cm; x/d = ${Number.isFinite(xd) ? xd.toFixed(3) : '–'} (domínio ${E.dominio(xd)}${fp.dupla ? ', limitado a 0,45 com armadura dupla' : ''}); As,calc = ${Number.isFinite(fp.As) ? fp.As.toFixed(2) : '∞'} cm²; As,mín = ${Asmin.toFixed(2)} cm²; As,ef = ${inf.n} Ø ${fmtPhi(inf.phi)} = ${inf.As.toFixed(2)} cm² (ρ = ${(100 * inf.As / Ac).toFixed(3)}%)`);
+    if (Mneg > 0) R.memo.push(`Flexão negativa: x/d = ${R.flex.neg.xd.toFixed(3)}; As,calc = ${R.flex.neg.As.toFixed(2)} cm²; As,ef = ${sup.n} Ø ${fmtPhi(sup.phi)} = ${sup.As.toFixed(2)} cm²`);
+  } else R.memo.push(`Armadura existente: embaixo ${inf.n} Ø ${fmtPhi(inf.phi)} = ${inf.As.toFixed(2)} cm²; em cima ${sup.n} Ø ${fmtPhi(sup.phi)} = ${sup.As.toFixed(2)} cm² (ρ = ${(100 * inf.As / Ac).toFixed(3)}%)`);
   C('ELU', `Flexão positiva: Md = ${(Mpos / 100).toFixed(1)} kN·m ≤ MRd = ${R.MRd.pos.toFixed(1)} kN·m`, Mpos / 100 <= R.MRd.pos * 1.0001 ? 'ok' : 'fail', `${inf.n} Ø ${fmtPhi(inf.phi)}`);
   if (Mneg > 0) C('ELU', `Flexão negativa (apoios/balanço): Md = ${(Mneg / 100).toFixed(1)} kN·m ≤ MRd = ${R.MRd.neg.toFixed(1)} kN·m`, Mneg / 100 <= R.MRd.neg * 1.0001 ? 'ok' : 'fail', `${sup.n} Ø ${fmtPhi(sup.phi)}`);
   C('Ductilidade', `Linha neutra x/d = ${R.MRd.xdPos.toFixed(2)} ≤ 0,45 (14.6.4.3)`, R.MRd.xdPos <= 0.45 + 1e-3 ? 'ok' : 'fail');
@@ -306,17 +331,23 @@ E.viga = function (p) {
   C('Detalhamento', `Largura mínima ${b} cm ≥ 12 cm (13.2.2)`, b >= 12 ? 'ok' : 'fail');
   const fit = E.barOpts(inf.As - 1e-9, b, c, phit, inf.n, [inf.phi])[0];
   C('Detalhamento', fit ? `Barras de baixo cabem em ${fit.layers} camada${fit.layers > 1 ? 's' : ''} (espaço livre ≥ ${Math.max(2, inf.phi / 10, 1.2 * AGG).toFixed(1)} cm)` : 'As barras de baixo não cabem na largura da viga', fit ? 'ok' : 'fail');
-  // ---- cisalhamento (modelo I, θ = 45°)
-  const av2 = 1 - p.fck / 250, VRd2 = 0.27 * av2 * m.fcd * b * d, Vc = 0.6 * (m.fctd / 10) * b * d;
+  // ---- cisalhamento: modelo I (θ = 45°) ou modelo II (30° ≤ θ ≤ 45°), estribos verticais (α = 90°) — 17.4.2
+  const mod2 = p.modelo === 'II', th = mod2 ? Math.max(30, Math.min(45, p.theta || 30)) : 45, tr = th * Math.PI / 180, cot = 1 / Math.tan(tr);
+  const av2 = 1 - p.fck / 250, VRd2 = mod2 ? 0.54 * av2 * m.fcd * b * d * Math.sin(tr) ** 2 * cot : 0.27 * av2 * m.fcd * b * d, Vc0 = 0.6 * (m.fctd / 10) * b * d;
+  const Vc = !mod2 ? Vc0 : Vd <= Vc0 ? Vc0 : Vd >= VRd2 ? 0 : Vc0 * (VRd2 - Vd) / (VRd2 - Vc0);
   const aswMin = 0.2 * m.fctm / 500 * b * 100;                  // cm²/m (fywk = 500 MPa)
   const smax = Vd <= 0.67 * VRd2 ? Math.min(0.6 * d, 30) : Math.min(0.3 * d, 20);
-  const aswCalc = Math.max(0, (Vd - Vc) / (0.9 * d * FYWD)) * 100;          // cm²/m
+  const aswCalc = Math.max(0, (Vd - Vc) / (0.9 * d * FYWD * cot)) * 100;          // cm²/m
   const aswReq = Math.max(aswCalc, aswMin);
   let sEst;
   if (p.modo === 'ver') sEst = p.ver.s;
   else { const a2 = 2 * E.area(phit); sEst = Math.max(5, Math.floor(Math.min(a2 / aswReq * 100, smax))) }
-  const aswEf = 2 * E.area(phit) / sEst * 100, VRd3 = Vc + aswEf / 100 * 0.9 * d * FYWD;
-  R.est = { phit, s: sEst, aswReq, aswEf, VRd2, VRd3, Vc, smax };
+  const aswEf = 2 * E.area(phit) / sEst * 100, VRd3 = Vc + aswEf / 100 * 0.9 * d * FYWD * cot;
+  // decalagem do diagrama de momentos (17.4.2.2-c e 17.4.2.3-c)
+  const al = mod2 ? Math.max(0.5 * d, 0.5 * d * cot) : (Vd <= Vc ? d : Math.min(d, Math.max(0.5 * d, d * Vd / (2 * (Vd - Vc)))));
+  R.est = { phit, s: sEst, aswReq, aswEf, VRd2, VRd3, Vc, smax, modelo: mod2 ? 'II' : 'I', theta: th, al };
+  R.memo.push(`Cisalhamento, modelo ${mod2 ? 'II' : 'I'} (θ = ${th}°): Vd = ${Vd.toFixed(1)} kN; VRd2 = ${VRd2.toFixed(1)} kN; Vc = ${Vc.toFixed(1)} kN; Asw/s calc = ${aswCalc.toFixed(2)} cm²/m; mín = ${aswMin.toFixed(2)} cm²/m; adotado Ø ${fmtPhi(phit)} c/ ${sEst} = ${aswEf.toFixed(2)} cm²/m → VRd3 = ${VRd3.toFixed(1)} kN`);
+  R.memo.push(`Decalagem do diagrama de momentos: aℓ = ${al.toFixed(1)} cm (${mod2 ? '0,5 d cotg θ' : 'd·Vd/[2(Vd − Vc)], entre 0,5d e d'})`);
   C('ELU', `Biela comprimida: Vd = ${Vd.toFixed(1)} kN ≤ VRd2 = ${VRd2.toFixed(1)} kN`, Vd <= VRd2 ? 'ok' : 'fail');
   C('ELU', `Estribos: Vd = ${Vd.toFixed(1)} kN ≤ VRd3 = ${VRd3.toFixed(1)} kN`, Vd <= VRd3 * 1.0001 ? 'ok' : 'fail', `Ø ${fmtPhi(phit)} c/ ${sEst} cm`);
   C('Detalhamento', `Estribo mínimo: ${aswEf.toFixed(2)} cm²/m ≥ ${aswMin.toFixed(2)} cm²/m (ρsw,mín)`, aswEf >= aswMin - 1e-6 ? 'ok' : 'fail');
@@ -355,8 +386,7 @@ E.viga = function (p) {
   R.anc = anc;
   R.memo.push(`Ancoragem Ø ${fmtPhi(inf.phi)}: fbd = ${anc.fbd.toFixed(2)} MPa; lb = ${anc.lb.toFixed(0)} cm; lb,nec (com gancho) = ${anc.lbnec.toFixed(0)} cm`);
   R.memo.push(`Estádio II: x = ${est.x.toFixed(1)} cm; III = ${est.I2.toFixed(0)} cm⁴; Ic = ${Ic.toFixed(0)} cm⁴; Mr = ${Mr.toFixed(2)} kN·m`);
-  R.memo.push(`Cisalhamento: VRd2 = ${VRd2.toFixed(1)} kN; Vc = ${Vc.toFixed(1)} kN; Asw/s necessária = ${aswReq.toFixed(2)} cm²/m`);
-  // ---- lista de ferro
+    // ---- lista de ferro
   const Ltot = fr.Ltot * 100, gInf = Math.max(10 * inf.phi / 10, 15), pieces = [];
   if (Ltot + 2 * gInf <= 1200) pieces.push({ nm: 'Barras de baixo (N1)', d: inf.phi, len: (Ltot - 2 * c + 2 * gInf) / 100, qty: inf.n });
   else p.spans.forEach((L, i) => pieces.push({ nm: `Barras de baixo vão ${i + 1}`, d: inf.phi, len: (L * 100 + 2 * gInf + anc.lbnec) / 100, qty: inf.n }));
@@ -368,7 +398,7 @@ E.viga = function (p) {
       const left = i > 0 ? p.spans[i - 1] : 0, right = i < nS ? p.spans[i] : 0;
       const isNeg = (p.sup[i] === 'e') || (i > 0 && i < nS);
       if (!isNeg) continue;
-      const ext = (left ? 0.25 * left * 100 + ancS.lbnec / 2 : 15) + (right ? 0.25 * right * 100 + ancS.lbnec / 2 : 15);
+      const ext = (left ? 0.25 * left * 100 + R.est.al + 10 * sup.phi / 10 : 15) + (right ? 0.25 * right * 100 + R.est.al + 10 * sup.phi / 10 : 15);   // 0,25ℓ + aℓ + 10φ (18.3.2.3)
       pieces.push({ nm: `Negativo no apoio ${i + 1}`, d: sup.phi, len: ext / 100, qty: Math.max(0, sup.n - 2) || sup.n });
     }
     p.spans.forEach((L, i) => { const bal = (i === 0 && p.sup[0] === 'l') || (i === nS - 1 && p.sup[nS] === 'l'); if (bal) pieces.push({ nm: `Negativo do balanço ${i + 1}`, d: sup.phi, len: (L * 100 + Math.max(ancS.lb, L * 100)) / 100, qty: sup.n }) });
@@ -380,6 +410,19 @@ E.viga = function (p) {
   R.pieces = pieces;
   R.conc = b * h * fr.Ltot / 1e4; R.forma = (2 * h + b) / 100 * fr.Ltot;
   R.status = statusOf(R.checks);
+  // opções comerciais: cada uma é recalculada pelo motor completo (ELU + ELS) antes de ser oferecida
+  if (p.modo !== 'ver' && !p._sub && R.optsInf && R.optsInf.length) {
+    const seen = new Set(), list = [];
+    for (const o of R.optsInf) { if (seen.has(o.phi)) continue; seen.add(o.phi); list.push(o.phi); if (list.length >= 4) break }
+    if (!list.includes(inf.phi)) list.unshift(inf.phi);
+    R.opcoes = list.map(phi => {
+      const rr = phi === inf.phi ? R : E.viga({ ...p, phiInfSel: phi, _sub: true });
+      const kg = E.corte(rr.pieces || []).reduce((s2, g) => s2 + g.kgUsed, 0), bad = (rr.checks || []).find(c2 => c2.st === 'fail');
+      if (!rr.inf || rr.inf.phi !== phi) return { phi, n: 0, layers: 3, As: 0, kg: 0, status: 'fail', motivo: `Ø ${fmtPhi(phi)} não cabe em duas camadas nesta largura`, atual: false };
+      return { phi, n: rr.inf ? rr.inf.n : 0, layers: rr.inf ? rr.inf.layers || 1 : 0, As: rr.inf ? rr.inf.As : 0, kg, status: rr.status, motivo: bad ? bad.t : '', atual: phi === inf.phi };
+    }).filter(o => o.n > 0 || o.motivo).sort((a, b2) => (a.status === 'fail') - (b2.status === 'fail') || a.kg - b2.kg);
+  }
+  addDicas(R);
   return R;
 };
 
@@ -399,7 +442,8 @@ E.pilar = function (p) {
   const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
   const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? caa.vp;
   const b = p.b, h = p.h, Ac = b * h, bmin = Math.min(b, h);
-  if (bmin < 14 || Ac < 360) { C('Detalhamento', `Menor lado ${bmin} cm: mínimo 14 cm e área ≥ 360 cm² (13.2.3)`, 'fail'); R.status = 'fail'; R.err = 'Seção menor que o mínimo da norma (14 cm e 360 cm²).'; return R }
+  fckCheck(C, p.fck);
+  if (bmin < 14 || Ac < 360) { C('Detalhamento', `Menor lado ${bmin} cm: mínimo 14 cm e área ≥ 360 cm² (13.2.3)`, 'fail'); R.status = 'fail'; R.err = 'Seção menor que o mínimo da norma (14 cm e 360 cm²).'; addDicas(R); return R }
   const gn = bmin < 19 ? 1.95 - 0.05 * bmin : 1;
   const Nd = 1.4 * gn * (p.Nk + 25 * Ac / 1e4 * p.le);
   R.Nd = Nd; R.gn = gn;
@@ -450,9 +494,9 @@ E.pilar = function (p) {
   else {
     const opts = [];
     for (const phi of [10, 12.5, 16, 20, 25]) for (const n of [4, 6, 8, 10, 12, 14, 16, 18, 20]) { const t = tryCfg(n, phi); if (t && t.u <= 1) { opts.push(t); break } }
-    opts.sort((a, b) => a.As - b.As); R.opts = opts; best = opts[0];
+    opts.sort((a, b) => a.As - b.As); R.opts = opts; best = (p.sel && opts.find(o => o.n == p.sel.n && o.phi == p.sel.phi)) || opts[0];
   }
-  if (!best) { R.err = 'Nenhuma armadura até 4% da seção resiste aos esforços. Aumente a seção do pilar ou o fck.'; C('ELU', 'Flexo-compressão: seção insuficiente', 'fail'); R.status = 'fail'; return R }
+  if (!best) { R.err = 'Nenhuma armadura até 4% da seção resiste aos esforços. Aumente a seção do pilar ou o fck.'; C('ELU', 'Flexo-compressão: seção insuficiente', 'fail'); R.status = 'fail'; addDicas(R); return R }
   R.arm = best;
   const cp = best.cp;
   C('ELU', `Flexo-compressão em x: Md = ${(dx.Mtot / 100).toFixed(1)} ≤ MRd = ${(cp.MRx / 100).toFixed(1)} kN·m`, dx.Mtot <= cp.MRx * 1.0001 ? 'ok' : 'fail', `${best.n} Ø ${fmtPhi(best.phi)}`);
@@ -479,8 +523,10 @@ E.pilar = function (p) {
     { nm: `Estribos ${eL.bi.toFixed(0)} × ${eL.hi.toFixed(0)} cm`, d: best.phit, len: eL.L / 100, qty: nEst, shape: 'est', bi: eL.bi, hi: eL.hi }
   ];
   if (best.n > 4 && faceMax > prot) R.pieces.push({ nm: 'Grampos suplementares', d: best.phit, len: (Math.max(b, h) - 2 * c + 10) / 100, qty: nEst * Math.max(best.L.kb, best.L.kh) });
+  R.memo.push(`Armadura adotada: ${best.n} Ø ${fmtPhi(best.phi)} = ${best.As.toFixed(2)} cm² (ρ = ${(100 * best.As / Ac).toFixed(2)}%); As,mín = ${Asmin.toFixed(2)} cm²; MRd,x = ${(cp.MRx / 100).toFixed(1)} kN·m; MRd,y = ${(cp.MRy / 100).toFixed(1)} kN·m (análise não linear da seção)`);
   R.conc = Ac * p.le / 1e4; R.forma = 2 * (b + h) / 100 * p.le;
   R.status = statusOf(R.checks);
+  addDicas(R);
   return R;
 };
 
@@ -550,6 +596,7 @@ E.laje = function (p) {
   const qv = p.q ?? uso.q, pp = 25 * h / 100, g = pp + (p.g || 0) + (p.gExtra || 0);
   const qd = 1.4 * g + 1.4 * qv, qqp = g + uso.psi2 * qv, qfr = g + uso.psi1 * qv;
   R.cargas = { pp, g, q: qv, qd, qqp };
+  fckCheck(C, p.fck);
   R.memo.push(`Cargas: peso próprio ${pp.toFixed(2)} + revestimento ${(p.g || 0).toFixed(2)} + outras ${(p.gExtra || 0).toFixed(2)} = g ${g.toFixed(2)} kN/m²; q = ${qv.toFixed(2)} kN/m² (${uso.nome})`);
   R.memo.push(`pd = 1,4g + 1,4q = ${qd.toFixed(2)} kN/m²; quase permanente g + ${uso.psi2}q = ${qqp.toFixed(2)} kN/m²`);
   const Ecs = m.Ecs * 1000, D = Ecs * (h / 100) ** 3 / (12 * (1 - 0.04));
@@ -644,7 +691,9 @@ E.laje = function (p) {
   }
   R.pieces = pcs;
   R.conc = p.lx * p.ly * h / 100; R.forma = p.lx * p.ly;
+  if (!p.balanco) C('ELU', 'Punção: não se aplica (laje apoiada em vigas no contorno, sem pilar nascendo nela)', 'ok');
   R.status = statusOf(R.checks);
+  addDicas(R);
   return R;
 };
 
@@ -654,6 +703,7 @@ E.sapata = function (p) {
   const R = { checks: [], memo: [], tipo: 'sapata' , inp: p };
   const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
   const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? Math.max(caa.solo, 3);
+  fckCheck(C, p.fck);
   const semSond = !(p.sigma > 0);
   const sig = semSond ? 100 : p.sigma;
   if (semSond) C('Solo', 'Sem sondagem: usada tensão de 100 kPa só como estimativa. O resultado depende de sondagem SPT e de engenheiro geotécnico (NBR 6122).', 'pend');
@@ -698,6 +748,8 @@ E.sapata = function (p) {
   C('ELU', `Armadura na direção B: ${by.n} Ø ${fmtPhi(by.phi)} c/ ${by.s.toFixed(0)} cm (Md = ${by.M1.toFixed(1)} kN·m; As = ${by.Areq.toFixed(2)} cm²)`, by.fl.dupla ? 'fail' : 'ok');
   const u0 = 2 * (p.a0 + p.b0), tSd = Nd / (u0 * d), tRd2 = 0.27 * (1 - p.fck / 250) * m.fcd;
   C('ELU', `Compressão diagonal no contorno do pilar: τSd = ${(tSd * 10).toFixed(2)} ≤ τRd2 = ${(tRd2 * 10).toFixed(2)} MPa (19.5.3.1)`, tSd <= tRd2 ? 'ok' : 'fail');
+  C('ELU', 'Punção: sapata rígida, a ruptura por punção não ocorre; vale a verificação da compressão diagonal acima (22.6.2.2)', 'ok');
+  R.memo.push(`Armadura S1: direção A Md = ${ax.M1.toFixed(1)} kN·m → As = ${ax.Areq.toFixed(2)} cm²; direção B Md = ${by.M1.toFixed(1)} kN·m → As = ${by.Areq.toFixed(2)} cm²; τSd = ${(tSd * 10).toFixed(2)} MPa ≤ τRd2 = ${(tRd2 * 10).toFixed(2)} MPa`);
   C('Detalhamento', `Altura comporta a ancoragem das barras do pilar Ø ${fmtPhi(p.phiPilar || 10)} (com gancho)`, 'ok');
   C('Durabilidade', `Cobrimento ${c} cm ≥ ${caa.solo} cm (contato com o solo) sobre lastro de concreto magro de 5 cm`, c >= caa.solo - 1e-9 ? 'ok' : 'fail');
   C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck}`, p.fck >= caa.fck ? 'ok' : 'fail');
@@ -711,6 +763,7 @@ E.sapata = function (p) {
   R.magro = (A + 0.1) * (B + 0.1) * 0.05;
   R.forma = 2 * (A + B) * h0;
   R.status = statusOf(R.checks);
+  addDicas(R);
   return R;
 };
 
@@ -722,6 +775,8 @@ E.obra = function (p) {
   if (!(gx && gx.length > 1 && Math.abs(gx[gx.length - 1] - p.X) < 1e-6)) { const n = Math.max(1, Math.ceil(p.X / p.vaoMax - 1e-9)); gx = [...Array(n + 1)].map((_, i) => +(i * p.X / n).toFixed(4)) }
   if (!(gy && gy.length > 1 && Math.abs(gy[gy.length - 1] - p.Y) < 1e-6)) { const n = Math.max(1, Math.ceil(p.Y / p.vaoMax - 1e-9)); gy = [...Array(n + 1)].map((_, j) => +(j * p.Y / n).toFixed(4)) }
   const nx = gx.length - 1, ny = gy.length - 1;
+  const tip = E.TIPOLOGIAS.find(t => t.id === p.tipologia) || E.TIPOLOGIAS[0];
+  if (!p.rem && tip.semInternos) { p = { ...p, rem: [] }; for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) p.rem.push(i + ',' + j) }
   const corner = (i, j) => (i === 0 || i === nx) && (j === 0 || j === ny);
   const rem = new Set((p.rem || []).filter(k => { const [i, j] = k.split(',').map(Number); return i >= 0 && i <= nx && j >= 0 && j <= ny && !corner(i, j) }));
   const has = (i, j) => !rem.has(i + ',' + j);
@@ -766,7 +821,7 @@ E.obra = function (p) {
     const hs = lines.map(() => hStart), bs = lines.map(() => bV); let res, P = {};
     for (let tries = 0; tries < 14; tries++) {
       for (let it = 0; it < 4; it++) {
-        res = lines.map((L, li) => E.viga({ spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
+        res = lines.map((L, li) => E.viga({ _sub: true, spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
         const NP = {};
         lines.forEach((L, li) => { const r = res[li]; if (r.err) return; L.sup.forEach((t, s) => { const i = L.dirX ? s : L.k, j = L.dirX ? L.k : s; if (has(i, j) || t !== 'a') return; const other = L.dirX ? 'y' + i : 'x' + j, x = L.dirX ? gy[j] : gx[i]; (NP[other] = NP[other] || []).push({ x, Pg: r.reac[s].Rg, Pq: r.reac[s].Rq }) }) });
         const same = JSON.stringify(NP) === JSON.stringify(P); P = NP; if (same) break;
@@ -809,13 +864,18 @@ E.obra = function (p) {
   R.conc = lajes.reduce((s, L) => s + L.lx * L.ly * hL / 100, 0) + [...cintas, ...balds].reduce((s, v) => s + (v.res.conc || 0), 0) + pil.reduce((s, P) => s + (P.res.conc || 0) + P.sap.conc, 0);
   R.forma = p.X * p.Y + [...cintas, ...balds].reduce((s, v) => s + (v.res.forma || 0), 0) + pil.reduce((s, P) => s + (P.res.forma || 0) + P.sap.forma, 0);
   R.magro = pil.reduce((s, P) => s + P.sap.magro, 0);
+  R.tipologia = tip;
   R.vaoLivreMax = Math.max(...cintas.map(v => { let mx = 0, run = 0; v.def.sup.forEach((t, s) => { if (s > 0) run += v.def.spans[s - 1]; if (t === 'a' || s === v.def.sup.length - 1) { mx = Math.max(mx, run); run = 0 } }); return mx }));
+  R.avisos = [];
+  if (R.vaoLivreMax > tip.lim + 1e-9) { R.avisos.push({ st: 'out', t: `Vão livre de ${R.vaoLivreMax.toFixed(2)} m passa do limite de ${tip.lim.toFixed(1)} m para “${tip.nome}”. Acima disso pede viga protendida, metálica ou projeto específico.` }); if (R.status !== 'fail') R.status = 'out' }
+  if (tip.id === 'gourmet') R.avisos.push({ st: 'pend', t: 'Churrasqueira, forno e coifa pesam muito num ponto só: confira a viga e a laje embaixo deles em “Calcular uma peça”, com carga concentrada.' });
+  if (!E.fckOk(p.fck)) { R.avisos.push({ st: 'out', t: `C${p.fck} fora do Grupo I (C20 a C50).` }); R.status = 'out' }
   return R;
 };
 
 /* ======================= sugestões automáticas ======================= */
 E.sugerir = function (tipo, p) {
-  const run = q => tipo === 'viga' ? E.viga(q) : tipo === 'laje' ? E.laje(q) : E.pilar(q);
+  const run = q => tipo === 'viga' ? E.viga({ ...q, _sub: true }) : tipo === 'laje' ? E.laje(q) : E.pilar(q);
   if (tipo === 'viga') { for (let h = Math.ceil(p.h / 5) * 5 + 5; h <= 120; h += 5) { const r = run({ ...p, h, modo: 'dim' }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'h', valor: h, txt: `altura de ${h} cm` } } for (let b = p.b + 5; b <= 40; b += 5) for (let h = p.h; h <= 120; h += 5) { const r = run({ ...p, b, h, modo: 'dim' }); if (r.status === 'ok') return { campo: 'bh', b, valor: h, txt: `seção ${b} × ${h} cm` } } }
   if (tipo === 'laje') { for (let h = p.h + 1; h <= 25; h++) { const r = run({ ...p, h }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'h', valor: h, txt: `espessura de ${h} cm` } } }
   if (tipo === 'pilar') { for (const [b, h] of [[p.b, p.h + 5], [p.b, p.h + 10], [p.b + 5, p.h + 5], [p.b + 5, p.h + 10], [p.b + 10, p.h + 10], [p.b + 10, p.h + 20], [p.b + 20, p.h + 20]]) { const r = run({ ...p, b, h, modo: 'dim' }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'bh', b, valor: h, txt: `seção ${b} × ${h} cm` } } }
@@ -839,6 +899,43 @@ E.corte = function (pcs, BARCM = 1200) {
     return { d, bars: bars.length, used: g.used / 100, kg: bars.length * 12 * E.kgm(d), kgUsed: g.used / 100 * E.kgm(d), pat: Object.values(pat).sort((a, b) => b.n - a.n) };
   });
 };
+
+/* ======================= feedback didático: causa física/normativa + como corrigir ======================= */
+const DICAS = [
+  [/^Concreto C\d+ no Grupo I/, 'Concreto fora da faixa em que as fórmulas simplificadas da norma valem.', 'Use concreto de C20 a C50. Acima disso o cálculo exige o diagrama completo do Grupo II.'],
+  [/^Flexão positiva/, 'O momento de cálculo passa do que a seção resiste com essa armadura de baixo.', 'Aumente a altura h (é o mais eficiente), use mais barras ou bitola maior, ou suba o fck.'],
+  [/^Flexão negativa/, 'Nos apoios e balanços a armadura de cima não dá conta do momento negativo.', 'Aumente as barras de cima ou a altura h.'],
+  [/Linha neutra/, 'Linha neutra funda demais (x/d > 0,45): o concreto esmagaria antes do aço escoar, e a peça romperia sem aviso (domínio 4).', 'Aumente a altura h ou a largura b, suba o fck, ou use armadura dupla (barras comprimidas em cima). Tirar aço de baixo não resolve se o momento pede essa área.'],
+  [/^Armadura mínima/, 'Abaixo da armadura mínima a peça romperia de forma frágil logo ao fissurar.', 'Aumente o número de barras ou a bitola até passar da área mínima.'],
+  [/^Armadura máxima/, 'Aço demais para o tamanho da seção: fica difícil concretar e a ruptura vira frágil.', 'Aumente a seção (b ou h) em vez de colocar mais ferro.'],
+  [/não cabem/, 'As barras não cabem na largura com o espaço mínimo para a brita passar.', 'Use bitola maior com menos barras, aumente a largura b ou distribua em duas camadas.'],
+  [/^Largura mínima/, 'Vigas com menos de 12 cm não têm espaço para estribo, barras e cobrimento.', 'Use b ≥ 12 cm (14 cm na alvenaria comum).'],
+  [/^Biela comprimida/, 'O cortante esmagaria o concreto da alma da viga. Estribo não resolve isso.', 'Aumente a largura b, a altura h ou o fck.'],
+  [/^Estribos:/, 'Os estribos não resistem ao cortante de cálculo.', 'Diminua o espaçamento ou aumente a bitola do estribo.'],
+  [/^Estribo mínimo/, 'Estribo abaixo da taxa mínima da norma.', 'Diminua o espaçamento ou aumente a bitola do estribo.'],
+  [/^Espaçamento \d/, 'Estribos espaçados demais deixam fissuras inclinadas passarem entre eles.', 'Reduza o espaçamento até o máximo indicado.'],
+  [/^Flecha/, 'A peça vai descer demais com o tempo (fluência), trincando paredes e pisos.', 'Aumente a altura h: a rigidez cresce com h³. Mais aço ajuda pouco.'],
+  [/fissuras/, 'As fissuras ficariam mais abertas que o limite da classe de agressividade, abrindo caminho para a corrosão.', 'Use mais barras de bitola menor (mesma área) ou aumente a área de aço para baixar a tensão nele.'],
+  [/^Concreto C\d+ ≥/, 'Concreto abaixo do mínimo para a agressividade do ambiente (tab. 7.1).', 'Use o fck mínimo da classe escolhida.'],
+  [/Cobrimento/, 'Cobrimento menor que o da tabela 7.2: o ferro enferruja antes do tempo.', 'Aumente o cobrimento até o valor da norma.'],
+  [/^Esbeltez/, 'Pilar fino demais para a altura: flamba antes de esmagar.', 'Aumente o lado nessa direção ou trave o pilar no meio da altura (viga ou cinta intermediária).'],
+  [/^Flexo-compressão|^Flexão oblíqua/, 'A seção não resiste à combinação de carga vertical com momentos (incluindo 2ª ordem).', 'Aumente a seção ou o fck. Aumentar o lado menor reduz muito o efeito de 2ª ordem.'],
+  [/^Compressão: ν/, 'Força normal alta demais para a área de concreto.', 'Aumente a seção ou o fck.'],
+  [/^As = .*entre mínimo/, 'Área de aço fora dos limites (0,4% a 4% da seção).', 'Ajuste o número de barras ou a bitola.'],
+  [/^Barras longitudinais/, 'Bitola fora do intervalo permitido para pilares.', 'Use barras de 10 mm até 1/8 do menor lado.'],
+  [/^Menor lado/, 'Seção abaixo do mínimo da norma para pilares.', 'Use pelo menos 14 cm e 360 cm². Entre 14 e 19 cm as cargas são majoradas por γn.'],
+  [/^Espessura/, 'Laje mais fina que o mínimo da norma para esse uso.', 'Aumente a espessura.'],
+  [/^Positivo|^Negativo/, 'A armadura da laje não alcança a área necessária.', 'Aumente a espessura ou reduza o espaçamento das barras.'],
+  [/^Cisalhamento sem estribos/, 'A laje não resiste ao cortante sem estribos.', 'Aumente a espessura (altura útil d).'],
+  [/^Sem sondagem/, 'Sem sondagem não se conhece a resistência do solo.', 'Faça sondagem SPT e informe a tensão admissível do laudo (NBR 6122).'],
+  [/^Tensão média|^Tensão máxima/, 'O solo recebe mais pressão do que aguenta.', 'Confira a carga e a tensão admissível. A sapata precisa ser maior ou a fundação, outra.'],
+  [/^Excentricidade/, 'Com tanta excentricidade parte da base levanta do solo.', 'Aumente a sapata na direção do momento ou use viga de equilíbrio.'],
+  [/^Compressão diagonal/, 'O concreto em volta do pilar esmagaria.', 'Aumente a seção do pilar na base, a altura da sapata ou o fck.'],
+  [/^Armadura na direção/, 'A sapata está baixa demais para o momento na seção S1.', 'Aumente a altura da sapata.'],
+  [/^Sapata rígida/, 'Sapata flexível: o modelo de cálculo usado aqui vale só para sapata rígida.', 'Aumente a altura até h ≥ (A − a0)/3.']
+];
+function addDicas(R) { (R.checks || []).forEach(c => { if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ') }) }
+E.addDicas = addDicas;
 
 function statusOf(ch) { return ch.some(c => c.st === 'fail') ? 'fail' : ch.some(c => c.st === 'out') ? 'out' : ch.some(c => c.st === 'pend') ? 'pend' : 'ok' }
 function fmtPhi(p) { return String(p).replace('.', ',') }
@@ -899,6 +996,35 @@ E.testes = function () {
   const tot2 = ob2.pilares.reduce((s, P) => s + P.Nk, 0), carga2 = ob2.lajes.reduce((s, L) => s + L.lx * L.ly * (25 * ob2.hLaje / 100 + 1 + 1.0), 0) + ob2.cintas.reduce((s, v) => s + v.res.Md.pp * v.def.spans.reduce((a, b) => a + b, 0), 0);
   ok('Obra sem o pilar central: carga vai para os outros 8 pilares', tot2, carga2, 0.03, 'Equilíbrio global (viga apoiada em viga)');
   return T;
+};
+
+
+/* ======================= benchmarks normativos: valor esperado (cálculo à mão, independente) × motor ======================= */
+E.benchmarks = function () {
+  const out = [], fyd = 50 / 1.15, num = (g, esp, calc, un, tol = 0.02) => ({ g, esp, calc, un, pass: Math.abs(calc - esp) <= tol * Math.abs(esp || 1) }), cond = (g, esp, calc, pass) => ({ g, esp, calc, pass });
+  const base = { fck: 25, caa: 2, P: [], psi1: 0.4, psi2: 0.3 };
+  // 1. viga biapoiada subarmada
+  { const L = 5, g = 15, q = 8, b = 20, h = 50, r = E.viga({ ...base, spans: [L], sup: ['a', 'a'], b, h, gAdd: [g], q: [q], modo: 'dim', _sub: true });
+    const pp = 25 * b * h / 1e4, Md = 1.4 * (g + pp + q) * L * L / 8, fcd = 25 / 14, d = r.d, x = 1.25 * d * (1 - Math.sqrt(1 - Md * 100 / (0.425 * fcd * b * d * d))), As = Md * 100 / (fyd * (d - 0.4 * x));
+    out.push({ nome: 'Viga biapoiada subarmada', desc: `Vão ${L} m, ${b} × ${h} cm, C25, g = ${g} + q = ${q} kN/m`, fonte: 'Md = 1,4(g + q)L²/8; bloco retangular 0,8x (NBR 6118, 17.2.2)', linhas: [num('Md', Md, r.Md.pos, 'kN·m', 0.005), num('x/d', x / d, r.flex.pos.xd, '', 0.01), num('As,calc', As, r.flex.pos.As, 'cm²', 0.01), cond('Domínio', '2 ou 3 (dúctil)', `domínio ${E.dominio(r.flex.pos.xd)}`, E.dominio(r.flex.pos.xd) <= 3), cond('Situação', 'ATENDE', r.status === 'ok' ? 'ATENDE' : 'NÃO ATENDE', r.status === 'ok')] }) }
+  // 2. viga superarmada (domínio 4 deve ser bloqueado)
+  { const b = 15, h = 30, n = 5, phi = 20, r = E.viga({ ...base, spans: [5], sup: ['a', 'a'], b, h, gAdd: [10], q: [5], modo: 'ver', ver: { nInf: n, phiInf: phi, nSup: 2, phiSup: 8, phit: 5, s: 10 }, _sub: true });
+    const As = E.area(phi, n), xEq = As * fyd / (0.68 * 25 / 14 * b), duct = r.checks.find(c => /Linha neutra/.test(c.t));
+    out.push({ nome: 'Viga superarmada (bloqueio do domínio 4)', desc: `${b} × ${h} cm com ${n} Ø ${phi} (${As.toFixed(1)} cm²), modo verificação`, fonte: 'x/d ≤ 0,45 para fck ≤ 50 MPa (NBR 6118, 14.6.4.3)', linhas: [cond('x (equilíbrio, aço escoando)', `${xEq.toFixed(1)} cm > d = ${r.d.toFixed(1)} cm`, `x/d real = ${r.MRd.xdPos.toFixed(2)}`, xEq > 0.45 * r.d && r.MRd.xdPos > 0.45), cond('Ductilidade', 'NÃO ATENDE', duct && duct.st === 'fail' ? 'NÃO ATENDE' : 'ATENDE', !!duct && duct.st === 'fail'), cond('Peça bloqueada', 'sim', r.status === 'fail' ? 'sim' : 'não', r.status === 'fail')] }) }
+  // 3. balanço com alto cisalhamento
+  { const L = 2, g = 30, q = 10, b = 15, h = 40, r = E.viga({ ...base, spans: [L], sup: ['e', 'l'], b, h, gAdd: [g], q: [q], modo: 'dim', _sub: true });
+    const pp = 25 * b * h / 1e4, Vd = 1.4 * (g + pp + q) * L, Md = 1.4 * (g + pp + q) * L * L / 2, m = E.mat(25), d = r.d, VRd2 = 0.27 * (1 - 25 / 250) * m.fcd * b * d, Vc = 0.6 * m.fctd / 10 * b * d, asw = Math.max((Vd - Vc) / (0.9 * d * 43.5) * 100, 0.2 * m.fctm / 500 * b * 100);
+    out.push({ nome: 'Balanço com cortante alto', desc: `Balanço de ${L} m, ${b} × ${h} cm, g = ${g} + q = ${q} kN/m`, fonte: 'Modelo I: VRd2 = 0,27 αv2 fcd bw d; Asw/s = (Vsd − Vc)/(0,9 d fywd) (NBR 6118, 17.4.2.2)', linhas: [num('Vd', Vd, r.Md.V, 'kN', 0.01), num('Md (engaste)', Md, r.Md.neg, 'kN·m', 0.01), num('VRd2', VRd2, r.est.VRd2, 'kN', 0.005), num('Asw/s necessária', asw, r.est.aswReq, 'cm²/m', 0.01), cond('Biela ≤ VRd2', Vd <= VRd2 ? 'ATENDE' : 'NÃO ATENDE', r.checks.find(c => /^Biela/.test(c.t)).st === 'ok' ? 'ATENDE' : 'NÃO ATENDE', (Vd <= VRd2) === (r.checks.find(c => /^Biela/.test(c.t)).st === 'ok'))] }) }
+  // 4. pilar esbelto (2ª ordem por curvatura aproximada)
+  { const b = 20, h = 20, le = 4, Nk = 300, r = E.pilar({ b, h, le, Nk, fck: 25, caa: 2, modo: 'dim' });
+    const Nd = 1.4 * (Nk + 25 * b * h / 1e4 * le), lam = 3.464 * le * 100 / h, M1 = Nd * (1.5 + 0.03 * h), nu = Nd / (b * h * 25 / 14), ir = Math.min(0.005 / (h * (nu + 0.5)), 0.005 / h), Mt = M1 + Nd * (le * 100) ** 2 / 10 * ir;
+    out.push({ nome: 'Pilar esbelto', desc: `${b} × ${h} cm, ℓe = ${le} m, Nk = ${Nk} kN, sem momento de 1ª ordem`, fonte: 'M1d,mín = Nd(0,015 + 0,03h); pilar-padrão com curvatura aproximada (NBR 6118, 15.8.3.3.2)', linhas: [num('Nd', Nd, r.Nd, 'kN', 0.005), num('λ', lam, r.dx.lam, '', 0.005), cond('Efeito de 2ª ordem', `λ > λ1 = 35`, `λ1 = ${r.dx.lam1.toFixed(0)}`, r.dx.lam > r.dx.lam1), num('Md,tot', Mt / 100, r.dx.Mtot / 100, 'kN·m', 0.01), cond('Situação', 'armadura encontrada ≤ 4%', r.arm ? `${r.arm.n} Ø ${fmtPhi(r.arm.phi)}` : 'sem solução', !!r.arm && r.status !== 'fail')] }) }
+  // 5. sapata isolada
+  { const a0 = 20, b0 = 40, Nk = 500, sig = 200, r = E.sapata({ a0, b0, Nk, Mk: 0, sigma: sig, Df: 1, phiPilar: 12.5, fck: 25, caa: 2 }), D = r.dim;
+    const dd = (a0 - b0) / 200, Aesp = Math.max(0.6, Math.ceil((dd + Math.sqrt(dd * dd + D.N / sig)) * 20 - 1e-9) / 20);
+    out.push({ nome: 'Sapata isolada', desc: `Pilar ${a0} × ${b0} cm, Nk = ${Nk} kN, σadm = ${sig} kPa`, fonte: 'Balanços iguais, A·B ≥ N/σadm (NBR 6122); sapata rígida h ≥ (A − a0)/3 (NBR 6118, 22.6.1)', linhas: [num('Lado A', Aesp, D.A, 'm', 0.001), num('A − B = a0 − b0', (a0 - b0) / 100, D.A - D.B, 'm', 0.001), cond('Tensão média ≤ σadm', `≤ ${sig} kPa`, `${D.sm.toFixed(0)} kPa`, D.sm <= sig), cond('Rigidez', `h ≥ ${((D.A - a0 / 100) / 3 * 100).toFixed(0)} cm`, `h = ${(D.h * 100).toFixed(0)} cm`, D.h >= (D.A - a0 / 100) / 3 - 1e-9), cond('Situação', 'ATENDE', r.status === 'ok' ? 'ATENDE' : 'NÃO ATENDE', r.status === 'ok')] }) }
+  out.forEach(c => c.pass = c.linhas.every(l => l.pass));
+  return out;
 };
 
 G.Motor = E;

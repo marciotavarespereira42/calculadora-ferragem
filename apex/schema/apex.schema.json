@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apex.app/schema/apex.schema.json",
+  "title": "APEX: dados de usuário, obras e peças",
+  "description": "Formato de troca da Calculadora Estrutural APEX. Espelha as tabelas de schema/supabase.sql. Unidades: m, cm (seções), kN, kN/m, kN/m², kPa, MPa.",
+  "type": "object",
+  "required": ["schemaVersion", "engine", "usuario", "obras", "pecas"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "engine": { "type": "string", "description": "Versão do motor de cálculo que gerou os resultados" },
+    "usuario": { "$ref": "#/$defs/usuario" },
+    "obras": { "type": "array", "items": { "$ref": "#/$defs/obra" } },
+    "pecas": { "type": "array", "items": { "$ref": "#/$defs/peca" } },
+    "consolidado": { "type": "array", "items": { "$ref": "#/$defs/consolidado" } }
+  },
+  "$defs": {
+    "usuario": {
+      "type": "object",
+      "required": ["plano"],
+      "properties": {
+        "id": { "type": ["string", "null"], "format": "uuid" },
+        "nome": { "type": ["string", "null"], "maxLength": 120 },
+        "email": { "type": ["string", "null"], "format": "email" },
+        "registroProfissional": {
+          "type": ["object", "null"],
+          "required": ["conselho", "numero"],
+          "properties": {
+            "conselho": { "enum": ["CREA", "CAU", "CFT"] },
+            "numero": { "type": "string", "maxLength": 30 },
+            "uf": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$" }
+          }
+        },
+        "plano": { "enum": ["free", "pro", "escritorio"] },
+        "termosAceitosEm": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "obra": {
+      "type": "object",
+      "required": ["id", "nome", "tipologia", "parametros"],
+      "properties": {
+        "id": { "type": "string" },
+        "nome": { "type": "string", "maxLength": 120 },
+        "tipologia": { "enum": ["casa", "gourmet", "varanda", "salao", "custom"] },
+        "parametros": {
+          "type": "object",
+          "required": ["fck", "caa"],
+          "properties": {
+            "fck": { "type": "integer", "minimum": 20, "maximum": 50, "description": "MPa, Grupo I" },
+            "caa": { "type": "integer", "minimum": 1, "maximum": 4 },
+            "solo": {
+              "type": "object",
+              "properties": {
+                "tensaoAdmissivelKPa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+                "fonte": { "enum": ["sondagem", "sem_sondagem"] }
+              }
+            }
+          }
+        },
+        "geometria": {
+          "type": ["object", "null"],
+          "properties": {
+            "X": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+            "Y": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+            "peDireito": { "type": "number", "exclusiveMinimum": 0 },
+            "filasX": { "type": ["array", "null"], "items": { "type": "number", "minimum": 0 }, "description": "Posição das filas de pilares em x (m), de 0 a X" },
+            "filasY": { "type": ["array", "null"], "items": { "type": "number", "minimum": 0 } },
+            "pilaresRetirados": { "type": "array", "items": { "type": "string", "pattern": "^\\d+,\\d+$" }, "description": "Nós da malha sem pilar (vão livre), no formato 'i,j'" }
+          }
+        },
+        "criadoEm": { "type": "string", "format": "date-time" }
+      }
+    },
+    "peca": {
+      "type": "object",
+      "required": ["id", "obraId", "tipo", "nome", "entradas", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "obraId": { "type": "string" },
+        "tipo": { "enum": ["viga", "pilar", "laje", "sapata", "obra"] },
+        "nome": { "type": "string", "maxLength": 120 },
+        "entradas": { "type": "object", "description": "Entradas do motor exatamente como E.viga/E.pilar/E.laje/E.sapata/E.obra recebem. Recalcular a partir delas reproduz o resultado." },
+        "status": { "enum": ["ok", "fail", "pend", "out"] },
+        "resultado": {
+          "type": ["object", "null"],
+          "properties": {
+            "concretoM3": { "type": "number", "minimum": 0 },
+            "formaM2": { "type": "number", "minimum": 0 },
+            "acoKg": { "$ref": "#/$defs/aco" },
+            "planoCorte": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["bitolaMm", "barras12m"],
+                "properties": {
+                  "bitolaMm": { "enum": [5, 6.3, 8, 10, 12.5, 16, 20, 25] },
+                  "barras12m": { "type": "integer", "minimum": 0 },
+                  "kg": { "type": "number", "minimum": 0 },
+                  "aproveitamento": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "criadoEm": { "type": "string", "format": "date-time" }
+      }
+    },
+    "aco": {
+      "type": "object",
+      "properties": { "CA50": { "type": "number", "minimum": 0 }, "CA60": { "type": "number", "minimum": 0 } }
+    },
+    "consolidado": {
+      "type": "object",
+      "required": ["obraId"],
+      "properties": {
+        "obraId": { "type": "string" },
+        "concretoM3": { "type": "number" },
+        "formaM2": { "type": "number" },
+        "acoKg": { "$ref": "#/$defs/aco" }
+      }
+    }
+  }
+}
