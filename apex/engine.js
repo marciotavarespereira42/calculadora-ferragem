@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.0.0';
+E.VERSION = '9.1.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -385,11 +385,14 @@ E.viga = function (p) {
     const r3 = Ma > 0 ? Math.min(1, (Mr / Ma) ** 3) : 1;
     const Ieq = Math.min(Ic, r3 * Ic + (1 - r3) * est.I2);
     const rhol = sup.As / (b * d), af = 1.32 / (1 + 50 * rhol);
-    const wi = w0 * Ic / Ieq, wt = wi * (1 + af), lim = (balanco ? 2 * L : L) / 250;
+    // vão livre real: apoio interno 'l' (pilar retirado, a viga passa direto) não divide o vão
+    let a = i, z = i + 1; if (!balanco) { while (a > 0 && p.sup[a] === 'l') a--; while (z < nS && p.sup[z] === 'l') z++ }
+    const Lf = balanco ? L : fr.xs[z] - fr.xs[a], livre = Lf > L + 1e-9;
+    const wi = w0 * Ic / Ieq, wt = wi * (1 + af), lim = (balanco ? 2 * L : Lf) / 250;
     if (wt > lim) wOk = false;
-    return { L, Ma, Ieq, wi: wi * 1000, wt: wt * 1000, lim: lim * 1000, af, balanco };
+    return { L, Lf, livre, Ma, Ieq, wi: wi * 1000, wt: wt * 1000, lim: lim * 1000, af, balanco };
   });
-  R.flechas.forEach((f, i) => C('ELS', `Flecha do vão ${i + 1}${f.balanco ? ' (balanço)' : ''}: ${f.wt.toFixed(1)} mm ≤ ${f.balanco ? '2L' : 'L'}/250 = ${f.lim.toFixed(1)} mm (inclui fluência, αf = ${f.af.toFixed(2)})`, f.wt <= f.lim ? 'ok' : 'fail'));
+  R.flechas.forEach((f, i) => C('ELS', `Flecha do vão ${i + 1}${f.balanco ? ' (balanço)' : ''}: ${f.wt.toFixed(1)} mm ≤ ${f.balanco ? '2L' : 'L'}/250 = ${f.lim.toFixed(1)} mm${f.livre ? ` (vão livre L = ${f.Lf.toFixed(2)} m, sem o pilar retirado)` : ''} (inclui fluência, αf = ${f.af.toFixed(2)})`, f.wt <= f.lim ? 'ok' : 'fail'));
   // ---- ELS: fissuração
   const MfrPos = Math.max(0, ...env.Mfr), sig = MfrPos * 100 / (inf.As * (d - est.x / 3));
   const wk = MfrPos > Mr ? E.fissura({ phi: inf.phi, sigma: sig, As: inf.As, b, h, d, c, phit, fctm: m.fctm }) : 0;
@@ -844,19 +847,30 @@ E.obra = function (p) {
   };
   const solveSet = (slab, wallG, hStart) => {
     const lines = []; for (let j = 0; j <= ny; j++) lines.push(lineDef(true, j, slab)); for (let i = 0; i <= nx; i++) lines.push(lineDef(false, i, slab));
-    const hs = lines.map(() => hStart), bs = lines.map(() => bV); let res, P = {};
-    for (let tries = 0; tries < 14; tries++) {
+    const hs = lines.map(() => hStart), bs = lines.map(() => bV), bAp = lines.map(L => L.dirX ? 14 : 30); let res, P = {};
+    for (let tries = 0; tries < 26; tries++) {
       for (let it = 0; it < 4; it++) {
-        res = lines.map((L, li) => E.viga({ _sub: true, bApoio: L.dirX ? 14 : 30, spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
+        res = lines.map((L, li) => E.viga({ _sub: true, bApoio: bAp[li], spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
         const NP = {};
         lines.forEach((L, li) => { const r = res[li]; if (r.err) return; L.sup.forEach((t, s) => { const i = L.dirX ? s : L.k, j = L.dirX ? L.k : s; if (has(i, j) || t !== 'a') return; const other = L.dirX ? 'y' + i : 'x' + j, x = L.dirX ? gy[j] : gx[i]; (NP[other] = NP[other] || []).push({ x, Pg: r.reac[s].Rg, Pq: r.reac[s].Rq }) }) });
         const same = JSON.stringify(NP) === JSON.stringify(P); P = NP; if (same) break;
       }
       let grow = false;
-      res.forEach((r, li) => { if ((r.status === 'fail' || r.err) && hs[li] < 80) { grow = true; if (hs[li] >= 60 && bs[li] < 20) { bs[li] = 20; hs[li] = 45 } else hs[li] += 5 } });
+      res.forEach((r, li) => {
+        if (!(r.status === 'fail' || r.err)) return;
+        // ancoragem no apoio de extremidade: não se resolve com altura; alarga o pilar na direção da viga
+        const fl = (r.checks || []).filter(c => c.st === 'fail'), anc = fl.some(c => /apoio de extremidade/.test(c.t)), other = !!r.err || fl.some(c => !/apoio de extremidade/.test(c.t));
+        const nxt = [19, 25, 30, 40, 50].find(v => v > bAp[li]); if (anc && nxt) { bAp[li] = nxt; grow = true }
+        if (!other) return;
+        if (hs[li] < 60) { hs[li] += 5; grow = true }
+        else if (bs[li] < 20) { bs[li] = 20; hs[li] = 45; grow = true }
+        else if (hs[li] < 80) { hs[li] += 5; grow = true }
+        else if (bs[li] < 30) { bs[li] += 5; grow = true }
+        else if (hs[li] < 100) { hs[li] += 5; grow = true }
+      });
       if (!grow) break;
     }
-    return { lines, res, hs, bs, h: Math.max(...hs) };
+    return { lines, res, hs, bs, bAp, h: Math.max(...hs) };
   };
   const arm = p.arm || {}, keyOf = (pre, L) => `${pre}:${L.dirX ? 'x' : 'y'}${L.k}`;
   const manualViga = (set, pre) => set.lines.forEach((L, li) => { const o = arm[keyOf(pre, L)]; if (!o) return; const r0 = set.res[li]; if (r0.err) return; set.res[li] = E.viga({ ...r0.inp, _sub: true, modo: 'ver', ver: o }); set.res[li].manual = true });
@@ -873,10 +887,15 @@ E.obra = function (p) {
     if (!has(i, j)) continue;
     pil.push({ i, j, nome: `P${pil.length + 1}`, Nk: reacAt(cintas, i, j), Nbald: reacAt(balds, i, j) });
   }
+  // largura mínima do pilar na direção x, exigida pela ancoragem das vigas em x que terminam nele
+  // (vigas em y exigem o lado h do pilar)
+  const needB = {}, needH = {};
+  [C, Bd].forEach(set => set.lines.forEach((L, li) => { const n = L.dirX ? nx : ny; [0, n].forEach(s => { const k = L.dirX ? s + ',' + L.k : L.k + ',' + s, tg = L.dirX ? needB : needH; tg[k] = Math.max(tg[k] || 0, set.bAp[li]) }) }));
+  const SEC = [[14, 30], [19, 30], [19, 40], [20, 50], [25, 50], [30, 50], [30, 60]];
   pil.forEach(P => {
-    P.b = 14; P.h = 30;
-    P.res = E.pilar({ b: 14, h: 30, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' });
-    if (P.res.status === 'fail' || P.res.err) for (const [b, h] of [[19, 30], [19, 40], [20, 50], [25, 50]]) { P.b = b; P.h = h; P.res = E.pilar({ b, h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' }); if (P.res.status !== 'fail' && !P.res.err) break }
+    const k0 = P.i + ',' + P.j, nb = needB[k0] || 14, nh = needH[k0] || 30, secs = SEC.filter(([b, h]) => b >= nb && h >= nh);
+    if (!secs.length) secs.push([Math.max(14, nb), Math.max(30, nh, nb)]);
+    for (const [b, h] of secs) { P.b = b; P.h = h; P.res = E.pilar({ b, h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' }); if (P.res.status !== 'fail' && !P.res.err) break }
     const N = P.Nk + 25 * (P.res.conc || 0.15) + P.Nbald;
     const kp = 'p:' + P.i + ',' + P.j, ks = 's:' + P.i + ',' + P.j; P.key = kp; P.keyS = ks;
     if (arm[kp]) { const rr = E.pilar({ b: P.b, h: P.h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'ver', ver: arm[kp] }); if (!rr.err || rr.checks.length) { P.res = rr; P.res.manual = true } }

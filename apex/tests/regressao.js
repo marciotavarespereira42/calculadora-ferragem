@@ -35,6 +35,8 @@ const CASOS = {
   'obra salão 12 × 8 m': () => M.obra(obra({ tipologia: 'salao', X: 12, Y: 8, vaoMax: 6, uso: 'salao' })),
   'obra com vãos diferentes e pilar retirado': () => M.obra(obra({ gx: [0, 5.15, 8], gy: [0, 3.4, 6.4], Y: 6.4, rem: ['1,1'] })),
   'obra com armadura manual': () => M.obra(obra({ arm: { 'c:x0': { nInf: 2, phiInf: 6.3, nSup: 2, phiSup: 8, phiPorta: 8, phit: 5, s: 24 } } })),
+  'obra salão 10 × 8 m (ancoragem nos pilares)': () => M.obra(obra({ tipologia: 'salao', X: 10, Y: 8, vaoMax: 6, uso: 'salao' })),
+  'obra casa sem o pilar central': () => M.obra(obra({ rem: ['1,1'] })),
   'obra com sondagem (σ = 150)': () => M.obra(obra({ sigma: 150 })),
   'testes internos do motor': () => M.testes(),
   'benchmarks normativos': () => M.benchmarks()

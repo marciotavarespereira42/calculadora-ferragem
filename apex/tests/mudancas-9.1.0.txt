@@ -1,0 +1,133 @@
+✕ obra salão 12 × 8 m
+✕ obra com vãos diferentes e pilar retirado
+✕ testes internos do motor
+Regressão: 22/25 casos idênticos ao snapshot de 2026-12-12T14:52:49.355Z (motor 9.0.0).
+  ✓ viga exemplo (dimensionar) — ok
+  ✓ viga exemplo (verificar existente) — ok
+  ✓ viga contínua 3,5 + 4 m com engaste — ok
+  ✓ viga com balanço 3 + 1,2 m — ok
+  ✓ viga reprovada 5 m, 14 × 25 (verificar) — fail
+  ✓ viga modelo II 30° — ok
+  ✓ pilar exemplo (dimensionar) — ok
+  ✓ pilar exemplo (verificar existente) — ok
+  ✓ pilar em balanço com momento — out
+  ✓ pilar reprovado 14 × 30, 600 kN (verificar) — fail
+  ✓ laje exemplo 4 × 5 m — ok
+  ✓ laje engastada em dois lados — ok
+  ✓ laje em balanço — ok
+  ✓ laje reprovada 5 × 6 m, h = 8 — fail
+  ✓ sapata exemplo (σ = 200 kPa) — ok
+  ✓ sapata sem sondagem — pend
+  ✓ sapata com momento — ok
+  ✓ sapata malha manual — ok
+  ✓ obra exemplo 8 × 6 m — pend
+  ✓ obra salão 12 × 8 m — pend
+  ✓ obra com vãos diferentes e pilar retirado — out
+  ✓ obra com armadura manual — fail
+  ✓ obra com sondagem (σ = 150) — ok
+  ✓ testes internos do motor
+  ✓ benchmarks normativos
+
+Textos de explicação alterados (não são números): 155
+  · pilar reprovado 14 × 30, 600 kN (verificar).checks.7.t: "As = 3.14 cm² entre mínimo 3.64 e máximo 16.8 cm² (4%, fora das emendas)" → "As = 3.14 cm² fora do intervalo de mínimo 3.64 a máximo 16.8 cm² (4%, fora das emendas)"
+  · obra salão 12 × 8 m.cintas.1.res.memo.0: "Peso próprio: 25 × 0.20 × 0.80 = 4.00 kN/m" → "Peso próprio: 25 × 0.14 × 0.50 = 1.75 kN/m"
+  · obra salão 12 × 8 m.cintas.1.res.memo.2: "Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = 136.75 kN·m; Md− = -206.11 kN·m; Vd = 171.76 kN" → "Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = 128.83 kN·m; Md− = -191.93 kN·m; Vd = 159.95 kN"
+  · obra salão 12 × 8 m.cintas.1.res.memo.3: "Flexão positiva: d = 75.7 cm; x = 7.8 cm; x/d = 0.102 (domínio 2); As,calc = 4.33 cm²; As,mín = 2.40 cm²; As,ef = 4 Ø 12,5 = 4.91 cm² (ρ = 0.307%)" → "Flexão positiva: d = 43.5 cm; x = 19.8 cm; x/d = 0.450 (domínio 3, limitado a 0,45 com armadura dupla); As,calc = 8.19 cm²; As,mín = 1.05 cm²; As,ef = 3 Ø 20 = 9.42 cm² (ρ = 1.346%)"
+  · obra salão 12 × 8 m.cintas.1.res.memo.4: "Flexão negativa: x/d = 0.158; As,calc = 6.68 cm²; As,ef = 3 Ø 20 = 9.42 cm²" → "Flexão negativa: x/d = 0.450; As,calc = 11.87 cm²; As,ef = 4 Ø 20 = 12.57 cm²"
+  · obra salão 12 × 8 m.cintas.1.res.memo.5: "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 111.9 kN; As,calc = (aℓ/d)·Vd/fyd = 2.57 cm²; lb = 47 cm; necessário 17.3 cm; disponível 11.0 cm" → "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 104.8 kN; As,calc = (aℓ/d)·Vd/fyd = 1.71 cm²; lb = 75 cm; necessário 22.6 cm; disponível 27.0 cm"
+  · obra salão 12 × 8 m.cintas.1.res.memo.6: "Cisalhamento, modelo I (θ = 45°): Vd = 171.8 kN; VRd2 = 657.4 kN; Vc = 116.6 kN; Asw/s calc = 1.86 cm²/m; mín = 2.05 cm²/m; adotado Ø 6,3 c/ 30 = 2.08 cm²/m → VRd3 = 178.2 kN" → "Cisalhamento, modelo I (θ = 45°): Vd = 159.9 kN; VRd2 = 264.3 kN; Vc = 46.9 kN; Asw/s calc = 6.64 cm²/m; mín = 1.44 cm²/m; adotado Ø 5 c/ 5 = 7.85 cm²/m → VRd3 = 180.6 kN"
+  · obra salão 12 × 8 m.cintas.1.res.memo.7: "Decalagem do diagrama de momentos: aℓ = 75.7 cm (d·Vd/[2(Vd − Vc)], entre 0,5d e d)" → "Decalagem do diagrama de momentos: aℓ = 30.8 cm (d·Vd/[2(Vd − Vc)], entre 0,5d e d)"
+  · obra salão 12 × 8 m.cintas.1.res.memo.8: "Ancoragem Ø 12,5: fbd = 2.89 MPa; lb = 47 cm; lb,nec (com gancho) = 29 cm" → "Ancoragem Ø 20: fbd = 2.89 MPa; lb = 75 cm; lb,nec (com gancho) = 44 cm"
+  · obra salão 12 × 8 m.cintas.1.res.memo.9: "Estádio II: x = 14.0 cm; III = 187394 cm⁴; Ic = 853333 cm⁴; Mr = 82.08 kN·m" → "Estádio II: x = 14.3 cm; III = 92811 cm⁴; Ic = 145833 cm⁴; Mr = 22.44 kN·m"
+  · obra salão 12 × 8 m.cintas.4.res.memo.0: "Peso próprio: 25 × 0.20 × 0.80 = 4.00 kN/m" → "Peso próprio: 25 × 0.30 × 0.95 = 7.13 kN/m"
+  · obra salão 12 × 8 m.cintas.4.res.memo.2: "Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = 973.32 kN·m; Md− = 0.00 kN·m; Vd = 314.90 kN" → "Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = 961.07 kN·m; Md− = 0.00 kN·m; Vd = 320.59 kN"
+  · obra salão 12 × 8 m.cintas.4.res.memo.3: "Flexão positiva: d = 72.9 cm; x = 33.8 cm; x/d = 0.450 (domínio 3, limitado a 0,45 com armadura dupla); As,calc = 34.14 cm²; As,mín = 2.40 cm²; As,ef = 99 Ø 25 = 33.89 cm² (ρ = 2.118%)" → "Flexão positiva: d = 88.4 cm; x = 36.0 cm; x/d = 0.411 (domínio 3); As,calc = 30.20 cm²; As,mín = 4.28 cm²; As,ef = 10 Ø 20 = 31.42 cm² (ρ = 1.102%)"
+  · obra salão 12 × 8 m.cintas.4.res.memo.4: "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 314.9 kN; As,calc = (aℓ/d)·Vd/fyd = 5.62 cm²; lb = 94 cm; necessário 28.3 cm; disponível 27.0 cm" → "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 320.6 kN; As,calc = (aℓ/d)·Vd/fyd = 7.37 cm²; lb = 75 cm; necessário 22.6 cm; disponível 37.0 cm"
+  · obra salão 12 × 8 m.cintas.4.res.memo.5: "Cisalhamento, modelo I (θ = 45°): Vd = 314.9 kN; VRd2 = 632.4 kN; Vc = 112.1 kN; Asw/s calc = 7.11 cm²/m; mín = 2.05 cm²/m; adotado Ø 6,3 c/ 8 = 7.79 cm²/m → VRd3 = 334.5 kN" → "Cisalhamento, modelo I (θ = 45°): Vd = 320.6 kN; VRd2 = 1150.4 kN; Vc = 204.0 kN; Asw/s calc = 3.37 cm²/m; mín = 3.08 cm²/m; adotado Ø 6,3 c/ 18 = 3.46 cm²/m → VRd3 = 323.8 kN"
+  · obra salão 12 × 8 m.cintas.4.res.memo.6: "Decalagem do diagrama de momentos: aℓ = 56.6 cm (d·Vd/[2(Vd − Vc)], entre 0,5d e d)" → "Decalagem do diagrama de momentos: aℓ = 88.4 cm (d·Vd/[2(Vd − Vc)], entre 0,5d e d)"
+  · obra salão 12 × 8 m.cintas.4.res.memo.7: "Ancoragem Ø 25: fbd = 2.89 MPa; lb = 94 cm; lb,nec (com gancho) = 66 cm" → "Ancoragem Ø 20: fbd = 2.89 MPa; lb = 75 cm; lb,nec (com gancho) = 48 cm"
+  · obra salão 12 × 8 m.cintas.4.res.memo.8: "Estádio II: x = 30.6 cm; III = 799089 cm⁴; Ic = 853333 cm⁴; Mr = 82.08 kN·m" → "Estádio II: x = 31.9 cm; III = 1201508 cm⁴; Ic = 2143438 cm⁴; Mr = 173.62 kN·m"
+  · obra salão 12 × 8 m.balds.4.res.checks.7.t: "Barras de baixo no apoio de extremidade: precisa 22.6 cm ≤ 27.0 cm disponíveis (lb,nec com gancho, mín. r + 5,5φ e 6 cm; apoio de 30 cm menos o cobrimento)" → "Barras de baixo no apoio de extremidade: precisa 22.6 cm ≤ 37.0 cm disponíveis (lb,nec com gancho, mín. r + 5,5φ e 6 cm; apoio de 40 cm menos o cobrimento)"
+  · obra salão 12 × 8 m.balds.4.res.checks.16.t: "Flecha do vão 1: 31.0 mm > L/250 = 16.0 mm (inclui fluência, αf = 1.27)" → "Flecha do vão 1: 31.0 mm ≤ L/250 = 32.0 mm (vão livre L = 8.00 m, sem o pilar retirado) (inclui fluência, αf = 1.27)"
+  · obra salão 12 × 8 m.balds.4.res.checks.16.causa: "A peça vai descer demais com o tempo (fluência), trincando paredes e pisos." → "undefined"
+  · obra salão 12 × 8 m.balds.4.res.checks.16.fazer: "Aumente a altura h: a rigidez cresce com h³. Mais aço ajuda pouco." → "undefined"
+  · obra salão 12 × 8 m.balds.4.res.checks.17.t: "Flecha do vão 2: 31.0 mm > L/250 = 16.0 mm (inclui fluência, αf = 1.27)" → "Flecha do vão 2: 31.0 mm ≤ L/250 = 32.0 mm (vão livre L = 8.00 m, sem o pilar retirado) (inclui fluência, αf = 1.27)"
+  · obra salão 12 × 8 m.balds.4.res.checks.17.causa: "A peça vai descer demais com o tempo (fluência), trincando paredes e pisos." → "undefined"
+  · obra salão 12 × 8 m.balds.4.res.checks.17.fazer: "Aumente a altura h: a rigidez cresce com h³. Mais aço ajuda pouco." → "undefined"
+  · obra salão 12 × 8 m.balds.4.res.memo.4: "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 83.0 kN; As,calc = (aℓ/d)·Vd/fyd = 1.91 cm²; lb = 75 cm; necessário 22.6 cm; disponível 27.0 cm" → "Ancoragem no apoio de extremidade (18.3.2.4.1): Vd = 83.0 kN; As,calc = (aℓ/d)·Vd/fyd = 1.91 cm²; lb = 75 cm; necessário 22.6 cm; disponível 37.0 cm"
+  · obra salão 12 × 8 m.pilares.1.res.checks.2.t: "Esbeltez em y: λ = 32 ≤ λ1 = 35 (sem 2ª ordem)" → "Esbeltez em y: λ = 24 ≤ λ1 = 35 (sem 2ª ordem)"
+  · obra salão 12 × 8 m.pilares.1.res.checks.3.t: "Flexo-compressão em x: Md = 17.6 ≤ MRd = 26.4 kN·m" → "Flexo-compressão em x: Md = 17.9 ≤ MRd = 33.0 kN·m"
+  · obra salão 12 × 8 m.pilares.1.res.checks.4.t: "Flexo-compressão em y: Md = 10.2 ≤ MRd = 45.4 kN·m" → "Flexo-compressão em y: Md = 11.7 ≤ MRd = 75.7 kN·m"
+  · obra salão 12 × 8 m.pilares.1.res.checks.5.t: "Compressão: ν = 0.42 (força normal reduzida)" → "Compressão: ν = 0.32 (força normal reduzida)"
+  · obra salão 12 × 8 m.pilares.1.res.checks.7.t: "As = 3.14 cm² entre mínimo 2.28 e máximo 22.8 cm² (4%, fora das emendas)" → "As = 3.14 cm² entre mínimo 3.04 e máximo 30.4 cm² (4%, fora das emendas)"
+  · obra salão 12 × 8 m.pilares.1.res.checks.9.t: "Espaçamento entre barras ≤ 38 cm (máx. 22.0 cm)" → "Espaçamento entre barras ≤ 38 cm (máx. 32.0 cm)"
+  · obra salão 12 × 8 m.pilares.1.res.memo.0: "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 426.0 kN" → "Nd = 1,4 × γn(1.00) × (Nk + peso próprio) = 433.6 kN"
+  · obra salão 12 × 8 m.pilares.1.res.memo.1: "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 8.82 kN·m; αb = 1.00; Md,tot = 17.61 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)" → "Direção x (lado 19 cm): λ = 51.0; λ1 = 35.0; M1d,mín = 8.98 kN·m; αb = 1.00; Md,tot = 17.92 kN·m (2ª ordem pela curvatura aproximada, 1/r = 2.63e-4 cm⁻¹)"
+  · obra salão 12 × 8 m.pilares.1.res.memo.2: "Direção y (lado 30 cm): λ = 32.3; λ1 = 35.0; M1d,mín = 10.22 kN·m; αb = 1.00; Md,tot = 10.22 kN·m" → "Direção y (lado 40 cm): λ = 24.2; λ1 = 35.0; M1d,mín = 11.71 kN·m; αb = 1.00; Md,tot = 11.71 kN·m"
+  · obra salão 12 × 8 m.pilares.1.res.memo.4: "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.55%); As,mín = 2.28 cm²; MRd,x = 26.4 kN·m; MRd,y = 45.4 kN·m (análise não linear da seção)" → "Armadura adotada: 4 Ø 10 = 3.14 cm² (ρ = 0.41%); As,mín = 3.04 cm²; MRd,x = 33.0 kN·m; MRd,y = 75.7 kN·m (análise não linear da seção)"
+  · obra salão 12 × 8 m.pilares.1.sap.checks.2.t: "Tensão média 97 kPa ≤ 100 kPa" → "Tensão média 95 kPa ≤ 100 kPa"
+  · obra salão 12 × 8 m.pilares.1.sap.checks.5.t: "Armadura na direção A: 21 Ø 10 c/ 11,5 cm = 16.49 cm² ≥ 16.45 cm² (Md = 140.0 kN·m)" → "Armadura na direção A: 22 Ø 10 c/ 11,4 cm = 17.28 cm² ≥ 17.15 cm² (Md = 141.8 kN·m)"
+  · obra salão 12 × 8 m.pilares.1.sap.checks.6.t: "Espaçamento da malha A: 11,5 cm entre 10 e 20 cm" → "Espaçamento da malha A: 11,4 cm entre 10 e 20 cm"
+  · obra salão 12 × 8 m.pilares.1.sap.checks.7.t: "Armadura na direção B: 20 Ø 10 c/ 11,3 cm = 15.71 cm² ≥ 15.40 cm² (Md = 140.5 kN·m)" → "Armadura na direção B: 20 Ø 10 c/ 11,3 cm = 15.71 cm² ≥ 15.40 cm² (Md = 140.4 kN·m)"
+
+DIFERENÇAS NUMÉRICAS OU DE STATUS: 5376
+  ✕ obra salão 12 × 8 m.hCinta: 80 → 95
+  ✕ obra salão 12 × 8 m.hBald: 80 → 75
+  ✕ obra salão 12 × 8 m.cintas.1.res.checks: tamanho 22 → 21
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.1: 20.18044629 → 18.90691113
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.2: 38.75066016 → 36.31433203
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.3: 38.75066016 → 36.31433203
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.4: 55.7106416 → 52.2222627
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.5: 71.06039063 → 66.63070312
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.6: 71.06039063 → 66.63070312
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.7: 84.79990723 → 79.53965332
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.8: 96.92919141 → 90.94911328
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.9: 96.92919141 → 90.94911328
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.10: 107.4482432 → 100.859083
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.11: 116.3570625 → 109.2695625
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.12: 116.3570625 → 109.2695625
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.13: 123.6556494 → 116.1805518
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.14: 129.3440039 → 121.5920508
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.15: 129.3440039 → 121.5920508
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.16: 133.422126 → 125.5040596
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.17: 135.8900156 → 127.9165781
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.18: 135.8900156 → 127.9165781
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.19: 136.7476729 → 128.8296064
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.20: 135.9950977 → 128.2431445
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.21: 135.9950977 → 128.2431445
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.22: 133.63229 → 126.1571924
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.23: 129.65925 → 122.57175
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.24: 129.65925 → 122.57175
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.25: 124.0759775 → 117.4868174
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.26: 116.8824727 → 110.9023945
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.27: 116.8824727 → 110.9023945
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.28: 108.0787354 → 102.8184814
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.29: 97.66476563 → 93.23507813
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.30: 97.66476563 → 93.23507813
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.31: 85.64056348 → 82.15218457
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.32: 72.00612891 → 69.56980078
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.33: 72.00612891 → 69.56980078
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.34: 56.76146191 → 55.48792676
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.37: 24.22302246 → 25.21179199
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.38: 7.151777344 → 9.208417969
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.39: 7.151777344 → 9.208417969
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.40: -11.30717285 → -8.10355957
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.41: -31.15382813 → -26.72414062
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.42: -31.15382813 → -26.72414062
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.43: -40.33308105 → -34.59821777
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.44: -50.06865234 → -42.94951172
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.45: -50.06865234 → -42.94951172
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.46: -60.36054199 → -51.77802246
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.47: -71.20875 → -61.08375
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.48: -71.20875 → -61.08375
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.49: -60.36054199 → -51.77802246
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.50: -50.06865234 → -42.94951172
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.51: -50.06865234 → -42.94951172
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.52: -40.33308105 → -34.59821777
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.53: -31.15382812 → -26.72414063
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.54: -31.15382812 → -26.72414063
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.55: -11.30717285 → -8.10355957
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.56: 7.151777344 → 9.208417969
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.57: 7.151777344 → 9.208417969
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.58: 24.22302246 → 25.21179199
+  ✕ obra salão 12 × 8 m.cintas.1.res.env.Mmax.61: 56.76146191 → 55.48792676
