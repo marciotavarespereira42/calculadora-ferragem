@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de ferragem</title>
+<meta name="claude:search" content="Calculadora de ferragem (vergalhão) para obra: laje, viga ou baldrame, pilar, sapata e barras avulsas. A pessoa digita as medidas e a armação e recebe quantas barras de 12 m comprar, o peso em kg, o plano de corte otimizado, o concreto e o arame. Monta uma lista de compras da obra inteira para copiar ou mandar no WhatsApp. Visual limpo, com letras grandes, desenho da peça e destaque em laranja.">
+<meta name="description" content="Calcule quantas barras de aço comprar para laje, viga, pilar e sapata. Plano de corte em barras de 12 m, peso em kg, concreto e lista de compras para o WhatsApp. Grátis e sem anúncios.">
+<meta name="theme-color" content="#22282c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ferragem">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#111416);--card:light-dark(#fff,#1a1f22);--ink:light-dark(#1b1f22,#eceff1);--mut:light-dark(#5b646b,#a3adb4);
+--line:light-dark(#dcdcd8,#2d3539);--band:#22282c;--acc:#ff6a13;--acc2:light-dark(#c94a00,#ff8a45);--soft:light-dark(#fff1e8,#2a1e16);
+--conc:light-dark(#d8d8d2,#3a4044);--steel:light-dark(#7a4a2c,#d08a5a);--ok:light-dark(#1d6b45,#5fd39a);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,38px)}h3{font-size:22px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--band);color:#f4f4f2;padding:22px 0 0}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.tag{display:inline-block;background:var(--acc);color:#1b1f22;font-weight:700;padding:2px 10px;border-radius:4px;font-size:14px;margin-bottom:8px}
+header h1{font-size:clamp(34px,5.5vw,52px)}
+header p{margin:6px 0 0;color:#c9cfd3;max-width:60ch}
+@media(max-width:600px){header{padding-top:14px}header p{font-size:15px}.tag{font-size:13px}.card{padding:16px;border-radius:12px}main{padding-top:14px}.wrap{padding:0 12px}h2{font-size:28px}}
+input,select{-webkit-tap-highlight-color:transparent}
+button,a,label{touch-action:manipulation}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-top:18px;scrollbar-width:none}
+.tabs button{flex:none;display:flex;align-items:center;gap:8px;border:0;background:#323a3f;color:#e8ebed;padding:12px 16px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600;min-height:52px}
+.tabs button svg{width:26px;height:26px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs button[aria-selected=true] svg{color:var(--acc)}
+main{padding:22px 0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.grp{margin:18px 0 8px;font-weight:700;color:var(--acc2);font-size:15px}
+.grp:first-child{margin-top:0}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.f label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.f small{display:block;color:var(--mut);font-size:13px;margin-top:3px;line-height:1.3}
+.in{display:flex;align-items:stretch;border:2px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+.in:focus-within{border-color:var(--acc)}
+.in input,.in select{flex:1;border:0;background:transparent;padding:10px 12px;font-size:18px;min-height:48px;width:100%;outline:none}
+.in span{display:flex;align-items:center;padding:0 12px;background:var(--bg);color:var(--mut);font-weight:600;font-size:15px}
+.f.bad .in{border-color:var(--err)}
+.f.wide{grid-column:1/-1}
+.chk{grid-column:1/-1;display:flex;gap:12px;align-items:center;font-weight:600;cursor:pointer;min-height:44px}
+.chk input{width:26px;height:26px;accent-color:var(--acc)}
+.res{position:sticky;top:12px}
+.buy{display:grid;gap:10px;margin:14px 0}
+.bi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px}
+.bi b{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.bi .t{font-weight:600;line-height:1.25}.bi .t small{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.bi .k{font-weight:700;text-align:end;white-space:nowrap}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.tot div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tot small{display:block;color:var(--mut);font-size:13px;line-height:1.2}
+.tot strong{font:700 24px/1.2 "Barlow Condensed",sans-serif}
+.err{color:var(--err);font-weight:600;background:light-dark(#fdecea,#3a1c1a);padding:12px 14px;border-radius:10px}
+svg.dg{width:100%;height:auto;display:block;background:var(--bg);border-radius:12px;margin-top:4px}
+.dg text{font:600 13px Barlow,sans-serif;fill:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1b1f22}
+.btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.full{width:100%}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:end;white-space:nowrap}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
+.cut{display:flex;height:26px;border-radius:5px;overflow:hidden;background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px);margin:4px 0 2px}
+.cut i{display:block;background:var(--steel);border-right:2px solid var(--card);color:#fff;font:600 12px/26px Barlow,sans-serif;font-style:normal;text-align:center;overflow:hidden;white-space:nowrap}
+.cp{margin:10px 0 14px}.cp p{margin:0;font-size:15px}
+.muted{color:var(--mut);font-size:15px}
+section{margin-top:26px}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list{list-style:none;padding:0;margin:10px 0}
+.list .x{border:0;background:transparent;color:var(--err);font-weight:700;cursor:pointer;min-height:44px;min-width:44px;font-size:15px}
+.bi.shop .pr{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--mut);font-weight:600}
+.price{width:150px;flex:none}
+.price input{font-size:18px;padding:8px 10px;min-height:44px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:s}
+.steps div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.steps b{display:inline-flex;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#1b1f22;align-items:center;justify-content:center;font-size:18px;margin-bottom:6px}
+.note{border-inline-start:5px solid var(--acc);background:var(--card);padding:14px 16px;border-radius:0 12px 12px 0}
+footer{margin-top:30px;background:var(--band);color:#c9cfd3;padding:22px 0;font-size:15px}
+.nbr{border:2px solid var(--line);border-radius:12px;padding:4px 14px 8px;margin:4px 0 12px}
+.nbr summary{gap:10px}
+.nbr ul{list-style:none;padding:0;margin:6px 0}
+.nbr li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35}
+.nbr li small{display:block;color:var(--mut);font-size:13px}
+.st{display:inline-flex;flex:none;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
+.st.g{background:var(--ok);color:var(--card)}.st.w{background:var(--acc);color:#1b1f22}
+details.adv{grid-column:1/-1;margin:16px 0 0;border:2px dashed var(--line);border-radius:12px;padding:2px 14px 12px}
+details.adv summary{color:var(--acc2)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:static}.steps{grid-template-columns:minmax(0,1fr)}}
+.mini{display:none}
+@media(max-width:900px){.mini{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:10px;align-items:center;justify-content:space-between;background:var(--band);color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0004}.mini b{font:700 22px/1.1 "Barlow Condensed",sans-serif}.mini small{display:block;color:#c9cfd3;font-size:13px}.mini a{background:var(--acc);color:#1b1f22;font-weight:700;border-radius:10px;padding:10px 14px;text-decoration:none;min-height:44px;display:flex;align-items:center}body{padding-bottom:80px}}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:12px}.tabs button{border-radius:10px;flex-direction:column;gap:2px;padding:8px 4px;font-size:15px;min-height:62px}.tabs button[aria-selected=true]{background:var(--acc);color:#1b1f22}.tabs button[aria-selected=true] svg{color:#1b1f22}}
+@media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.tot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bi b{font-size:34px}.tabs button span{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{header .tabs,.no-print,footer{display:none}body{background:#fff;color:#000}.card{border:0}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div>
+   <span class="tag">Grátis · sem anúncios · sem cadastro</span>
+   <h1>Calculadora de ferragem</h1>
+   <p>Digite as medidas da peça e a armação do projeto. A calculadora diz quantas barras de 12 m comprar, quanto pesam e como cortar, com o menor desperdício.</p>
+  </div>
+ </div>
+ <div class="wrap"><nav class="tabs" id="tabs" role="tablist" aria-label="Tipo de peça"></nav></div>
+</header>
+
+<main class="wrap">
+ <div class="grid">
+  <div class="card" id="form" role="tabpanel"></div>
+  <div class="card res" id="res" aria-live="polite"></div>
+ </div>
+
+ <section id="lista">
+  <div class="row" style="justify-content:space-between">
+   <h2>Lista de compras da obra</h2>
+  </div>
+  <p class="muted">Junte todas as peças da obra aqui. A calculadora junta os cortes de todas elas para aproveitar as sobras e gastar menos barras.</p>
+  <div class="card" id="listCard"></div>
+ </section>
+
+ <section>
+  <h2>Como usar</h2>
+  <div class="steps" style="margin-top:14px">
+   <div><b>1</b><h3>Escolha a peça</h3><p>Laje, viga ou baldrame, pilar, sapata ou barra avulsa, nas abas lá em cima.</p></div>
+   <div><b>2</b><h3>Digite as medidas</h3><p>Medidas da peça e a armação do projeto: bitola, quantidade de barras e espaçamento. Pode usar vírgula: 2,5.</p></div>
+   <div><b>3</b><h3>Junte na lista</h3><p>Toque em “Adicionar à lista”. No fim, copie a lista ou mande no WhatsApp para o depósito ou para o armador.</p></div>
+  </div>
+ </section>
+
+ <section>
+  <h2>Tabela de bitolas</h2>
+  <p class="muted">Peso do vergalhão por metro e por barra de 12 m (valores nominais da NBR 7480).</p>
+  <div class="card scroll"><table id="bitTable"></table></div>
+ </section>
+
+ <section>
+  <div class="note">
+   <h3>Importante</h3>
+   <p style="margin:6px 0 0">Esta calculadora faz o <strong>levantamento de material</strong> a partir da armação que você informa. Ela <strong>não dimensiona a estrutura</strong>. A bitola, a quantidade de barras e o espaçamento vêm do projeto estrutural feito por engenheiro. Os números que aparecem ao abrir a calculadora são só exemplos.</p>
+  </div>
+ </section>
+</main>
+
+<footer><div class="wrap">Calculadora de ferragem · Funciona no celular e no computador · Os dados ficam só no seu aparelho.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<div class="mini no-print" id="mini"></div>
+
+<script>
+{
+const BAR=12, BARCM=1200;
+const BIT=[[4.2,.109,'CA-60',''],[5,.154,'CA-60',''],[6.3,.245,'CA-50','1/4"'],[8,.395,'CA-50','5/16"'],[10,.617,'CA-50','3/8"'],[12.5,.963,'CA-50','1/2"'],[16,1.578,'CA-50','5/8"'],[20,2.466,'CA-50','3/4"'],[25,3.853,'CA-50','1"']];
+const bit=d=>BIT.find(b=>b[0]==d)||BIT[3];
+const kgm=d=>bit(d)[1];
+const fmt=(n,dec=2)=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:dec,minimumFractionDigits:0});
+const fmtF=(n,dec=2)=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:dec,minimumFractionDigits:dec});
+const nomeD=d=>{const b=bit(d);return fmt(b[0],1)+' mm'+(b[3]?' ('+b[3]+')':'')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const G=(t,adv)=>({g:t,adv}), N=(id,l,u,v,h)=>({id,l,u,v,h,t:'n'}), S=(id,l,v,h)=>({id,l,v,h,t:'s'}), C=(id,l,v)=>({id,l,v,t:'c'}), T=(id,l,v)=>({id,l,v,t:'t'});
+
+const IC={
+laje:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l13-6 13 6-13 6z"/><path d="M3 12v4l13 6 13-6v-4"/></svg>',
+viga:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="11" width="28" height="10" rx="1"/><path d="M6 11v10M11 11v10M16 11v10M21 11v10M26 11v10"/></svg>',
+pilar:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="11" y="2" width="10" height="28" rx="1"/><path d="M11 8h10M11 14h10M11 20h10M11 26h10"/></svg>',
+sapata:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="13" y="3" width="6" height="15"/><path d="M3 24l6-6h14l6 6v4H3z"/></svg>',
+avulsa:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 22L22 3M10 29L29 10"/><path d="M6 19l3 3M10 15l3 3M14 11l3 3M13 26l3 3M17 22l3 3M21 18l3 3"/></svg>'
+};
+
+const ELS={
+laje:{t:'Laje',full:'Laje maciça',f:[T('nome','Nome da peça (opcional)','Laje'),G('Medidas da laje'),N('A','Comprimento','m',5),N('B','Largura','m',4),N('t','Espessura','cm',10),N('q','Lajes iguais','un',1),
+ G('Armação do projeto'),S('d1','Bitola das barras no comprimento',6.3),N('e1','Espaçamento','cm',15,'De centro a centro das barras'),S('d2','Bitola das barras na largura',6.3),N('e2','Espaçamento','cm',15),C('dupla','Malha dupla (uma em cima e outra embaixo)',false),
+ G('Ajustes avançados (cobrimento e dobras)',1),N('c','Cobrimento','cm',2.5,'Distância do aço até a borda'),N('g','Dobra em cada ponta','cm',10)]},
+viga:{t:'Viga / baldrame',full:'Viga, baldrame ou cinta',f:[T('nome','Nome da peça (opcional)','Viga'),G('Medidas da viga'),N('L','Comprimento','m',6),N('q','Vigas iguais','un',1),N('b','Largura','cm',15),N('h','Altura','cm',30),
+ G('Armação do projeto'),N('ni','Barras de baixo','un',3),S('di','Bitola de baixo',10),N('ns','Barras de cima','un',2),S('ds','Bitola de cima',8),S('de','Bitola do estribo',5),N('ee','Espaçamento do estribo','cm',15),
+ G('Ajustes avançados (cobrimento, pele, ancoragem)',1),N('c','Cobrimento','cm',3),N('nm','Barras do meio (pele)','un',0,'Para vigas com mais de 60 cm de altura'),S('dm','Bitola do meio',6.3),N('a','Ancoragem em cada ponta','cm',20,'Dobra ou espera nas pontas')]},
+pilar:{t:'Pilar',full:'Pilar ou coluna',f:[T('nome','Nome da peça (opcional)','Pilar'),G('Medidas do pilar'),N('H','Altura','m',2.8),N('q','Pilares iguais','un',4),N('b','Largura','cm',20),N('h','Profundidade','cm',20),
+ G('Armação do projeto'),N('n','Barras verticais','un',4,'Mínimo 4, uma em cada canto'),S('d','Bitola das barras',10),S('de','Bitola do estribo',5),N('ee','Espaçamento do estribo','cm',12),
+ G('Ajustes avançados (cobrimento e espera)',1),N('c','Cobrimento','cm',3),N('esp','Espera / transpasse','cm',50,'Sobra para emendar na fundação ou no andar de cima')]},
+sapata:{t:'Sapata',full:'Sapata ou bloco',f:[T('nome','Nome da peça (opcional)','Sapata'),G('Medidas da sapata'),N('A','Comprimento','cm',80),N('B','Largura','cm',80),N('alt','Altura','cm',30),N('q','Sapatas iguais','un',4),
+ G('Armação do projeto'),S('d1','Bitola no comprimento',10),N('e1','Espaçamento','cm',15),S('d2','Bitola na largura',10),N('e2','Espaçamento','cm',15),
+ G('Ajustes avançados (cobrimento e dobras)',1),N('c','Cobrimento','cm',5),N('g','Dobra para cima em cada ponta','cm',15)]},
+avulsa:{t:'Barra avulsa',full:'Barras ou estribos avulsos',f:[T('nome','Nome da peça (opcional)','Peças avulsas'),G('Barras retas'),N('qb','Quantidade de barras','un',10),N('Lb','Comprimento de cada uma','m',3.5),S('db','Bitola',8),
+ G('Estribos'),N('qe','Quantidade de estribos','un',0,'Deixe 0 se não precisar'),N('be','Largura do estribo','cm',10,'Medida externa do estribo pronto'),N('he','Altura do estribo','cm',25),S('de','Bitola do estribo',5)]}
+};
+
+// ---------- state ----------
+let store={};try{store=JSON.parse(localStorage.getItem('calcFerragem')||'{}')}catch(e){}
+const st={tab:store.tab||'viga',vals:store.vals||{},list:store.list||[],prices:store.prices||{},marg:store.marg??5};
+const save=()=>{try{localStorage.setItem('calcFerragem',JSON.stringify(st))}catch(e){}};
+for(const k in ELS){st.vals[k]=st.vals[k]||{};for(const f of ELS[k].f)if(f.id&&st.vals[k][f.id]===undefined)st.vals[k][f.id]=f.v}
+
+const num=v=>{if(typeof v==='number')return v;const s=String(v).trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');return s===''?NaN:Number(s)};
+
+// ---------- calculations ----------
+const hook=(d)=>Math.max(5,d); // gancho do estribo em cm: maior entre 5 cm e 10 diâmetros
+const estribo=(b,h,c,d)=>(2*(b-2*c)+2*(h-2*c)+2*hook(d))/100;
+function calc(el,v){
+ const o={pc:[],conc:0,err:[]};const P=(nm,d,len,qty)=>{if(qty>0&&len>0)o.pc.push({nm,d:+d,len,qty:Math.round(qty)})};
+ const need=(ids,min=0)=>{for(const i of ids){if(!(num(v[i])>min))o.err.push(i)}};
+ const x={};for(const k in v)x[k]=num(v[k]);
+ if(el==='laje'){need(['A','B','t','q','e1','e2','g'].filter(Boolean));need(['c'],-1);if(o.err.length)return o;
+  const m=(v.dupla?2:1)*x.q, c=x.c;
+  const nA=Math.floor((x.B*100-2*c)/x.e1)+1, lA=(x.A*100-2*c+2*x.g)/100;
+  const nB=Math.floor((x.A*100-2*c)/x.e2)+1, lB=(x.B*100-2*c+2*x.g)/100;
+  if(nA<1||nB<1||lA<=0||lB<=0){o.err.push('c');return o}
+  P('Barras no comprimento'+(v.dupla?' (2 malhas)':''),v.d1,lA,nA*m);P('Barras na largura'+(v.dupla?' (2 malhas)':''),v.d2,lB,nB*m);
+  o.conc=x.A*x.B*x.t/100*x.q;o.dg={t:'malha',A:x.A,B:x.B,nA,nB};}
+ if(el==='viga'){need(['L','q','b','h','ee','ni']);need(['c','a','ns','nm'],-1);if(o.err.length)return o;
+  const c=x.c, ll=(x.L*100-2*c+2*x.a)/100, ne=Math.floor((x.L*100-2*c)/x.ee)+1, le=estribo(x.b,x.h,c,+v.de);
+  if(x.b-2*c<=0||x.h-2*c<=0){o.err.push('c');return o}
+  P('Barras de baixo',v.di,ll,x.ni*x.q);P('Barras de cima',v.ds,ll,x.ns*x.q);P('Barras do meio',v.dm,ll,x.nm*x.q);
+  P('Estribos '+fmt(x.b-2*c,1)+' × '+fmt(x.h-2*c,1)+' cm',v.de,le,ne*x.q);
+  o.conc=x.L*x.b*x.h/1e4*x.q;o.dg={t:'viga',b:x.b,h:x.h,c,ni:x.ni,ns:x.ns,nm:x.nm,ne};}
+ if(el==='pilar'){need(['H','q','b','h','ee']);need(['c','esp'],-1);if(!(x.n>=4))o.err.push('n');if(o.err.length)return o;
+  const c=x.c, ll=(x.H*100+x.esp)/100, ne=Math.floor(x.H*100/x.ee)+1, le=estribo(x.b,x.h,c,+v.de);
+  if(x.b-2*c<=0||x.h-2*c<=0){o.err.push('c');return o}
+  P('Barras verticais',v.d,ll,x.n*x.q);P('Estribos '+fmt(x.b-2*c,1)+' × '+fmt(x.h-2*c,1)+' cm',v.de,le,ne*x.q);
+  o.conc=x.H*x.b*x.h/1e4*x.q;o.dg={t:'pilar',b:x.b,h:x.h,c,n:Math.round(x.n),ne};}
+ if(el==='sapata'){need(['A','B','alt','q','e1','e2']);need(['c','g'],-1);if(o.err.length)return o;
+  const c=x.c, nA=Math.floor((x.B-2*c)/x.e1)+1, lA=(x.A-2*c+2*x.g)/100, nB=Math.floor((x.A-2*c)/x.e2)+1, lB=(x.B-2*c+2*x.g)/100;
+  if(nA<1||nB<1||x.A-2*c<=0||x.B-2*c<=0){o.err.push('c');return o}
+  P('Barras no comprimento',v.d1,lA,nA*x.q);P('Barras na largura',v.d2,lB,nB*x.q);
+  o.conc=x.A*x.B*x.alt/1e6*x.q;o.dg={t:'malha',A:x.A/100,B:x.B/100,nA,nB};}
+ if(el==='avulsa'){need(['qb','Lb','qe','be','he'],-1);if(o.err.length)return o;
+  if(x.qb>0&&!(x.Lb>0))o.err.push('Lb');if(x.qe>0&&!(x.be>0&&x.he>0))o.err.push('be');if(o.err.length)return o;
+  P('Barras retas',v.db,x.Lb,x.qb);P('Estribos '+fmt(x.be,1)+' × '+fmt(x.he,1)+' cm',v.de,(2*x.be+2*x.he+2*hook(+v.de))/100,x.qe);
+  o.dg={t:'avulsa',qb:x.qb,Lb:x.Lb,qe:x.qe};}
+ return o;
+}
+
+// Plano de corte: junta todas as peças da mesma bitola e corta as barras de 12 m pelo método "maior primeiro" (FFD)
+function optimize(pcs){
+ const by={};
+ for(const p of pcs){
+  const d=p.d, g=by[d]||(by[d]={d,cuts:[],used:0,lapM:0});
+  const cm=Math.ceil(p.len*100-1e-6);let parts=[cm];
+  if(cm>BARCM){const lap=Math.ceil(50*d/10);parts=[];let rem=cm;while(rem>BARCM){parts.push(BARCM);rem=rem-BARCM+lap;g.lapM+=lap/100*p.qty}parts.push(rem)}
+  for(let i=0;i<p.qty;i++)for(const c of parts){g.cuts.push(c);g.used+=c}
+ }
+ const out=[];
+ for(const d of Object.keys(by).map(Number).sort((a,b)=>a-b)){
+  const g=by[d];g.cuts.sort((a,b)=>b-a);const bars=[];
+  for(const c of g.cuts){let b=null;for(const x of bars)if(x.r>=c){b=x;break}if(!b){b={r:BARCM,c:[]};bars.push(b)}b.r-=c;b.c.push(c)}
+  const pat={};for(const b of bars){const k=b.c.join('+');(pat[k]||(pat[k]={c:b.c,r:b.r,n:0})).n++}
+  out.push({d,bars:bars.length,used:g.used/100,lap:g.lapM,sobra:bars.reduce((s,b)=>s+b.r,0)/100,pat:Object.values(pat).sort((a,b)=>b.n-a.n)});
+ }
+ return out;
+}
+const withMarg=n=>n+Math.ceil(n*Math.max(0,st.marg)/100);
+
+
+// Conferência das regras mínimas de detalhamento (NBR 6118 e NBR 6122). Não substitui o cálculo estrutural.
+const area=(d,n=1)=>n*Math.PI*(d/10)**2/4; // cm²
+function checks(el,v){
+ const x={};for(const k in v)x[k]=num(v[k]);const out=[];const C=(ok,t,dica)=>out.push({ok,t,dica});
+ const cob=(min,urb,el2)=>C(x.c>=urb,`Cobrimento de ${fmt(x.c,1)} cm`+(x.c>=urb?'':x.c>=min?` serve só em local seco ou rural. Em cidade use ${fmt(urb,1)} cm.`:` está abaixo do mínimo (${fmt(min,1)} cm).`),x.c>=urb?`Mínimo ${fmt(urb,1)} cm para ${el2} em área urbana`:'');
+ if(el==='viga'){
+  const dl=+v.di,dt=+v.de,d=x.h-x.c-dt/10-dl/20,smax=Math.min(.6*d,30),bh=x.b*x.h,As=area(dl,x.ni),Ast=As+area(+v.ds,x.ns)+area(+v.dm,x.nm);
+  C(x.b>=12,`Largura de ${fmt(x.b,1)} cm`+(x.b>=12?' (mínimo 12 cm)':' está abaixo do mínimo de 12 cm'));
+  const gap=Math.max(2,dl/10,2.3),need=x.ni*dl/10+(x.ni-1)*gap,avail=x.b-2*x.c-2*dt/10;
+  C(need<=avail,need<=avail?`As ${fmt(x.ni,0)} barras de baixo cabem numa camada`:`As ${fmt(x.ni,0)} barras de baixo não cabem numa camada. Precisam de ${fmt(need,1)} cm e só há ${fmt(avail,1)} cm.`);
+  C(As>=.0015*bh,`Aço de baixo: ${fmt(As,2)} cm²`+(As>=.0015*bh?` (mínimo ${fmt(.0015*bh,2)} cm²)`:` está abaixo do mínimo de ${fmt(.0015*bh,2)} cm²`));
+  C(Ast<=.04*bh,Ast<=.04*bh?'Total de aço abaixo do máximo de 4% da seção':'Aço demais: passou de 4% da seção');
+  C(dt>=5&&dt<=x.b,`Estribo de ${fmt(dt,1)} mm`+(dt>=5&&dt<=x.b?' (entre 5 mm e 1/10 da largura)':' fora do limite (mín. 5 mm, máx. 1/10 da largura)'));
+  C(x.ee<=smax,`Estribo a cada ${fmt(x.ee,1)} cm`+(x.ee<=smax?` (máximo ${fmt(smax,1)} cm)`:` está espaçado demais. O máximo é ${fmt(smax,1)} cm.`),'Máximo de 0,6·d e 30 cm, para esforço cortante comum');
+  if(x.h>60)C(x.nm>=2,x.nm>=2?'Armadura de pele presente (viga com mais de 60 cm)':'Viga com mais de 60 cm de altura precisa de armadura de pele. Coloque as barras do meio em “Ajustes avançados”.');
+  cob(2.5,3,'vigas');
+ }
+ if(el==='pilar'){
+  const dl=+v.d,dt=+v.de,mn=Math.min(x.b,x.h),mx=Math.max(x.b,x.h),Ac=x.b*x.h,As=area(dl,x.n),smax=Math.min(20,mn,12*dl/10);
+  C(mn>=19,`Menor lado de ${fmt(mn,1)} cm`+(mn>=19?' (mínimo 19 cm)':mn>=14?' só é permitido com coeficiente adicional de segurança. Confirme com o engenheiro.':' está abaixo do mínimo de 14 cm'));
+  C(x.n>=4,`${fmt(x.n,0)} barras verticais (mínimo 4, uma em cada canto)`);
+  C(dl>=10&&dl<=mn*10/8,`Barra de ${fmt(dl,1)} mm`+(dl>=10&&dl<=mn*10/8?' (entre 10 mm e 1/8 do menor lado)':dl<10?' é fina demais. O mínimo no pilar é 10 mm.':' é grossa demais para o tamanho do pilar.'));
+  C(As>=.004*Ac,`Aço: ${fmt(As,2)} cm²`+(As>=.004*Ac?` (mínimo 0,4% = ${fmt(.004*Ac,2)} cm²)`:` está abaixo do mínimo de 0,4% (${fmt(.004*Ac,2)} cm²)`));
+  C(As<=.04*Ac,As<=.04*Ac?'Aço abaixo do máximo de 4% da seção':'Aço acima de 4% da seção: as emendas não vão caber');
+  const ex=Math.round(x.n)-4,k=Math.ceil(ex/2),sp=(mx-2*x.c)/(k+1);
+  C(sp<=40,sp<=40?`Distância entre barras verticais até ${fmt(sp,1)} cm (máximo 40 cm)`:`Barras verticais muito afastadas (${fmt(sp,1)} cm). O máximo é 40 cm: aumente o número de barras.`);
+  C(dt>=5&&dt>=dl/4,`Estribo de ${fmt(dt,1)} mm`+(dt>=5&&dt>=dl/4?' (mínimo 5 mm e 1/4 da barra)':` é fino demais. O mínimo é ${fmt(Math.max(5,dl/4),1)} mm.`));
+  C(x.ee<=smax,`Estribo a cada ${fmt(x.ee,1)} cm`+(x.ee<=smax?` (máximo ${fmt(smax,1)} cm)`:` está espaçado demais. O máximo é ${fmt(smax,1)} cm.`),'Menor entre 20 cm, o menor lado e 12 vezes a barra (CA-50)');
+  cob(2.5,3,'pilares');
+ }
+ if(el==='laje'){
+  const shortW=x.B<=x.A; // barras paralelas ao vão menor são as principais
+  const [dp,ep,ds,es]=shortW?[+v.d2,x.e2,+v.d1,x.e1]:[+v.d1,x.e1,+v.d2,x.e2];
+  const Asp=area(dp)*100/ep,Ass=area(ds)*100/es,minp=.1*x.t;
+  C(x.t>=8,`Espessura de ${fmt(x.t,1)} cm`+(x.t>=8?' (mínimo 8 cm para piso)':x.t>=7?' só serve para cobertura sem balanço. Piso precisa de 8 cm.':' está abaixo do mínimo'));
+  C(Math.max(dp,ds)<=x.t*10/8,Math.max(dp,ds)<=x.t*10/8?'Bitola dentro do máximo (1/8 da espessura)':'Bitola grossa demais para a espessura da laje');
+  C(ep<=Math.min(20,2*x.t),`Barras principais (no vão menor) a cada ${fmt(ep,1)} cm`+(ep<=Math.min(20,2*x.t)?` (máximo ${fmt(Math.min(20,2*x.t),1)} cm)`:` estão espaçadas demais. O máximo é ${fmt(Math.min(20,2*x.t),1)} cm.`));
+  C(es<=33,`Barras secundárias a cada ${fmt(es,1)} cm`+(es<=33?' (máximo 33 cm)':' estão espaçadas demais. O máximo é 33 cm.'));
+  C(Asp>=minp,`Aço principal: ${fmt(Asp,2)} cm²/m`+(Asp>=minp?` (mínimo ${fmt(minp,2)})`:` está abaixo do mínimo de ${fmt(minp,2)} cm²/m`));
+  const mins=Math.max(.2*Asp,.9,.075*x.t);C(Ass>=mins,`Aço secundário: ${fmt(Ass,2)} cm²/m`+(Ass>=mins?` (mínimo ${fmt(mins,2)})`:` está abaixo do mínimo de ${fmt(mins,2)} cm²/m`));
+  cob(2,2.5,'lajes');
+ }
+ if(el==='sapata'){
+  C(Math.min(x.A,x.B)>=60,`Menor lado de ${fmt(Math.min(x.A,x.B),1)} cm`+(Math.min(x.A,x.B)>=60?' (mínimo 60 cm pela NBR 6122)':' está abaixo do mínimo de 60 cm (NBR 6122)'));
+  C(x.c>=3,`Cobrimento de ${fmt(x.c,1)} cm`+(x.c>=3?' (mínimo 3 cm em contato com o solo, use lastro de concreto magro)':' está abaixo do mínimo de 3 cm para peça em contato com o solo'));
+  C(Math.max(x.e1,x.e2)<=20,Math.max(x.e1,x.e2)<=20?'Espaçamento da malha até 20 cm (prática recomendada)':'Malha com mais de 20 cm entre barras. Prática recomendada: até 20 cm.');
+ }
+ return out;
+}
+function renderChecks(el,v){
+ const c=checks(el,v);if(!c.length)return '';const bad=c.filter(i=>!i.ok).length;
+ return `<details class="nbr"${bad?' open':''}><summary><span class="st ${bad?'w':'g'}">${bad?'!':'✓'}</span>${bad?`${bad} ponto${bad>1?'s':''} para conferir na NBR 6118`:'Dentro das regras mínimas da NBR 6118'}</summary>
+ <ul>${c.map(i=>`<li class="${i.ok?'g':'w'}"><span class="st ${i.ok?'g':'w'}">${i.ok?'✓':'!'}</span><div>${i.t}${i.dica?`<small>${i.dica}</small>`:''}</div></li>`).join('')}</ul>
+ <p class="muted">Confere as regras de detalhamento da norma, considerando concreto C20 a C30 e aço CA-50. Não confere cargas e vãos: isso é o cálculo do engenheiro. ${bad?'<strong>Se aparecer alerta, mostre ao engenheiro antes de comprar.</strong>':''}</p></details>`;
+}
+// ---------- drawing ----------
+function draw(dg){
+ if(!dg)return '';
+ const W=360,H=230;const S='var(--steel)',K='var(--conc)';let s='';
+ if(dg.t==='malha'){
+  const sc=Math.min((W-90)/dg.A,(H-60)/dg.B),w=dg.A*sc,h=dg.B*sc,x=(W-w)/2+10,y=(H-h)/2-4;
+  s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${K}" rx="3"/>`;
+  const lines=(n,hor)=>{const m=Math.min(n,28);for(let i=0;i<m;i++){const t=m>1?i/(m-1):.5;if(hor){const yy=y+6+t*(h-12);s+=`<line x1="${x+4}" x2="${x+w-4}" y1="${yy}" y2="${yy}" stroke="${S}" stroke-width="2"/>`}else{const xx=x+6+t*(w-12);s+=`<line y1="${y+4}" y2="${y+h-4}" x1="${xx}" x2="${xx}" stroke="${S}" stroke-width="2" opacity=".75"/>`}}};
+  lines(dg.nA,true);lines(dg.nB,false);
+  s+=`<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle">${fmt(dg.A)} m · ${dg.nB} barras</text><text x="${x-8}" y="${y+h/2}" text-anchor="middle" transform="rotate(-90 ${x-8} ${y+h/2})">${fmt(dg.B)} m · ${dg.nA} barras</text>`;
+ } else if(dg.t==='viga'||dg.t==='pilar'){
+  const sc=Math.min((W-140)/dg.b,(H-50)/dg.h),w=dg.b*sc,h=dg.h*sc,x=(W-w)/2-30,y=(H-h)/2,c=Math.max(dg.c*sc,7);
+  s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${K}" rx="2"/><rect x="${x+c}" y="${y+c}" width="${w-2*c}" height="${h-2*c}" fill="none" stroke="${S}" stroke-width="3" rx="4"/>`;
+  const r=Math.max(3.5,Math.min(7,w/16)),x0=x+c+r+1,x1=x+w-c-r-1,y0=y+c+r+1,y1=y+h-c-r-1;const dot=(a,b)=>s+=`<circle cx="${a}" cy="${b}" r="${r}" fill="${S}"/>`;
+  const row=(n,yy)=>{for(let i=0;i<n;i++)dot(n>1?x0+i*(x1-x0)/(n-1):(x0+x1)/2,yy)};
+  if(dg.t==='viga'){row(Math.min(dg.ni,12),y1);row(Math.min(dg.ns,12),y0);const m=Math.min(dg.nm,10);for(let i=0;i<m;i++){const yy=y0+(i+1)*(y1-y0)/(Math.ceil(m/2)+1);if(i%2==0)dot(x0,yy);else dot(x1,y0+i*(y1-y0)/(Math.ceil(m/2)+1))}}
+  else{const n=Math.min(dg.n,24),ex=n-4,horiz=dg.b>=dg.h,k1=Math.ceil(ex/2),k2=ex-k1;dot(x0,y0);dot(x1,y0);dot(x0,y1);dot(x1,y1);
+   const side=(k,a)=>{for(let i=1;i<=k;i++){const t=i/(k+1);if(horiz)dot(x0+t*(x1-x0),a?y0:y1);else dot(a?x0:x1,y0+t*(y1-y0))}};side(k1,1);side(k2,0)}
+  s+=`<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle">${fmt(dg.b,1)} cm</text><text x="${x-8}" y="${y+h/2}" text-anchor="middle" transform="rotate(-90 ${x-8} ${y+h/2})">${fmt(dg.h,1)} cm</text>`;
+  s+=`<text x="${x+w+18}" y="${y+18}">Corte da peça</text><text x="${x+w+18}" y="${y+40}" style="fill:var(--mut)">${dg.ne} estribos</text><text x="${x+w+18}" y="${y+60}" style="fill:var(--mut)">em cada peça</text>`;
+ } else {
+  s+=`<text x="20" y="40">Barras retas: ${fmt(dg.qb,0)} × ${fmt(dg.Lb)} m</text>`;
+  for(let i=0;i<Math.min(dg.qb,6);i++)s+=`<line x1="20" x2="${20+Math.min(320,dg.Lb/12*320)}" y1="${60+i*10}" y2="${60+i*10}" stroke="${S}" stroke-width="4" stroke-linecap="round"/>`;
+  s+=`<text x="20" y="150">Estribos: ${fmt(dg.qe,0)}</text><rect x="20" y="162" width="34" height="50" rx="4" fill="none" stroke="${S}" stroke-width="4"/><rect x="62" y="162" width="34" height="50" rx="4" fill="none" stroke="${S}" stroke-width="4" opacity=".6"/>`;
+ }
+ return `<svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Desenho da peça">${s}</svg>`;
+}
+
+// ---------- render ----------
+const selOpts=v=>BIT.map(b=>`<option value="${b[0]}"${b[0]==v?' selected':''}>${nomeD(b[0])} · ${b[2]}</option>`).join('');
+function renderTabs(){$('tabs').innerHTML=Object.keys(ELS).map(k=>`<button role="tab" id="tab-${k}" aria-selected="${k===st.tab}" data-k="${k}">${IC[k]}<span>${ELS[k].t}</span></button>`).join('')}
+function renderForm(){
+ const el=st.tab,E=ELS[el],v=st.vals[el];let h=`<h2 style="margin-bottom:14px">${E.full}</h2>`,open=false;
+ for(const f of E.f){
+  if(f.g){if(open)h+=open==2?'</div></details>':'</div>';h+=f.adv?`<details class="adv"><summary>${f.g}</summary><div class="fields">`:`<div class="grp">${f.g}</div><div class="fields">`;open=f.adv?2:1;continue}
+  if(!open){h+='<div class="fields">';open=true}
+  const id=`${el}-${f.id}`,val=v[f.id];
+  if(f.t==='c')h+=`<label class="chk"><input type="checkbox" id="${id}" data-f="${f.id}"${val?' checked':''}> ${f.l}</label>`;
+  else h+=`<div class="f${f.t==='t'?' wide':''}" id="w-${id}"><label for="${id}">${f.l}</label><div class="in">${f.t==='s'?`<select id="${id}" data-f="${f.id}">${selOpts(val)}</select>`:`<input id="${id}" data-f="${f.id}" ${f.t==='n'?'inputmode="decimal" enterkeyhint="next" autocomplete="off"':'maxlength="40" enterkeyhint="next"'} value="${esc(f.t==='n'?String(val).replace('.',','):val)}">${f.u?`<span>${f.u}</span>`:''}`}</div>${f.h?`<small>${f.h}</small>`:''}</div>`;
+ }
+ if(open)h+=open==2?'</div></details>':'</div>';
+ h+=`<div class="row" style="margin-top:16px"><button class="btn" id="reset" type="button">Voltar aos valores de exemplo</button></div>`;
+ $('form').innerHTML=h;$('form').setAttribute('aria-labelledby','tab-'+el);
+}
+function buyRows(opt){
+ return opt.map(g=>{const n=withMarg(g.bars),kg=n*BAR*kgm(g.d);return `<div class="bi"><b>${n}</b><div class="t">barra${n>1?'s':''} de ${nomeD(g.d)}<small>${bit(g.d)[2]} · barras de 12 m</small></div><div class="k">${fmt(kg,1)} kg</div></div>`}).join('');
+}
+function cutPlan(opt){
+ return opt.map(g=>`<div class="cp"><h3 style="font-size:19px;margin-bottom:4px">${nomeD(g.d)} · ${g.bars} barra${g.bars>1?'s':''}</h3>`+g.pat.map(p=>{
+  const groups={};p.c.forEach(c=>groups[c]=(groups[c]||0)+1);const desc=Object.entries(groups).sort((a,b)=>b[0]-a[0]).map(([c,k])=>`${k} × ${fmt(c/100)} m`).join(' + ');
+  return `<p><strong>${p.n} barra${p.n>1?'s':''}:</strong> corte ${desc}${p.r>0?` <span class="muted">(sobra ${fmt(p.r/100)} m)</span>`:''}</p><div class="cut" aria-hidden="true">${p.c.map(c=>`<i style="width:${c/12}%">${c>=120?fmt(c/100):''}</i>`).join('')}</div>`}).join('')+`</div>`).join('');
+}
+function pieceTable(pc){
+ return `<div class="scroll"><table><thead><tr><th>Peça</th><th>Bitola</th><th class="n">Qtd.</th><th class="n">Cada</th></tr></thead><tbody>${pc.map(p=>`<tr><td>${esc(p.nm)}</td><td>${fmt(p.d,1)} mm</td><td class="n">${fmt(p.qty,0)}</td><td class="n">${fmt(p.len)} m</td></tr>`).join('')}</tbody></table></div>`;
+}
+const LAB={};for(const k in ELS)for(const f of ELS[k].f)if(f.id)LAB[k+f.id]=f.l;
+function renderRes(){
+ const el=st.tab,o=calc(el,st.vals[el]);
+ document.querySelectorAll('#form .f').forEach(w=>w.classList.remove('bad'));
+ if(o.err.length){o.err.forEach(i=>$(`w-${el}-${i}`)?.classList.add('bad'));
+  $('mini').innerHTML='<div><b>Confira os campos</b><small>Algum número está errado</small></div><a href="#res">Ver</a>';
+  $('res').innerHTML=`<h2>Resultado</h2><p class="err" style="margin-top:12px">Confira ${o.err.length>1?'os campos':'o campo'}: ${[...new Set(o.err)].map(i=>LAB[el+i]||i).join(', ')}. ${o.err.includes('c')?'O cobrimento não pode ser maior que a peça.':'Use números maiores que zero.'}</p>`;return}
+ if(!o.pc.length){$('mini').innerHTML='';$('res').innerHTML=`<h2>Resultado</h2><p class="muted">Digite as quantidades para ver o resultado.</p>`;return}
+ const opt=optimize(o.pc),kg=opt.reduce((s,g)=>s+withMarg(g.bars)*BAR*kgm(g.d),0),used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ const lap=opt.some(g=>g.lap>0),nb=opt.reduce((s,g)=>s+withMarg(g.bars),0);
+ $('mini').innerHTML=`<div><b>${nb} barra${nb>1?'s':''} · ${fmt(kg,1)} kg</b><small>${opt.map(g=>withMarg(g.bars)+' de '+fmt(g.d,1)+' mm').join(' · ')}</small></div><a href="#res">Ver resultado</a>`;
+ $('res').innerHTML=`<h2>Você precisa comprar</h2>
+ <div class="buy">${buyRows(opt)}</div>
+ <div class="tot"><div><small>Aço total</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido*</small><strong>${fmt(Math.max(.5,used*.02),1)} kg</strong></div>${o.conc?`<div><small>Concreto</small><strong>${fmtF(o.conc,2)} m³</strong></div>`:`<div><small>Aproveitamento</small><strong>${fmt(100*opt.reduce((s,g)=>s+g.used,0)/opt.reduce((s,g)=>s+g.bars*BAR,0),0)}%</strong></div>`}</div>
+ ${renderChecks(el,st.vals[el])}
+ ${draw(o.dg)}
+ <button class="btn pri full" id="add" type="button" style="margin-top:14px">+ Adicionar à lista de compras</button>
+ <details><summary>Lista de peças cortadas</summary>${pieceTable(o.pc)}${lap?'<p class="muted">Peças maiores que 12 m levam emenda de 50 vezes a bitola, já somada.</p>':''}</details>
+ <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
+ <p class="muted" style="margin:12px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). *Arame: regra prática de 2% do peso do aço. Concreto sem perdas.</p>`;
+}
+function itemLabel(el,v){const o=calc(el,v);const nm=String(v.nome||ELS[el].t).trim()||ELS[el].t;const x=k=>fmt(num(v[k]));
+ const d={laje:`${x('A')} × ${x('B')} m`,viga:`${x('L')} m, ${x('b')}×${x('h')} cm`,pilar:`${x('H')} m, ${x('b')}×${x('h')} cm`,sapata:`${x('A')}×${x('B')} cm`,avulsa:''}[el];
+ const q=num(v.q);return {nm,det:d+(q>1?` · ${fmt(q,0)} iguais`:''),o}}
+let confirmClear=false;
+function renderList(){
+ const L=st.list;
+ if(!L.length){$('listCard').innerHTML=`<p class="muted" style="margin:0">A lista está vazia. Calcule uma peça acima e toque em “Adicionar à lista de compras”.</p>`;return}
+ const pcs=[],items=[];let conc=0;
+ for(const it of L){const r=itemLabel(it.el,it.v);if(r.o.err.length)continue;pcs.push(...r.o.pc);conc+=r.o.conc||0;items.push({it,r})}
+ const opt=optimize(pcs);let total=0,kg=0,anyP=false;const used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ const rows=opt.map(g=>{const n=withMarg(g.bars),w=n*BAR*kgm(g.d),p=num(st.prices[g.d]);kg+=w;if(p>0){total+=p*n;anyP=true}
+  return `<div class="bi shop"><b>${n}</b><div class="t">barra${n>1?'s':''} de ${nomeD(g.d)}<small>${bit(g.d)[2]} · ${fmt(w,1)} kg</small></div><div class="k">${p>0?'R$ '+fmtF(p*n,2):''}</div><label class="pr"><span>Preço de cada barra</span><span class="in price"><span>R$</span><input inputmode="decimal" enterkeyhint="done" data-p="${g.d}" placeholder="0,00" value="${st.prices[g.d]?esc(String(st.prices[g.d])):''}"></span></label></div>`}).join('');
+ $('listCard').innerHTML=`<h3>Peças da obra (${items.length})</h3>
+ <ul class="list">${items.map(({it,r})=>`<li><div><strong>${esc(r.nm)}</strong> <span class="muted">· ${ELS[it.el].t}${r.det?' · '+esc(r.det):''}</span></div><button class="x" data-del="${it.id}" type="button" aria-label="Remover ${esc(r.nm)}">Remover</button></li>`).join('')}</ul>
+ <h3 style="margin-top:18px">Comprar (barras de 12 m)</h3>
+ <div class="buy">${rows}</div>
+ <div class="tot" style="margin-top:14px"><div><small>Aço total</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,used*.02),1)} kg</strong></div><div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>${anyP?`<div><small>Custo do aço</small><strong>R$ ${fmtF(total,2)}</strong></div>`:''}</div>
+ <div class="row" style="margin:6px 0 14px"><div class="f" style="width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(st.marg).replace('.',','))}"><span>%</span></div></div><p class="muted" style="flex:1;min-width:200px;margin:18px 0 0">O plano de corte já reaproveita as sobras entre todas as peças. A margem cobre erro de corte e barra torta.</p></div>
+ <details><summary>Plano de corte da obra inteira (para o armador)</summary>${cutPlan(opt)}</details>
+ <div class="row" style="margin-top:16px"><button class="btn pri" id="copy" type="button">Copiar lista</button><a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn" id="clear" type="button">${confirmClear?'Toque de novo para apagar':'Limpar lista'}</button></div>`;
+ $('wa').href='https://wa.me/?text='+encodeURIComponent(listText());
+}
+function listText(){
+ const pcs=[];let conc=0;const lines=['*LISTA DE FERRAGEM*',''];
+ for(const it of st.list){const r=itemLabel(it.el,it.v);if(r.o.err.length)continue;pcs.push(...r.o.pc);conc+=r.o.conc||0;lines.push(`• ${r.nm} (${ELS[it.el].t}${r.det?', '+r.det:''})`)}
+ const opt=optimize(pcs);let kg=0,total=0;lines.push('','*Comprar (barras de 12 m):*');
+ for(const g of opt){const n=withMarg(g.bars),w=n*BAR*kgm(g.d),p=num(st.prices[g.d]);kg+=w;if(p>0)total+=p*n;lines.push(`- ${n} barra${n>1?'s':''} de ${nomeD(g.d)} ${bit(g.d)[2]}: ${fmt(w,1)} kg${p>0?` (R$ ${fmtF(p*n,2)})`:''}`)}
+ const used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ lines.push('',`Aço total: ${fmt(kg,1)} kg`,`Arame recozido: ${fmt(Math.max(.5,used*.02),1)} kg`);if(conc)lines.push(`Concreto: ${fmtF(conc,2)} m³`);if(total)lines.push(`Custo do aço: R$ ${fmtF(total,2)}`);
+ lines.push('','*Plano de corte:*');
+ for(const g of opt){lines.push(`${nomeD(g.d)}:`);for(const p of g.pat){const gr={};p.c.forEach(c=>gr[c]=(gr[c]||0)+1);lines.push(`  ${p.n}x barra: `+Object.entries(gr).sort((a,b)=>b[0]-a[0]).map(([c,k])=>`${k} × ${fmt(c/100)} m`).join(' + '))}}
+ if(/^https?:/.test(location.href))lines.push('','Calculado em: '+location.href.split('#')[0]);
+ return lines.join('\n');
+}
+function renderBit(){$('bitTable').innerHTML=`<thead><tr><th>Bitola</th><th>Polegada</th><th class="n">kg/m</th><th class="n">kg por barra</th></tr></thead><tbody>${BIT.map(b=>`<tr><td><strong>${fmt(b[0],1)} mm</strong> <span class="muted">${b[2]}</span></td><td>${b[3]||'–'}</td><td class="n">${fmtF(b[1],3)}</td><td class="n">${fmtF(b[1]*12,2)}</td></tr>`).join('')}</tbody>`}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function setTab(k,focus){if(!ELS[k])return;st.tab=k;save();renderTabs();renderForm();renderRes();if(focus)$('tab-'+k).focus();if(location.hash!=='#'+k)history.replaceState(null,'','#'+k)}
+
+// ---------- events ----------
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.k)});
+$('tabs').addEventListener('keydown',e=>{const ks=Object.keys(ELS),i=ks.indexOf(st.tab);if(e.key==='ArrowRight')setTab(ks[(i+1)%ks.length],1);if(e.key==='ArrowLeft')setTab(ks[(i+ks.length-1)%ks.length],1)});
+$('form').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;st.vals[st.tab][f]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();renderRes()});
+$('form').addEventListener('change',e=>{if(e.target.type==='checkbox'||e.target.tagName==='SELECT'){st.vals[st.tab][e.target.dataset.f]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();renderRes()}});
+$('form').addEventListener('click',e=>{if(e.target.id==='reset'){const v={};for(const f of ELS[st.tab].f)if(f.id)v[f.id]=f.v;st.vals[st.tab]=v;save();renderForm();renderRes();toast('Valores de exemplo restaurados')}});
+$('res').addEventListener('click',e=>{if(e.target.id==='add'){const v=JSON.parse(JSON.stringify(st.vals[st.tab]));st.list.push({id:Date.now()+''+Math.random().toString(36).slice(2,6),el:st.tab,v});save();renderList();toast('Adicionado à lista de compras')}});
+$('listCard').addEventListener('click',async e=>{
+ const del=e.target.dataset.del;if(del){st.list=st.list.filter(i=>i.id!==del);save();renderList();return}
+ if(e.target.id==='clear'){if(!confirmClear){confirmClear=true;renderList();setTimeout(()=>{confirmClear=false;if($('clear'))$('clear').textContent='Limpar lista'},4000);return}confirmClear=false;st.list=[];save();renderList();toast('Lista apagada');return}
+ if(e.target.id==='copy'){const txt=listText();let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(err){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(x){}ta.remove()}toast(ok?'Lista copiada. É só colar onde quiser.':'Não deu para copiar. Use o botão do WhatsApp.')}
+});
+let lt;$('listCard').addEventListener('input',e=>{const p=e.target.dataset.p;if(p!==undefined)st.prices[p]=e.target.value;else if(e.target.id==='marg'){const m=num(e.target.value);st.marg=m>=0&&m<=100?m:0}else return;save();clearTimeout(lt);lt=setTimeout(()=>{const id=e.target.id||'',dp=p,pos=e.target.selectionStart;renderList();renderRes();const n=id?$(id):document.querySelector(`[data-p="${dp}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},500)});
+$('mini').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefault();$('res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(ELS[k]&&k!==st.tab)setTab(k)});
+
+$('form').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const all=[...$('form').querySelectorAll('input:not([type=checkbox]),select')].filter(n=>n.offsetParent);const i=all.indexOf(e.target);if(all[i+1])all[i+1].focus();else{e.target.blur();$('res').scrollIntoView()}}});
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+const h0=location.hash.slice(1);if(ELS[h0])st.tab=h0;
+renderTabs();renderForm();renderRes();renderList();renderBit();
+}
+</script>
+</body>
+</html>

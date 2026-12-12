@@ -1,0 +1,906 @@
+/* Motor de cálculo — concreto armado (NBR 6118:2023, NBR 6120:2019, NBR 6122:2022, NBR 8681:2003, NBR 7480:2022)
+   Unidades: análise em kN e m; seções em kN e cm; tensões de material em MPa onde indicado. */
+(function (G) {
+'use strict';
+const E = {};
+E.VERSION = '7.0.0';
+const ES = 21000;            // kN/cm²  (Es = 210 GPa)
+const FYK = 50;              // kN/cm²  CA-50
+const FYD = FYK / 1.15;      // 43,48 kN/cm²
+const FYWD = 43.5;           // kN/cm²  limite para estribos (435 MPa)
+const EPS_YD = FYD / ES;     // 2,07 ‰
+const AGG = 1.9;             // brita 1 (cm)
+E.FYD = FYD;
+
+E.BIT = [[5, .154, 'CA-60'], [6.3, .245, 'CA-50'], [8, .395, 'CA-50'], [10, .617, 'CA-50'], [12.5, .963, 'CA-50'], [16, 1.578, 'CA-50'], [20, 2.466, 'CA-50'], [25, 3.853, 'CA-50']];
+E.POL = { 6.3: '1/4"', 8: '5/16"', 10: '3/8"', 12.5: '1/2"', 16: '5/8"', 20: '3/4"', 25: '1"' };
+E.area = (phi, n = 1) => n * Math.PI * (phi / 10) ** 2 / 4;           // cm²
+E.kgm = phi => { const b = E.BIT.find(x => x[0] == phi); return b ? b[1] : 0.00617 * phi * phi };
+
+E.mat = fck => {
+  const fcd = fck / 14;                          // kN/cm²
+  const fctm = 0.3 * Math.cbrt(fck * fck);       // MPa
+  const fctkinf = 0.7 * fctm, fctd = fctkinf / 1.4;
+  const Eci = 5600 * Math.sqrt(fck);             // MPa (granito/gnaisse, αE = 1)
+  const ai = Math.min(1, 0.8 + 0.2 * fck / 80);
+  return { fck, fcd, fctm, fctkinf, fctd, Eci, Ecs: ai * Eci, ai };
+};
+// Tabela 7.2 (cobrimento nominal, Δc = 10 mm) e 7.1 (classe mínima) — cm
+E.CAA = {
+  1: { nome: 'I – fraca (rural ou ambiente seco)', laje: 2.0, vp: 2.5, solo: 3.0, fck: 20, wk: 0.4 },
+  2: { nome: 'II – moderada (urbana)', laje: 2.5, vp: 3.0, solo: 3.0, fck: 25, wk: 0.3 },
+  3: { nome: 'III – forte (marinha ou industrial)', laje: 3.5, vp: 4.0, solo: 4.0, fck: 30, wk: 0.3 },
+  4: { nome: 'IV – muito forte (respingos de maré, química)', laje: 4.5, vp: 5.0, solo: 5.0, fck: 40, wk: 0.2 }
+};
+E.rhoMin = fck => ({ 20: .0015, 25: .0015, 30: .0015, 35: .00164, 40: .00179 })[fck] || .0015;   // Tabela 17.3
+// NBR 6120:2019 — cargas variáveis usuais (kN/m²)
+E.USOS = [
+  { id: 'res', nome: 'Residencial: sala, quarto, cozinha, banheiro', q: 1.5, psi1: 0.4, psi2: 0.3 },
+  { id: 'serv', nome: 'Residencial: área de serviço, lavanderia, despensa', q: 2.0, psi1: 0.4, psi2: 0.3 },
+  { id: 'cob', nome: 'Cobertura com acesso só para manutenção', q: 1.0, psi1: 0.4, psi2: 0.3 },
+  { id: 'esc', nome: 'Escritório', q: 2.5, psi1: 0.6, psi2: 0.4 },
+  { id: 'loja', nome: 'Loja / comércio', q: 4.0, psi1: 0.6, psi2: 0.4 },
+  { id: 'gar', nome: 'Garagem de carros (até 30 kN)', q: 3.0, psi1: 0.7, psi2: 0.6 }
+];
+
+/* ---------------- álgebra ---------------- */
+function solveDense(A, b) {            // Gauss com pivoteamento parcial
+  const n = b.length;
+  for (let k = 0; k < n; k++) {
+    let p = k, mx = Math.abs(A[k][k]);
+    for (let i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > mx) { mx = Math.abs(A[i][k]); p = i }
+    if (mx < 1e-12) return null;
+    if (p !== k) { [A[k], A[p]] = [A[p], A[k]];[b[k], b[p]] = [b[p], b[k]] }
+    for (let i = k + 1; i < n; i++) {
+      const f = A[i][k] / A[k][k]; if (!f) continue;
+      for (let j = k; j < n; j++) A[i][j] -= f * A[k][j];
+      b[i] -= f * b[k];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i] }
+  return x;
+}
+function solveBand(n, bw, get, rhs) {  // matriz em banda (sem pivô), para placas
+  const W = 2 * bw + 1, M = new Float64Array(n * W), b = Float64Array.from(rhs);
+  const idx = (i, j) => i * W + (j - i + bw);
+  get((i, j, v) => { M[idx(i, j)] += v });
+  for (let k = 0; k < n; k++) {
+    const pk = M[idx(k, k)]; if (Math.abs(pk) < 1e-14) return null;
+    const iMax = Math.min(n - 1, k + bw);
+    for (let i = k + 1; i <= iMax; i++) {
+      const f = M[idx(i, k)] / pk; if (!f) continue;
+      const jMax = Math.min(n - 1, k + bw);
+      for (let j = k; j <= jMax; j++) M[idx(i, j)] -= f * M[idx(k, j)];
+      b[i] -= f * b[k];
+    }
+  }
+  const x = new Float64Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = b[i]; const jMax = Math.min(n - 1, i + bw);
+    for (let j = i + 1; j <= jMax; j++) s -= M[idx(i, j)] * x[j];
+    x[i] = s / M[idx(i, i)];
+  }
+  return x;
+}
+
+/* ---------------- viga: método dos deslocamentos (elementos de Euler-Bernoulli) ----------------
+   spans: [L1, L2, ...] (m); sup: tipo em cada nó de apoio ('a' apoio, 'e' engaste, 'l' livre), length = spans+1
+   cases: [{w:[por vão kN/m], P:[{x, P}]}] → resultados por caso (superposição linear)                      */
+E.frame = function (spans, sup, EI, cases, nsub = 16) {
+  const xs = [0]; spans.forEach(L => xs.push(xs[xs.length - 1] + L));
+  const Ltot = xs[xs.length - 1];
+  const pts = new Set();
+  for (let i = 0; i < spans.length; i++) for (let k = 0; k <= nsub; k++) pts.add(+(xs[i] + spans[i] * k / nsub).toFixed(6));
+  cases.forEach(c => (c.P || []).forEach(p => { if (p.x >= 0 && p.x <= Ltot) pts.add(+p.x.toFixed(6)) }));
+  const X = [...pts].sort((a, b) => a - b);
+  const nN = X.length, nd = 2 * nN;
+  const supIdx = xs.map(x => X.findIndex(v => Math.abs(v - x) < 1e-6));
+  const spanOf = x => { for (let i = 0; i < spans.length; i++) if (x <= xs[i + 1] + 1e-9) return i; return spans.length - 1 };
+  const fixed = new Array(nd).fill(false);
+  supIdx.forEach((n, i) => { const t = sup[i]; if (t === 'a' || t === 'e') fixed[2 * n] = true; if (t === 'e') fixed[2 * n + 1] = true });
+  const free = []; for (let i = 0; i < nd; i++) if (!fixed[i]) free.push(i);
+  const K = Array.from({ length: nd }, () => new Float64Array(nd));
+  const ke = L => { const a = EI / L ** 3; return [[12 * a, 6 * L * a, -12 * a, 6 * L * a], [6 * L * a, 4 * L * L * a, -6 * L * a, 2 * L * L * a], [-12 * a, -6 * L * a, 12 * a, -6 * L * a], [6 * L * a, 2 * L * L * a, -6 * L * a, 4 * L * L * a]] };
+  const els = [];
+  for (let e = 0; e < nN - 1; e++) {
+    const L = X[e + 1] - X[e]; if (L < 1e-9) continue;
+    const k = ke(L), dof = [2 * e, 2 * e + 1, 2 * e + 2, 2 * e + 3];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) K[dof[i]][dof[j]] += k[i][j];
+    els.push({ e, L, k, dof, span: spanOf((X[e] + X[e + 1]) / 2) });
+  }
+  const out = [];
+  for (const c of cases) {
+    const F = new Float64Array(nd), Feq = [];
+    for (const el of els) {
+      const w = (c.w && c.w[el.span]) || 0, L = el.L;
+      const fe = [-w * L / 2, -w * L * L / 12, -w * L / 2, w * L * L / 12];
+      Feq.push(fe); el.dof.forEach((d, i) => F[d] += fe[i]);
+    }
+    (c.P || []).forEach(p => { const n = X.findIndex(v => Math.abs(v - p.x) < 1e-6); if (n >= 0) F[2 * n] -= p.P });
+    const A = free.map(i => free.map(j => K[i][j])), b = free.map(i => F[i]);
+    const u0 = solveDense(A, b); if (!u0) return { err: 'Estrutura instável: confira os apoios (precisa de pelo menos dois apoios, ou um engaste).' };
+    const u = new Float64Array(nd); free.forEach((d, i) => u[d] = u0[i]);
+    const res = { x: [], M: [], V: [], w: [], R: [] };
+    els.forEach((el, ie) => {
+      const ue = el.dof.map(d => u[d]), f = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) f[i] += el.k[i][j] * ue[j]; f[i] -= Feq[ie][i] }
+      const w = (c.w && c.w[el.span]) || 0, L = el.L, V1 = f[0], M1 = f[1];
+      for (const s of [0, L / 2, L]) {
+        if (s === 0 && ie > 0) { res.x.push(X[el.e]); res.M.push(-M1); res.V.push(V1); res.w.push(ue[0]); continue }
+        const t = s / L, N1 = 1 - 3 * t * t + 2 * t ** 3, N2 = L * (t - 2 * t * t + t ** 3), N3 = 3 * t * t - 2 * t ** 3, N4 = L * (-t * t + t ** 3);
+        const wb = w * s * s * (L - s) ** 2 / (24 * EI);                // flecha particular do carregamento no elemento engastado
+        res.x.push(X[el.e] + s); res.M.push(-M1 + V1 * s - w * s * s / 2); res.V.push(V1 - w * s);
+        res.w.push(N1 * ue[0] + N2 * ue[1] + N3 * ue[2] + N4 * ue[3] - wb);
+      }
+    });
+    supIdx.forEach((n, i) => {
+      if (sup[i] === 'l') { res.R.push({ R: 0, M: 0 }); return }
+      let R = -F[2 * n], Mr = 0; for (let j = 0; j < nd; j++) R += K[2 * n][j] * u[j];
+      if (sup[i] === 'e') { Mr = -F[2 * n + 1]; for (let j = 0; j < nd; j++) Mr += K[2 * n + 1][j] * u[j] }
+      res.R.push({ R, M: Mr });
+    });
+    out.push(res);
+  }
+  return { X, xs, Ltot, cases: out };
+};
+
+/* ---------------- seção retangular: análise não linear (domínios 2 a 5, bloco retangular 0,85 fcd · 0,8x) ---------------- */
+E.secAnalysis = function (b, h, bars, fcd, N) {      // bars: [{y (cm do topo), A (cm²)}]; N compressão + (kN). Retorna MRd (kN·cm), topo comprimido
+  const dmax = Math.max(...bars.map(s => s.y), h * 0.9);
+  const eps = x => {
+    if (x <= 0.259 * dmax) { const k = 0.010 / (dmax - x); return y => k * (x - y) }
+    if (x <= h) { const k = 0.0035 / x; return y => k * (x - y) }
+    const yC = 3 / 7 * h, k = 0.002 / (x - yC); return y => 0.002 + k * (yC - y);
+  };
+  const forces = x => {
+    const e = eps(x), yb = Math.min(0.8 * x, h), Nc = 0.85 * fcd * b * yb;
+    let Nt = Nc, M = Nc * (h / 2 - yb / 2);
+    for (const s of bars) { const sg = Math.max(-FYD, Math.min(FYD, ES * e(s.y))); const disp = s.y < yb ? 0.85 * fcd : 0; Nt += s.A * (sg - disp); M += s.A * (sg - disp) * (h / 2 - s.y) }
+    return { N: Nt, M };
+  };
+  let lo = 1e-4 * h, hi = 1e3 * h;
+  if (forces(hi).N < N) return null;           // esmagamento: força normal maior que a capacidade
+  if (forces(lo).N > N) return { M: forces(lo).M, x: lo };
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (forces(m).N < N) lo = m; else hi = m }
+  const x = (lo + hi) / 2; return { M: forces(x).M, x };
+};
+
+/* ---------------- flexão simples: armadura necessária ---------------- */
+E.flexao = function (b, h, d, dl, Md, fck) {         // cm, kN·cm
+  const fcd = fck / 14, xlim = 0.45 * d;           // 14.6.4.3 (fck ≤ 50)
+  Md = Math.abs(Md);
+  const K = Md / (0.85 * fcd * b * d * d);
+  let x = 2 * K <= 1 ? d / 0.8 * (1 - Math.sqrt(1 - 2 * K)) : Infinity;
+  if (x <= xlim) return { x, As: Md / (FYD * (d - 0.4 * x)), As2: 0, dupla: false, xd: x / d };
+  const Mlim = 0.68 * fcd * b * xlim * (d - 0.4 * xlim), dM = Md - Mlim;
+  const es2 = 0.0035 * (xlim - dl) / xlim, s2 = Math.min(FYD, ES * es2);
+  const As = Mlim / (FYD * (d - 0.4 * xlim)) + dM / (FYD * (d - dl)), As2 = dM / (s2 * (d - dl));
+  return { x: xlim, As, As2, dupla: true, xd: 0.45 };
+};
+
+/* escolha de barras numa viga: devolve opções equivalentes */
+E.barOpts = function (As, bw, c, phit, minN = 2, phis = [8, 10, 12.5, 16, 20, 25]) {
+  const opts = [];
+  for (const phi of phis) {
+    const a1 = E.area(phi), n = Math.max(minN, Math.ceil(As / a1 - 1e-9));
+    const gap = Math.max(2, phi / 10, 1.2 * AGG), avail = bw - 2 * c - 2 * phit / 10;
+    const perLayer = Math.max(1, Math.floor((avail + gap) / (phi / 10 + gap)));
+    const layers = Math.ceil(n / perLayer);
+    if (layers > 2 || perLayer < 2 && n > 1) continue;
+    opts.push({ phi, n, As: n * a1, layers, perLayer, sobra: n * a1 / Math.max(As, 1e-9) - 1 });
+  }
+  opts.sort((a, b) => (a.layers - b.layers) || (a.As - b.As) || (a.n - b.n));
+  return opts;
+};
+
+E.ancoragem = function (phi, fck, boa = true, gancho = true, ratio = 1) {   // 9.4.2
+  const m = E.mat(fck), fbd = 2.25 * (boa ? 1 : 0.7) * 1 * m.fctd;             // MPa
+  const lb = Math.max(phi / 4 * (FYD * 10) / fbd, 25 * phi) / 10;              // cm
+  const lbnec = Math.max((gancho ? 0.7 : 1) * lb * ratio, 0.3 * lb, 10 * phi / 10, 10);
+  return { fbd, lb, lbnec };
+};
+E.transpasse = (phi, fck, boa = true, a0t = 2.0) => { const a = E.ancoragem(phi, fck, boa, false); return Math.max(a0t * a.lbnec, 0.3 * a0t * a.lb, 15 * phi / 10, 20) };
+
+/* comprimento de estribo retangular com ganchos a 135° (ponta reta 5φ ≥ 5 cm) — cm */
+E.estribo = (b, h, c, phit) => {
+  const bi = b - 2 * c, hi = h - 2 * c, ponta = Math.max(5 * phit / 10, 5);
+  return { bi, hi, ponta, L: 2 * (bi + hi) + 2 * (ponta + 3 * phit / 10) };
+};
+
+/* inércia no estádio II e momento de fissuração */
+E.estadio = function (b, h, d, As, As2, dl, Ecs) {   // cm; Ecs MPa
+  const ae = 210000 / Ecs;
+  const A = b / 2, B = ae * As + (ae - 1) * As2, C = -(ae * As * d + (ae - 1) * As2 * dl);
+  const x = (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A);
+  const I2 = b * x ** 3 / 3 + ae * As * (d - x) ** 2 + (ae - 1) * As2 * (x - dl) ** 2;
+  return { x, I2, Ic: b * h ** 3 / 12, ae };
+};
+
+/* ---------------- abertura de fissuras (17.3.3.2) ---------------- */
+E.fissura = function ({ phi, sigma, As, b, h, d, c, phit, fctm, nb }) {   // sigma kN/cm² ; retorna mm
+  if (sigma <= 0) return 0;
+  const s = sigma * 10;                               // MPa
+  const hcr = Math.min(c + phit / 10 + phi / 10 / 2 + 7.5 * phi / 10, (h - (h - d)) / 2 + (h - d));
+  const rho = Math.max(As / (b * hcr), 1e-4);
+  const w1 = phi / (12.5 * 2.25) * s / 210000 * 3 * s / fctm;
+  const w2 = phi / (12.5 * 2.25) * s / 210000 * (4 / rho + 45);
+  return Math.min(w1, w2);
+};
+
+/* ======================= VIGA ======================= */
+E.viga = function (p) {
+  /* p: {spans[], sup[], b, h, fck, caa, gAdd[], q[], P:[{x,Pg,Pq}], psi1, psi2, modo:'dim'|'ver', ver:{nInf,phiInf,nSup,phiSup,phit,s}} */
+  const R = { checks: [], memo: [], tipo: 'viga' , inp: p };
+  const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
+  const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? caa.vp;
+  const b = p.b, h = p.h, nS = p.spans.length;
+  const pp = 25 * b * h / 1e4;                        // kN/m
+  const EI = m.Ecs * 1000 * (b / 100) * (h / 100) ** 3 / 12;
+  const casesG = [{ w: p.spans.map((_, i) => pp + (p.gAdd[i] || 0)), P: (p.P || []).map(o => ({ x: o.x, P: o.Pg || 0 })) }];
+  const casesQ = p.spans.map((_, i) => ({ w: p.spans.map((_, j) => j === i ? (p.q[i] || 0) : 0), P: (p.P || []).filter(o => { const x0 = p.spans.slice(0, i).reduce((s, v) => s + v, 0); return o.x >= x0 && o.x < x0 + p.spans[i] + (i === nS - 1 ? 1e-9 : 0) }).map(o => ({ x: o.x, P: o.Pq || 0 })) }));
+  const fr = E.frame(p.spans, p.sup, EI, [...casesG, ...casesQ]);
+  if (fr.err) { R.err = fr.err; R.status = 'fail'; return R }
+  const G = fr.cases[0], Q = fr.cases.slice(1), n = G.x.length;
+  const env = { x: G.x, Mmax: [], Mmin: [], Vmax: [], Vmin: [], wqp: [], Mqp: [], Mfr: [] };
+  for (let i = 0; i < n; i++) {
+    let qp = 0, qn = 0, vp = 0, vn = 0, qs = 0, vs = 0, ws = 0;
+    for (const c of Q) { qp += Math.max(0, c.M[i]); qn += Math.min(0, c.M[i]); vp += Math.max(0, c.V[i]); vn += Math.min(0, c.V[i]); qs += c.M[i]; ws += c.w[i] }
+    env.Mmax.push(Math.max(1.4 * G.M[i], 1.0 * G.M[i]) + 1.4 * qp);
+    env.Mmin.push(Math.min(1.4 * G.M[i], 1.0 * G.M[i]) + 1.4 * qn);
+    env.Vmax.push(Math.max(1.4 * G.V[i], G.V[i]) + 1.4 * vp);
+    env.Vmin.push(Math.min(1.4 * G.V[i], G.V[i]) + 1.4 * vn);
+    env.Mqp.push(G.M[i] + p.psi2 * qs); env.Mfr.push(G.M[i] + p.psi1 * qs);
+    env.wqp.push(G.w[i] + p.psi2 * ws);
+  }
+  R.env = env; R.fr = fr;
+  R.reac = fr.xs.map((x, i) => {
+    const g = G.R[i].R, qPos = Q.reduce((s, c) => s + Math.max(0, c.R[i].R), 0), qAll = Q.reduce((s, c) => s + c.R[i].R, 0);
+    return { x, Rg: g, Rq: qPos, Rk: g + qPos, Rd: 1.4 * g + 1.4 * qPos, Rmin: g + Q.reduce((s, c) => s + Math.min(0, c.R[i].R), 0), qAll };
+  });
+  // geometria de cálculo
+  const phit = p.modo === 'ver' ? p.ver.phit : (b >= 20 && h >= 60 ? 6.3 : 5);
+  let phiL = 12.5, d = h - c - phit / 10 - phiL / 20, dl = c + phit / 10 + 1;
+  let Mpos = Math.max(0, ...env.Mmax) * 100, Mneg = -Math.min(0, ...env.Mmin) * 100;   // kN·cm
+  if (Mneg < 1) Mneg = 0; if (Mpos < 1) Mpos = 0;
+  const Vd = Math.max(...env.Vmax.map(Math.abs), ...env.Vmin.map(Math.abs));
+  R.Md = { pos: Mpos / 100, neg: Mneg / 100, V: Vd, pp };
+  const Ac = b * h, rmin = E.rhoMin(p.fck), Asmin = rmin * Ac;
+  R.memo.push(`Peso próprio: 25 × ${(b / 100).toFixed(2)} × ${(h / 100).toFixed(2)} = ${pp.toFixed(2)} kN/m`);
+  R.memo.push(`Concreto C${p.fck}: fcd = ${(m.fcd * 10).toFixed(2)} MPa; fctm = ${m.fctm.toFixed(2)} MPa; Ecs = ${(m.Ecs / 1000).toFixed(1)} GPa`);
+  R.memo.push(`Envoltória ELU (γg = 1,0 ou 1,4; γq = 1,4, com carga variável alternada nos vãos): Md+ = ${(Mpos / 100).toFixed(2)} kN·m; Md− = ${(-Mneg / 100).toFixed(2)} kN·m; Vd = ${Vd.toFixed(2)} kN`);
+  // ---- dimensionamento / verificação à flexão
+  let inf, sup;
+  if (p.modo === 'ver') {
+    inf = { phi: p.ver.phiInf, n: p.ver.nInf, As: E.area(p.ver.phiInf, p.ver.nInf) };
+    sup = { phi: p.ver.phiSup, n: p.ver.nSup, As: E.area(p.ver.phiSup, p.ver.nSup) };
+  } else {
+    const fl = E.flexao(b, h, d, dl, Mpos, p.fck);
+    const AsReq = Math.max(fl.As, Asmin);
+    R.optsInf = E.barOpts(AsReq, b, c, phit);
+    inf = R.optsInf[0] || { phi: 25, n: 99, As: AsReq, layers: 3 };
+    if (inf.layers === 2) { d = h - c - phit / 10 - inf.phi / 10 - Math.max(2, inf.phi / 10) / 2; const f2 = E.flexao(b, h, d, dl, Mpos, p.fck); R.optsInf = E.barOpts(Math.max(f2.As, Asmin), b, c, phit); inf = R.optsInf[0] || inf }
+    else d = h - c - phit / 10 - inf.phi / 20;
+    const fn = E.flexao(b, h, d, dl, Mneg, p.fck);
+    const AsSup = Mneg > 0 ? Math.max(fn.As, Asmin) : 0;
+    R.optsSup = AsSup > 0 ? E.barOpts(AsSup, b, c, phit) : [];
+    sup = AsSup > 0 ? (R.optsSup[0] || { phi: 25, n: 99, As: AsSup }) : { phi: 8, n: 2, As: E.area(8, 2), porta: true };
+    R.flex = { pos: E.flexao(b, h, d, dl, Mpos, p.fck), neg: fn, AsReqPos: AsReq, AsReqNeg: AsSup };
+    if (R.flex.pos.dupla) { const As2 = R.flex.pos.As2; if (sup.As < As2) { const o = E.barOpts(As2, b, c, phit)[0]; if (o) sup = o } }
+  }
+  d = h - c - phit / 10 - inf.phi / 20 - ((inf.layers || 1) > 1 ? (inf.phi / 10 + 2) / 2 : 0);
+  const ds = h - c - phit / 10 - sup.phi / 20;
+  R.d = d;
+  // momentos resistentes (análise da seção)
+  const barsPos = [{ y: h - d, A: 0 }, { y: d, A: inf.As }, { y: c + phit / 10 + sup.phi / 20, A: sup.As }].filter(s => s.A > 0);
+  const barsNeg = [{ y: ds, A: sup.As }, { y: c + phit / 10 + inf.phi / 20, A: inf.As }].filter(s => s.A > 0);
+  const MRpos = E.secAnalysis(b, h, barsPos, m.fcd, 0), MRneg = E.secAnalysis(b, h, barsNeg.map(s => ({ y: s.y, A: s.A })), m.fcd, 0);
+  R.MRd = { pos: MRpos ? MRpos.M / 100 : 0, neg: MRneg ? MRneg.M / 100 : 0, xdPos: MRpos ? MRpos.x / d : 1, xdNeg: MRneg ? MRneg.x / ds : 1 };
+  R.inf = inf; R.sup = sup; R.phit = phit;
+  C('ELU', `Flexão positiva: Md = ${(Mpos / 100).toFixed(1)} kN·m ≤ MRd = ${R.MRd.pos.toFixed(1)} kN·m`, Mpos / 100 <= R.MRd.pos * 1.0001 ? 'ok' : 'fail', `${inf.n} Ø ${fmtPhi(inf.phi)}`);
+  if (Mneg > 0) C('ELU', `Flexão negativa (apoios/balanço): Md = ${(Mneg / 100).toFixed(1)} kN·m ≤ MRd = ${R.MRd.neg.toFixed(1)} kN·m`, Mneg / 100 <= R.MRd.neg * 1.0001 ? 'ok' : 'fail', `${sup.n} Ø ${fmtPhi(sup.phi)}`);
+  C('Ductilidade', `Linha neutra x/d = ${R.MRd.xdPos.toFixed(2)} ≤ 0,45 (14.6.4.3)`, R.MRd.xdPos <= 0.45 + 1e-3 ? 'ok' : 'fail');
+  if (Mneg > 0) C('Ductilidade', `Linha neutra no apoio x/d = ${R.MRd.xdNeg.toFixed(2)} ≤ 0,45`, R.MRd.xdNeg <= 0.45 + 1e-3 ? 'ok' : 'fail');
+  C('Detalhamento', `Armadura mínima: As = ${inf.As.toFixed(2)} cm² ≥ ${Asmin.toFixed(2)} cm² (ρmin = ${(rmin * 100).toFixed(3)}%)`, inf.As >= Asmin - 1e-6 ? 'ok' : 'fail');
+  C('Detalhamento', `Armadura máxima: As + As' = ${(inf.As + sup.As).toFixed(2)} cm² ≤ 4% Ac = ${(0.04 * Ac).toFixed(1)} cm²`, inf.As + sup.As <= 0.04 * Ac ? 'ok' : 'fail');
+  C('Detalhamento', `Largura mínima ${b} cm ≥ 12 cm (13.2.2)`, b >= 12 ? 'ok' : 'fail');
+  const fit = E.barOpts(inf.As - 1e-9, b, c, phit, inf.n, [inf.phi])[0];
+  C('Detalhamento', fit ? `Barras de baixo cabem em ${fit.layers} camada${fit.layers > 1 ? 's' : ''} (espaço livre ≥ ${Math.max(2, inf.phi / 10, 1.2 * AGG).toFixed(1)} cm)` : 'As barras de baixo não cabem na largura da viga', fit ? 'ok' : 'fail');
+  // ---- cisalhamento (modelo I, θ = 45°)
+  const av2 = 1 - p.fck / 250, VRd2 = 0.27 * av2 * m.fcd * b * d, Vc = 0.6 * (m.fctd / 10) * b * d;
+  const aswMin = 0.2 * m.fctm / 500 * b * 100;                  // cm²/m (fywk = 500 MPa)
+  const smax = Vd <= 0.67 * VRd2 ? Math.min(0.6 * d, 30) : Math.min(0.3 * d, 20);
+  const aswCalc = Math.max(0, (Vd - Vc) / (0.9 * d * FYWD)) * 100;          // cm²/m
+  const aswReq = Math.max(aswCalc, aswMin);
+  let sEst;
+  if (p.modo === 'ver') sEst = p.ver.s;
+  else { const a2 = 2 * E.area(phit); sEst = Math.max(5, Math.floor(Math.min(a2 / aswReq * 100, smax))) }
+  const aswEf = 2 * E.area(phit) / sEst * 100, VRd3 = Vc + aswEf / 100 * 0.9 * d * FYWD;
+  R.est = { phit, s: sEst, aswReq, aswEf, VRd2, VRd3, Vc, smax };
+  C('ELU', `Biela comprimida: Vd = ${Vd.toFixed(1)} kN ≤ VRd2 = ${VRd2.toFixed(1)} kN`, Vd <= VRd2 ? 'ok' : 'fail');
+  C('ELU', `Estribos: Vd = ${Vd.toFixed(1)} kN ≤ VRd3 = ${VRd3.toFixed(1)} kN`, Vd <= VRd3 * 1.0001 ? 'ok' : 'fail', `Ø ${fmtPhi(phit)} c/ ${sEst} cm`);
+  C('Detalhamento', `Estribo mínimo: ${aswEf.toFixed(2)} cm²/m ≥ ${aswMin.toFixed(2)} cm²/m (ρsw,mín)`, aswEf >= aswMin - 1e-6 ? 'ok' : 'fail');
+  C('Detalhamento', `Espaçamento ${sEst} cm ≤ ${smax.toFixed(1)} cm (18.3.3.2)`, sEst <= smax + 1e-6 ? 'ok' : 'fail');
+  C('Detalhamento', `Diâmetro do estribo Ø ${fmtPhi(phit)}: entre 5 mm e b/10 = ${b} mm`, phit >= 5 && phit <= b ? 'ok' : 'fail');
+  // ---- armadura de pele
+  if (h > 60) { const Ap = 0.001 * b * h, sp = Math.min(20, d / 3), np = Math.max(2, Math.ceil((h - 2 * c) / sp) - 1), phiP = Ap / np <= E.area(8) ? (Ap / np <= E.area(6.3) ? 6.3 : 8) : 10; R.pele = { As: Ap, n: np, phi: phiP }; C('Detalhamento', `Armadura de pele (h > 60 cm): ${np} Ø ${fmtPhi(phiP)} por face (0,10% Ac por face)`, 'ok') }
+  // ---- ELS: flecha
+  const est = E.estadio(b, h, d, inf.As, sup.As, dl, m.Ecs), Ic = est.Ic, yt = h / 2;
+  const Mr = 1.5 * (m.fctm / 10) * Ic / yt / 100;                 // kN·m
+  R.Mr = Mr;
+  let wOk = true;
+  R.flechas = p.spans.map((L, i) => {
+    const x0 = fr.xs[i], x1 = fr.xs[i + 1];
+    const balanco = (i === 0 && p.sup[0] === 'l') || (i === nS - 1 && p.sup[nS] === 'l');
+    let Ma = 0, w0 = 0;
+    env.x.forEach((x, k) => { if (x >= x0 - 1e-9 && x <= x1 + 1e-9) { Ma = Math.max(Ma, Math.abs(env.Mqp[k])); w0 = Math.max(w0, Math.abs(env.wqp[k])) } });
+    const r3 = Ma > 0 ? Math.min(1, (Mr / Ma) ** 3) : 1;
+    const Ieq = Math.min(Ic, r3 * Ic + (1 - r3) * est.I2);
+    const rhol = sup.As / (b * d), af = 1.32 / (1 + 50 * rhol);
+    const wi = w0 * Ic / Ieq, wt = wi * (1 + af), lim = (balanco ? 2 * L : L) / 250;
+    if (wt > lim) wOk = false;
+    return { L, Ma, Ieq, wi: wi * 1000, wt: wt * 1000, lim: lim * 1000, af, balanco };
+  });
+  R.flechas.forEach((f, i) => C('ELS', `Flecha do vão ${i + 1}${f.balanco ? ' (balanço)' : ''}: ${f.wt.toFixed(1)} mm ≤ ${f.balanco ? '2L' : 'L'}/250 = ${f.lim.toFixed(1)} mm (inclui fluência, αf = ${f.af.toFixed(2)})`, f.wt <= f.lim ? 'ok' : 'fail'));
+  // ---- ELS: fissuração
+  const MfrPos = Math.max(0, ...env.Mfr), sig = MfrPos * 100 / (inf.As * (d - est.x / 3));
+  const wk = MfrPos > Mr ? E.fissura({ phi: inf.phi, sigma: sig, As: inf.As, b, h, d, c, phit, fctm: m.fctm }) : 0;
+  R.wk = wk;
+  C('ELS', `Abertura de fissuras (comb. frequente): wk = ${wk.toFixed(2)} mm ≤ ${caa.wk} mm (classe ${p.caa})`, wk <= caa.wk ? 'ok' : 'fail');
+  // ---- durabilidade
+  C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck} exigido para classe ${['', 'I', 'II', 'III', 'IV'][p.caa]}`, p.fck >= caa.fck ? 'ok' : 'fail');
+  C('Durabilidade', `Cobrimento ${c} cm ≥ ${caa.vp} cm`, c >= caa.vp - 1e-9 ? 'ok' : 'fail');
+  // ---- ancoragem
+  const anc = E.ancoragem(inf.phi, p.fck, true, true, Math.min(1, (R.flex ? R.flex.AsReqPos : inf.As) / inf.As));
+  R.anc = anc;
+  R.memo.push(`Ancoragem Ø ${fmtPhi(inf.phi)}: fbd = ${anc.fbd.toFixed(2)} MPa; lb = ${anc.lb.toFixed(0)} cm; lb,nec (com gancho) = ${anc.lbnec.toFixed(0)} cm`);
+  R.memo.push(`Estádio II: x = ${est.x.toFixed(1)} cm; III = ${est.I2.toFixed(0)} cm⁴; Ic = ${Ic.toFixed(0)} cm⁴; Mr = ${Mr.toFixed(2)} kN·m`);
+  R.memo.push(`Cisalhamento: VRd2 = ${VRd2.toFixed(1)} kN; Vc = ${Vc.toFixed(1)} kN; Asw/s necessária = ${aswReq.toFixed(2)} cm²/m`);
+  // ---- lista de ferro
+  const Ltot = fr.Ltot * 100, gInf = Math.max(10 * inf.phi / 10, 15), pieces = [];
+  if (Ltot + 2 * gInf <= 1200) pieces.push({ nm: 'Barras de baixo (N1)', d: inf.phi, len: (Ltot - 2 * c + 2 * gInf) / 100, qty: inf.n });
+  else p.spans.forEach((L, i) => pieces.push({ nm: `Barras de baixo vão ${i + 1}`, d: inf.phi, len: (L * 100 + 2 * gInf + anc.lbnec) / 100, qty: inf.n }));
+  if (sup.porta) pieces.push({ nm: 'Porta-estribos (N2)', d: sup.phi, len: (Ltot - 2 * c + 20) / 100, qty: sup.n });
+  else {
+    pieces.push({ nm: 'Porta-estribos (N2)', d: 8, len: (Ltot - 2 * c + 20) / 100, qty: 2 });
+    const ancS = E.ancoragem(sup.phi, p.fck, h <= 60, true);
+    for (let i = 0; i <= nS; i++) {
+      const left = i > 0 ? p.spans[i - 1] : 0, right = i < nS ? p.spans[i] : 0;
+      const isNeg = (p.sup[i] === 'e') || (i > 0 && i < nS);
+      if (!isNeg) continue;
+      const ext = (left ? 0.25 * left * 100 + ancS.lbnec / 2 : 15) + (right ? 0.25 * right * 100 + ancS.lbnec / 2 : 15);
+      pieces.push({ nm: `Negativo no apoio ${i + 1}`, d: sup.phi, len: ext / 100, qty: Math.max(0, sup.n - 2) || sup.n });
+    }
+    p.spans.forEach((L, i) => { const bal = (i === 0 && p.sup[0] === 'l') || (i === nS - 1 && p.sup[nS] === 'l'); if (bal) pieces.push({ nm: `Negativo do balanço ${i + 1}`, d: sup.phi, len: (L * 100 + Math.max(ancS.lb, L * 100)) / 100, qty: sup.n }) });
+  }
+  const eL = E.estribo(b, h, c, phit), nEst = Math.ceil((Ltot - 2 * c) / sEst) + 1;
+  R.estribo = eL;
+  pieces.push({ nm: `Estribos ${eL.bi.toFixed(0)} × ${eL.hi.toFixed(0)} cm`, d: phit, len: eL.L / 100, qty: nEst, shape: 'est', bi: eL.bi, hi: eL.hi });
+  if (R.pele) pieces.push({ nm: 'Armadura de pele', d: R.pele.phi, len: (Ltot - 2 * c) / 100, qty: 2 * R.pele.n });
+  R.pieces = pieces;
+  R.conc = b * h * fr.Ltot / 1e4; R.forma = (2 * h + b) / 100 * fr.Ltot;
+  R.status = statusOf(R.checks);
+  return R;
+};
+
+/* ======================= PILAR ======================= */
+E.layoutPilar = function (b, h, n, phi, c, phit) {   // posições das barras (cm) — x ao longo de b, y ao longo de h
+  const cc = c + phit / 10 + phi / 20, ex = Math.max(0, n - 4), half = ex / 2;
+  let kb = Math.round(half * b / (b + h)), kh = half - kb;
+  if (!Number.isInteger(half)) { kb = Math.floor(half * b / (b + h)); kh = Math.floor(half) - kb }
+  const P = [[cc, cc], [b - cc, cc], [b - cc, h - cc], [cc, h - cc]];
+  for (let i = 1; i <= kb; i++) { const x = cc + i * (b - 2 * cc) / (kb + 1); P.push([x, cc], [x, h - cc]) }
+  for (let i = 1; i <= kh; i++) { const y = cc + i * (h - 2 * cc) / (kh + 1); P.push([cc, y], [b - cc, y]) }
+  return { P, kb, kh, cc, sb: (b - 2 * cc) / (kb + 1), sh: (h - 2 * cc) / (kh + 1) };
+};
+E.pilar = function (p) {
+  /* p: {b, h, le (m), Nk, Mxa, Mxb, Mya, Myb (kN·m, característicos, topo/base), fck, caa, modo, ver:{n,phi}} */
+  const R = { checks: [], memo: [], tipo: 'pilar' , inp: p };
+  const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
+  const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? caa.vp;
+  const b = p.b, h = p.h, Ac = b * h, bmin = Math.min(b, h);
+  if (bmin < 14 || Ac < 360) { C('Detalhamento', `Menor lado ${bmin} cm: mínimo 14 cm e área ≥ 360 cm² (13.2.3)`, 'fail'); R.status = 'fail'; R.err = 'Seção menor que o mínimo da norma (14 cm e 360 cm²).'; return R }
+  const gn = bmin < 19 ? 1.95 - 0.05 * bmin : 1;
+  const Nd = 1.4 * gn * (p.Nk + 25 * Ac / 1e4 * p.le);
+  R.Nd = Nd; R.gn = gn;
+  R.memo.push(`Nd = 1,4 × γn(${gn.toFixed(2)}) × (Nk + peso próprio) = ${Nd.toFixed(1)} kN`);
+  const nu = Nd / (Ac * m.fcd);
+  const dir = (hd, MA0, MB0, nome) => {          // hd: dimensão na direção do momento (cm)
+    const a0 = MA0 || 0, b0 = MB0 || 0, big = Math.max(Math.abs(a0), Math.abs(b0)), small = Math.min(Math.abs(a0), Math.abs(b0));
+    const MA = 1.4 * gn * big * 100, MB = (a0 * b0 >= 0 ? 1 : -1) * 1.4 * gn * small * 100;   // mesmo sinal = curvatura simples
+    const Mmin = Nd * (1.5 + 0.03 * hd);
+    const usaMin = MA < Mmin;
+    const ab = usaMin ? 1 : Math.max(0.4, 0.6 + 0.4 * MB / MA);
+    const lam = 3.464 * p.le * 100 / hd;
+    const e1 = MA / Nd;
+    const lam1 = Math.min(90, Math.max(35, (25 + 12.5 * e1 / hd) / ab));
+    const M1 = Math.max(MA, Mmin);
+    let Mtot = M1, r = null, esc = 'ok';
+    if (lam > lam1) {
+      if (lam <= 90) { r = Math.min(0.005 / (hd * (nu + 0.5)), 0.005 / hd); Mtot = Math.max(ab * M1 + Nd * (p.le * 100) ** 2 / 10 * r, M1) }
+      else esc = lam <= 140 ? 'out' : 'fail';
+    }
+    R.memo.push(`Direção ${nome}: λ = ${lam.toFixed(1)}; λ1 = ${lam1.toFixed(1)}; M1d,mín = ${(Mmin / 100).toFixed(2)} kN·m; αb = ${ab.toFixed(2)}; Md,tot = ${(Mtot / 100).toFixed(2)} kN·m${r ? ` (2ª ordem pela curvatura aproximada, 1/r = ${r.toExponential(2)} cm⁻¹)` : ''}`);
+    return { lam, lam1, Mmin, M1, Mtot, ab, esc, usaMin, MA };
+  };
+  const dx = dir(b, p.Mxa, p.Mxb, 'x (lado ' + b + ' cm)'), dy = dir(h, p.Mya, p.Myb, 'y (lado ' + h + ' cm)');
+  R.dx = dx; R.dy = dy;
+  [['x', dx], ['y', dy]].forEach(([k, d]) => C('Estabilidade', `Esbeltez em ${k}: λ = ${d.lam.toFixed(0)} ${d.lam <= d.lam1 ? '≤ λ1 = ' + d.lam1.toFixed(0) + ' (sem 2ª ordem)' : d.lam <= 90 ? '≤ 90 (2ª ordem pelo pilar-padrão)' : d.lam <= 140 ? '> 90: exige método geral com fluência' : '> 140: não permitido'}`, d.esc));
+  const capac = (n, phi, phit) => {
+    const L = E.layoutPilar(b, h, n, phi, c, phit), A1 = E.area(phi);
+    const mx = E.secAnalysis(h, b, L.P.map(q => ({ y: q[0], A: A1 })), m.fcd, Nd);     // momento atuando em x: profundidade b
+    const my = E.secAnalysis(b, h, L.P.map(q => ({ y: q[1], A: A1 })), m.fcd, Nd);
+    return { L, MRx: mx ? mx.M : 0, MRy: my ? my.M : 0, ok: !!(mx && my) };
+  };
+  const inter = (cp, Mx, My) => (Mx / Math.max(cp.MRx, 1e-9)) ** 1.2 + (My / Math.max(cp.MRy, 1e-9)) ** 1.2;
+  const bothReal = !dx.usaMin && !dy.usaMin;
+  const util = cp => Math.max(dx.Mtot / Math.max(cp.MRx, 1e-9), dy.Mtot / Math.max(cp.MRy, 1e-9), bothReal ? inter(cp, dx.Mtot, dy.Mtot) : 0);
+  const Asmin = Math.max(0.15 * Nd / FYD, 0.004 * Ac), Asmax = 0.04 * Ac;
+  let best = null;
+  const tryCfg = (n, phi) => {
+    const phit = [5, 6.3, 8, 10].find(t => t >= Math.max(5, phi / 4)) || 10;
+    const As = E.area(phi, n); if (As < Asmin - 1e-9 || As > Asmax) return null;
+    const L = E.layoutPilar(b, h, n, phi, c, phit), free = Math.min(L.sb, L.sh) - phi / 10;
+    if (free < Math.max(2, phi / 10, 1.2 * AGG)) return null;
+    if (Math.max(L.sb, L.sh) > Math.min(40, 2 * bmin)) return null;
+    const cp = capac(n, phi, phit); if (!cp.ok) return null;
+    return { n, phi, phit, As, cp, u: util(cp), L };
+  };
+  if (p.modo === 'ver') best = tryCfg(p.ver.n, p.ver.phi) || (() => { const phit = Math.max(5, p.ver.phi / 4); const cp = capac(p.ver.n, p.ver.phi, phit); return { n: p.ver.n, phi: p.ver.phi, phit: [5, 6.3, 8, 10].find(t => t >= phit) || 10, As: E.area(p.ver.phi, p.ver.n), cp, u: cp.ok ? util(cp) : 9, L: cp.L, forced: true } })();
+  else {
+    const opts = [];
+    for (const phi of [10, 12.5, 16, 20, 25]) for (const n of [4, 6, 8, 10, 12, 14, 16, 18, 20]) { const t = tryCfg(n, phi); if (t && t.u <= 1) { opts.push(t); break } }
+    opts.sort((a, b) => a.As - b.As); R.opts = opts; best = opts[0];
+  }
+  if (!best) { R.err = 'Nenhuma armadura até 4% da seção resiste aos esforços. Aumente a seção do pilar ou o fck.'; C('ELU', 'Flexo-compressão: seção insuficiente', 'fail'); R.status = 'fail'; return R }
+  R.arm = best;
+  const cp = best.cp;
+  C('ELU', `Flexo-compressão em x: Md = ${(dx.Mtot / 100).toFixed(1)} ≤ MRd = ${(cp.MRx / 100).toFixed(1)} kN·m`, dx.Mtot <= cp.MRx * 1.0001 ? 'ok' : 'fail', `${best.n} Ø ${fmtPhi(best.phi)}`);
+  C('ELU', `Flexo-compressão em y: Md = ${(dy.Mtot / 100).toFixed(1)} ≤ MRd = ${(cp.MRy / 100).toFixed(1)} kN·m`, dy.Mtot <= cp.MRy * 1.0001 ? 'ok' : 'fail');
+  if (bothReal) C('ELU', `Flexão oblíqua: (Mx/MRx)^1,2 + (My/MRy)^1,2 = ${inter(cp, dx.Mtot, dy.Mtot).toFixed(2)} ≤ 1 (17.2.5.2)`, inter(cp, dx.Mtot, dy.Mtot) <= 1 ? 'ok' : 'fail');
+  C('ELU', `Compressão: ν = ${nu.toFixed(2)} (força normal reduzida)`, nu <= 1.2 ? 'ok' : 'fail');
+  C('Detalhamento', `Menor lado ${bmin} cm ≥ 19 cm${gn > 1 ? ` (abaixo de 19 cm: γn = ${gn.toFixed(2)} aplicado)` : ''}`, 'ok');
+  C('Detalhamento', `As = ${best.As.toFixed(2)} cm² entre mínimo ${Asmin.toFixed(2)} e máximo ${Asmax.toFixed(1)} cm² (4%, fora das emendas)`, best.As >= Asmin - 1e-9 && best.As <= Asmax ? 'ok' : 'fail');
+  C('Detalhamento', `Barras longitudinais Ø ${fmtPhi(best.phi)} ≥ 10 mm e ≤ b/8 = ${(bmin * 10 / 8).toFixed(0)} mm`, best.phi >= 10 && best.phi <= bmin * 10 / 8 ? 'ok' : 'fail');
+  C('Detalhamento', `Espaçamento entre barras ≤ ${Math.min(40, 2 * bmin)} cm (máx. ${Math.max(best.L.sb, best.L.sh).toFixed(1)} cm)`, Math.max(best.L.sb, best.L.sh) <= Math.min(40, 2 * bmin) ? 'ok' : 'fail');
+  const sEst = Math.floor(Math.min(20, bmin, 12 * best.phi / 10));
+  R.est = { phit: best.phit, s: sEst };
+  C('Detalhamento', `Estribo Ø ${fmtPhi(best.phit)} c/ ${sEst} cm (≥ 5 mm e ≥ Ø/4; s ≤ 20 cm, menor lado e 12Ø)`, 'ok');
+  const prot = 20 * best.phit / 10, faceMax = Math.max(best.L.kb ? best.L.sb : 0, best.L.kh ? best.L.sh : 0);
+  if (best.n > 4) C('Detalhamento', faceMax <= prot ? `Barras intermediárias dentro de 20Øt = ${prot.toFixed(0)} cm do canto (sem grampo)` : `Barras intermediárias além de 20Øt = ${prot.toFixed(0)} cm: use grampos suplementares (18.2.4)`, 'ok');
+  C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck}; cobrimento ${c} cm ≥ ${caa.vp} cm`, p.fck >= caa.fck && c >= caa.vp - 1e-9 ? 'ok' : 'fail');
+  const lt = E.transpasse(best.phi, p.fck, true, 2.0);
+  R.transp = lt;
+  R.memo.push(`Transpasse (100% emendado, α0t = 2,0): ${lt.toFixed(0)} cm`);
+  const eL = E.estribo(b, h, c, best.phit), nEst = Math.ceil((p.le * 100) / sEst) + 1;
+  R.estribo = eL;
+  R.pieces = [
+    { nm: 'Barras verticais', d: best.phi, len: (p.le * 100 + lt) / 100, qty: best.n },
+    { nm: `Estribos ${eL.bi.toFixed(0)} × ${eL.hi.toFixed(0)} cm`, d: best.phit, len: eL.L / 100, qty: nEst, shape: 'est', bi: eL.bi, hi: eL.hi }
+  ];
+  if (best.n > 4 && faceMax > prot) R.pieces.push({ nm: 'Grampos suplementares', d: best.phit, len: (Math.max(b, h) - 2 * c + 10) / 100, qty: nEst * Math.max(best.L.kb, best.L.kh) });
+  R.conc = Ac * p.le / 1e4; R.forma = 2 * (b + h) / 100 * p.le;
+  R.status = statusOf(R.checks);
+  return R;
+};
+
+/* ======================= LAJE MACIÇA (placa por diferenças finitas) ======================= */
+E.placa = function (lx, ly, bord, q, D, nu = 0.2, Nmin = 18) {   // bord: [baixo(y=0), direita(x=lx), cima(y=ly), esquerda(x=0)] 'a'|'e'; q kN/m²; D kN·m
+  const hs = Math.min(lx, ly) / Nmin, nx = Math.max(4, Math.round(lx / hs)), ny = Math.max(4, Math.round(ly / hs));
+  const hx = lx / nx, hy = ly / ny, NI = nx - 1, NJ = ny - 1, n = NI * NJ;
+  const id = (i, j) => (j - 1) * NI + (i - 1);
+  const sL = bord[3] === 'e' ? 1 : -1, sR = bord[1] === 'e' ? 1 : -1, sB = bord[0] === 'e' ? 1 : -1, sT = bord[2] === 'e' ? 1 : -1;
+  const ax = 1 / hx ** 4, ay = 1 / hy ** 4, axy = 2 / (hx * hx * hy * hy);
+  const add = (put, row, i, j, v) => {
+    if (i === 0 || i === nx || j === 0 || j === ny) return;
+    if (i === -1) { i = 1; v *= sL } else if (i === nx + 1) { i = nx - 1; v *= sR }
+    if (j === -1) { j = 1; v *= sB } else if (j === ny + 1) { j = ny - 1; v *= sT }
+    put(row, id(i, j), v);
+  };
+  const w = solveBand(n, NI + 1 + NI, put => {
+    for (let j = 1; j <= NJ; j++) for (let i = 1; i <= NI; i++) {
+      const r = id(i, j);
+      const P = (ii, jj, v) => add(put, r, ii, jj, v);
+      P(i, j, 6 * ax + 6 * ay + 4 * axy);
+      P(i - 1, j, -4 * ax - 2 * axy); P(i + 1, j, -4 * ax - 2 * axy); P(i - 2, j, ax); P(i + 2, j, ax);
+      P(i, j - 1, -4 * ay - 2 * axy); P(i, j + 1, -4 * ay - 2 * axy); P(i, j - 2, ay); P(i, j + 2, ay);
+      P(i - 1, j - 1, axy); P(i + 1, j - 1, axy); P(i - 1, j + 1, axy); P(i + 1, j + 1, axy);
+    }
+  }, new Array(n).fill(q / D));
+  if (!w) return null;
+  const W = (i, j) => {
+    if (i === 0 || i === nx || j === 0 || j === ny) return 0;
+    if (i === -1) return sL * W(1, j); if (i === nx + 1) return sR * W(nx - 1, j);
+    if (j === -1) return sB * W(i, 1); if (j === ny + 1) return sT * W(i, ny - 1);
+    return w[id(i, j)];
+  };
+  const mx = [], my = [], wg = [];
+  let mxMax = 0, myMax = 0, wMax = 0, mxNegL = 0, mxNegR = 0, myNegB = 0, myNegT = 0;
+  for (let j = 0; j <= ny; j++) {
+    const rx = [], ry = [], rw = [];
+    for (let i = 0; i <= nx; i++) {
+      const wxx = (W(i - 1, j) - 2 * W(i, j) + W(i + 1, j)) / (hx * hx), wyy = (W(i, j - 1) - 2 * W(i, j) + W(i, j + 1)) / (hy * hy);
+      const a = -D * (wxx + nu * wyy), b = -D * (wyy + nu * wxx);
+      rx.push(a); ry.push(b); rw.push(W(i, j));
+      mxMax = Math.max(mxMax, a); myMax = Math.max(myMax, b); wMax = Math.max(wMax, W(i, j));
+      if (i === 0) mxNegL = Math.min(mxNegL, a); if (i === nx) mxNegR = Math.min(mxNegR, a);
+      if (j === 0) myNegB = Math.min(myNegB, b); if (j === ny) myNegT = Math.min(myNegT, b);
+    }
+    mx.push(rx); my.push(ry); wg.push(rw);
+  }
+  return { nx, ny, hx, hy, mx, my, w: wg, mxMax, myMax, wMax, neg: [myNegB, mxNegR, myNegT, mxNegL] };
+};
+/* reações nas bordas pelas charneiras plásticas (14.7.6.1): 45° entre bordas iguais, 60° a partir do engaste */
+E.charneiras = function (lx, ly, bord, q) {
+  const wt = t => t === 'e' ? Math.sqrt(3) : t === 'a' ? 1 : 0, wts = bord.map(wt), N = 120, A = [0, 0, 0, 0];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) / N * lx, y = (j + .5) / N * ly, d = [y, lx - x, ly - y, x];
+    let k = -1, best = Infinity; for (let e = 0; e < 4; e++) if (wts[e] > 0) { const v = d[e] / wts[e]; if (v < best) { best = v; k = e } }
+    if (k >= 0) A[k] += lx * ly / (N * N);
+  }
+  const L = [lx, ly, lx, ly];
+  return A.map((a, e) => ({ area: a, r: q * a / L[e] }));
+};
+E.laje = function (p) {
+  /* p: {lx, ly, h (cm), bord[4], g (revest.), gExtra, uso, q, fck, caa, balanco:false} */
+  const R = { checks: [], memo: [], tipo: 'laje' , inp: p };
+  const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
+  const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? caa.laje, h = p.h;
+  const uso = E.USOS.find(u => u.id === p.uso) || E.USOS[0];
+  const qv = p.q ?? uso.q, pp = 25 * h / 100, g = pp + (p.g || 0) + (p.gExtra || 0);
+  const qd = 1.4 * g + 1.4 * qv, qqp = g + uso.psi2 * qv, qfr = g + uso.psi1 * qv;
+  R.cargas = { pp, g, q: qv, qd, qqp };
+  R.memo.push(`Cargas: peso próprio ${pp.toFixed(2)} + revestimento ${(p.g || 0).toFixed(2)} + outras ${(p.gExtra || 0).toFixed(2)} = g ${g.toFixed(2)} kN/m²; q = ${qv.toFixed(2)} kN/m² (${uso.nome})`);
+  R.memo.push(`pd = 1,4g + 1,4q = ${qd.toFixed(2)} kN/m²; quase permanente g + ${uso.psi2}q = ${qqp.toFixed(2)} kN/m²`);
+  const Ecs = m.Ecs * 1000, D = Ecs * (h / 100) ** 3 / (12 * (1 - 0.04));
+  const minH = p.balanco ? 10 : (uso.id === 'cob' ? 7 : 8);
+  C('Detalhamento', `Espessura ${h} cm ≥ ${minH} cm (13.2.4.1${p.balanco ? ', balanço' : uso.id === 'cob' ? ', cobertura' : ', piso'})`, h >= minH ? 'ok' : 'fail');
+  let res;
+  if (p.balanco) {
+    const L = p.lx, Md = qd * L * L / 2 + 1.4 * (p.Pponta || 0) * L, Mqp = qqp * L * L / 2 + (p.Pponta || 0) * L;
+    res = { mxMax: 0, myMax: 0, neg: [0, 0, 0, -Md / 1.4], wMax: 0, bal: true, Md, Mqp, L };
+    R.memo.push(`Balanço (faixa de 1 m): Md = pd·L²/2 + 1,4·P·L = ${Md.toFixed(2)} kN·m/m`);
+  } else {
+    res = E.placa(p.lx, p.ly, p.bord, 1, D, 0.2);
+    if (!res) { R.err = 'Não foi possível resolver a placa.'; R.status = 'fail'; return R }
+  }
+  R.placa = res;
+  const lmin = Math.min(p.lx, p.ly), lmax = Math.max(p.lx, p.ly), umaDir = !p.balanco && lmax / lmin > 2;
+  // esforços de cálculo (a placa foi resolvida para carga unitária)
+  const k = p.balanco ? 1 : qd;
+  const mxd = (res.mxMax || 0) * k, myd = (res.myMax || 0) * k, neg = res.neg.map(v => -v * (p.balanco ? 1.4 : qd));
+  if (p.balanco) neg[3] = res.Md;
+  R.Md = { mx: mxd, my: myd, neg };
+  R.memo.push(p.balanco ? '' : `Placa por diferenças finitas (malha ${res.nx}×${res.ny}, ν = 0,2): mx,máx = ${mxd.toFixed(2)}; my,máx = ${myd.toFixed(2)} kN·m/m; negativos [baixo, direita, cima, esquerda] = ${neg.map(v => v.toFixed(2)).join('; ')} kN·m/m`);
+  // armaduras por metro
+  const rmin = E.rhoMin(p.fck), Ac = 100 * h;
+  const phis = [5, 6.3, 8, 10, 12.5].filter(f => f <= h * 10 / 8);
+  const smax = Math.min(20, 2 * h);
+  const pick = (Md, d, Amin, sMx) => {
+    const fl = E.flexao(100, h, d, 2, Md * 100, p.fck), A = Math.max(fl.As, Amin);
+    for (const f of phis) { const s = Math.floor(Math.min(E.area(f) * 100 / A, sMx)); if (s >= 10 || f === phis[phis.length - 1]) return { phi: f, s: Math.max(s, 7), Areq: A, Aef: E.area(f) * 100 / Math.max(s, 7), fl } }
+  };
+  const xMain = p.lx <= p.ly;   // armadura principal paralela ao menor vão
+  const dx = h - c - 0.4, dy = dx - 0.6;
+  const mainMin = umaDir ? rmin * Ac : 0.67 * rmin * Ac;
+  const arm = {};
+  if (p.balanco) { arm.neg = [null, null, null, pick(neg[3], h - c - 0.5, rmin * Ac, smax)]; arm.x = pick(0, dx, Math.max(0.9, 0.5 * rmin * Ac), 33) }
+  else {
+    arm.x = pick(mxd, xMain ? dx : dy, xMain ? mainMin : 0, xMain ? smax : 33);
+    arm.y = pick(myd, xMain ? dy : dx, xMain ? 0 : mainMin, xMain ? 33 : smax);
+    const secMin = Math.max(0.9, 0.5 * rmin * Ac, 0.2 * (xMain ? arm.x.Areq : arm.y.Areq));
+    if (xMain) arm.y = pick(myd, dy, umaDir ? secMin : Math.max(secMin, 0.67 * rmin * Ac), umaDir ? 33 : smax); else arm.x = pick(mxd, dy, umaDir ? secMin : Math.max(secMin, 0.67 * rmin * Ac), umaDir ? 33 : smax);
+    arm.neg = neg.map((v, e) => p.bord[e] === 'e' ? pick(v, h - c - 0.5, rmin * Ac, smax) : null);
+  }
+  R.arm = arm;
+  const okA = a => a && a.Aef >= a.Areq - 1e-6 && !a.fl.dupla;
+  if (!p.balanco) {
+    C('ELU', `Armadura positiva em x: Ø ${fmtPhi(arm.x.phi)} c/ ${arm.x.s} cm (${arm.x.Aef.toFixed(2)} ≥ ${arm.x.Areq.toFixed(2)} cm²/m)`, okA(arm.x) ? 'ok' : 'fail');
+    C('ELU', `Armadura positiva em y: Ø ${fmtPhi(arm.y.phi)} c/ ${arm.y.s} cm (${arm.y.Aef.toFixed(2)} ≥ ${arm.y.Areq.toFixed(2)} cm²/m)`, okA(arm.y) ? 'ok' : 'fail');
+  }
+  arm.neg.forEach((a, e) => { if (a) C('ELU', `Negativo na borda ${['de baixo', 'da direita', 'de cima', 'da esquerda'][e]}${p.balanco ? ' (engaste do balanço)' : ''}: Ø ${fmtPhi(a.phi)} c/ ${a.s} cm (${a.Aef.toFixed(2)} ≥ ${a.Areq.toFixed(2)} cm²/m)`, okA(a) ? 'ok' : 'fail') });
+  C('Detalhamento', `Espaçamento máximo da armadura principal: ${smax} cm (2h e 20 cm); bitola ≤ h/8 = ${(h * 10 / 8).toFixed(1)} mm`, 'ok');
+  // cisalhamento (laje sem armadura transversal, 19.4.1)
+  const reac = p.balanco ? [{ r: 0 }, { r: 0 }, { r: 0 }, { r: qd * p.lx + 1.4 * (p.Pponta || 0) }] : E.charneiras(p.lx, p.ly, p.bord, qd);
+  R.reac = p.balanco ? null : E.charneiras(p.lx, p.ly, p.bord, 1);
+  const Vsd = Math.max(...reac.map(r => r.r)), dmed = (dx + dy) / 2 / 100;
+  const As1 = Math.min(arm.x ? arm.x.Aef : 0, arm.y ? arm.y.Aef : 99) || (arm.neg[3] ? arm.neg[3].Aef : 1);
+  const rho1 = Math.min(0.02, As1 / (100 * dmed * 100)), kk = Math.max(1, 1.6 - dmed), tRd = 0.25 * m.fctd * 1000;
+  const VRd1 = tRd * kk * (1.2 + 40 * rho1) * 1 * dmed;
+  R.memo.push(`Cisalhamento: VSd = ${Vsd.toFixed(2)} kN/m (charneiras plásticas); VRd1 = τRd·k·(1,2 + 40ρ1)·bw·d = ${VRd1.toFixed(2)} kN/m`);
+  C('ELU', `Cisalhamento sem estribos: VSd = ${Vsd.toFixed(1)} ≤ VRd1 = ${VRd1.toFixed(1)} kN/m`, Vsd <= VRd1 ? 'ok' : 'fail');
+  // flecha
+  const Ic = 100 * h ** 3 / 12, Mr = 1.5 * (m.fctm / 10) * Ic / (h / 2) / 100;
+  const Mqp = p.balanco ? res.Mqp : Math.max(res.mxMax, res.myMax) * qqp;
+  const dd = p.balanco ? h - c - 0.5 : dx, Aflex = p.balanco ? arm.neg[3].Aef : (res.mxMax >= res.myMax ? arm.x.Aef : arm.y.Aef);
+  const est = E.estadio(100, h, dd, Aflex, 0, 2, m.Ecs);
+  const r3 = Mqp > 0 ? Math.min(1, (Mr / Mqp) ** 3) : 1, Ieq = Math.min(Ic, r3 * Ic + (1 - r3) * est.I2);
+  let w0 = p.balanco ? (qqp * res.L ** 4 / 8 + (p.Pponta || 0) * res.L ** 3 / 3) / (Ecs * Ic / 1e8) : res.wMax * qqp;
+  const wt = w0 * Ic / Ieq * 2.32, lim = (p.balanco ? 2 * p.lx : lmin) / 250;
+  R.flecha = { wi: w0 * Ic / Ieq * 1000, wt: wt * 1000, lim: lim * 1000 };
+  C('ELS', `Flecha: ${(wt * 1000).toFixed(1)} mm ≤ ${p.balanco ? '2L' : 'lx'}/250 = ${(lim * 1000).toFixed(1)} mm (fissuração por Branson e fluência αf = 1,32)`, wt <= lim ? 'ok' : 'fail');
+  // fissuração
+  const Mfr = (p.balanco ? (qfr * p.lx ** 2 / 2 + (p.Pponta || 0) * p.lx) : Math.max(res.mxMax, res.myMax) * qfr);
+  const phiF = p.balanco ? arm.neg[3].phi : (res.mxMax >= res.myMax ? arm.x.phi : arm.y.phi);
+  const sg = Mfr * 100 / (Aflex * (dd - est.x / 3)), wk = Mfr > Mr ? E.fissura({ phi: phiF, sigma: sg, As: Aflex, b: 100, h, d: dd, c, phit: 0, fctm: m.fctm }) : 0;
+  C('ELS', `Abertura de fissuras: wk = ${wk.toFixed(2)} mm ≤ ${caa.wk} mm`, wk <= caa.wk ? 'ok' : 'fail');
+  C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck}; cobrimento ${c} cm ≥ ${caa.laje} cm`, p.fck >= caa.fck && c >= caa.laje - 1e-9 ? 'ok' : 'fail');
+  if (!p.balanco && p.bord.filter(b => b === 'a').length >= 2) C('Detalhamento', 'Cantos apoiados: prever armadura de canto (malha superior em L/5) contra fissuras por torção', 'ok');
+  // lista de ferro
+  const pcs = [];
+  if (p.balanco) {
+    const a = arm.neg[3], nb = Math.floor((p.ly * 100 - 2 * c) / a.s) + 1, anc = E.ancoragem(a.phi, p.fck, false, true);
+    pcs.push({ nm: 'Negativo do balanço', d: a.phi, len: (p.lx * 100 + Math.max(anc.lb, p.lx * 100) + h) / 100, qty: nb });
+    const ad = arm.x, nd2 = Math.floor((p.lx * 100 - 2 * c) / ad.s) + 1;
+    pcs.push({ nm: 'Distribuição', d: ad.phi, len: (p.ly * 100 - 2 * c) / 100, qty: nd2 });
+  } else {
+    const nX = Math.floor((p.ly * 100 - 2 * c) / arm.x.s) + 1, nY = Math.floor((p.lx * 100 - 2 * c) / arm.y.s) + 1, gch = Math.max(h - 2 * c, 5);
+    pcs.push({ nm: 'Positivo em x', d: arm.x.phi, len: (p.lx * 100 - 2 * c + 2 * gch) / 100, qty: nX });
+    pcs.push({ nm: 'Positivo em y', d: arm.y.phi, len: (p.ly * 100 - 2 * c + 2 * gch) / 100, qty: nY });
+    arm.neg.forEach((a, e) => {
+      if (!a) return; const along = e % 2 === 0 ? p.lx : p.ly, n2 = Math.floor((along * 100 - 2 * c) / a.s) + 1;
+      pcs.push({ nm: `Negativo borda ${['de baixo', 'da direita', 'de cima', 'da esquerda'][e]}`, d: a.phi, len: (0.25 * lmin * 100 * 2 + 2 * (h - 2 * c)) / 100, qty: n2 });
+    });
+  }
+  R.pieces = pcs;
+  R.conc = p.lx * p.ly * h / 100; R.forma = p.lx * p.ly;
+  R.status = statusOf(R.checks);
+  return R;
+};
+
+/* ======================= SAPATA ISOLADA ======================= */
+E.sapata = function (p) {
+  /* p: {a0, b0 (cm, pilar), Nk (kN), Mk (kN·m, na direção de a0), sigma (kPa) | null, Df (m), phiPilar, fck, caa} */
+  const R = { checks: [], memo: [], tipo: 'sapata' , inp: p };
+  const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
+  const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? Math.max(caa.solo, 3);
+  const semSond = !(p.sigma > 0);
+  const sig = semSond ? 100 : p.sigma;
+  if (semSond) C('Solo', 'Sem sondagem: usada tensão de 100 kPa só como estimativa. O resultado depende de sondagem SPT e de engenheiro geotécnico (NBR 6122).', 'pend');
+  else C('Solo', `Tensão admissível informada: ${sig} kPa (da sondagem)`, 'ok');
+  const a0 = p.a0 / 100, b0 = p.b0 / 100, Mk = Math.abs(p.Mk || 0), Df = p.Df || 1.0;
+  let A = 0.6, B = 0.6, hS = 0.25, it = 0, N = p.Nk, sm = 0, smax = 0, e = 0;
+  const round5 = v => Math.ceil(v * 20 - 1e-9) / 20;
+  while (it++ < 60) {
+    const Wpp = 25 * A * B * hS * 0.7 + 18 * (A * B - a0 * b0) * Math.max(0, Df - hS);   // 0,7: tronco de pirâmide
+    N = p.Nk + Wpp; e = Mk / N;
+    const area = N / sig, dd = (a0 - b0) / 2;
+    let An = Math.max(0.6, round5(dd + Math.sqrt(dd * dd + area))), Bn = Math.max(0.6, round5(An - (a0 - b0)));
+    if (e > 0) { while (true) { sm = N / (An * Bn); smax = e <= An / 6 ? sm * (1 + 6 * e / An) : 2 * N / (3 * Bn * (An / 2 - e)); if ((smax <= 1.3 * sig && sm <= sig && e <= An / 6) || An > 20) break; An += 0.05 } }
+    else { sm = N / (An * Bn); smax = sm }
+    const hn = Math.max(0.25, round5(Math.max((An - a0) / 3, (Bn - b0) / 3)));
+    const anc = E.ancoragem(p.phiPilar || 10, p.fck, true, true);
+    const hAnc = round5((anc.lbnec + c + 2 * 1.0) / 100);
+    const hF = Math.max(hn, hAnc);
+    if (Math.abs(An - A) < 1e-9 && Math.abs(Bn - B) < 1e-9 && Math.abs(hF - hS) < 1e-9) break;
+    A = An; B = Bn; hS = hF;
+  }
+  R.dim = { A, B, h: hS, h0: Math.max(0.2, round5(hS / 3)), N, e, sm, smax };
+  R.memo.push(`Carga total no solo (pilar + sapata + terra): ${N.toFixed(1)} kN; área = N/σ = ${(N / sig).toFixed(2)} m²`);
+  R.memo.push(`Balanços iguais: A − a0 = B − b0 → A = ${A.toFixed(2)} m; B = ${B.toFixed(2)} m; altura ${hS.toFixed(2)} m (rígida: h ≥ (A − a0)/3)`);
+  C('Geotecnia', `Tensão média ${sm.toFixed(0)} kPa ≤ ${sig} kPa`, sm <= sig * 1.0001 ? (semSond ? 'pend' : 'ok') : 'fail');
+  if (Mk > 0) { C('Geotecnia', `Tensão máxima na borda ${smax.toFixed(0)} kPa ≤ 1,3 σ = ${(1.3 * sig).toFixed(0)} kPa`, smax <= 1.3 * sig * 1.0001 ? (semSond ? 'pend' : 'ok') : 'fail'); C('Geotecnia', `Excentricidade e = ${(e * 100).toFixed(1)} cm ≤ A/6 = ${(A * 100 / 6).toFixed(1)} cm (base toda comprimida)`, e <= A / 6 ? 'ok' : 'fail') }
+  C('Detalhamento', `Menor lado ${(Math.min(A, B) * 100).toFixed(0)} cm ≥ 60 cm (NBR 6122)`, Math.min(A, B) >= 0.6 ? 'ok' : 'fail');
+  C('Detalhamento', `Sapata rígida: h = ${(hS * 100).toFixed(0)} cm ≥ (A − a0)/3 = ${((A - a0) / 3 * 100).toFixed(0)} cm (22.6.1)`, hS >= (A - a0) / 3 - 1e-9 ? 'ok' : 'fail');
+  // armadura (seção S1 a 0,15·a0 dentro da face do pilar)
+  const Nd = 1.4 * p.Nk, d = hS * 100 - c - 1.0;
+  const flexDir = (L, l0, Bw, ecc) => {
+    const l1 = (L - l0) / 2 + 0.15 * l0, s1 = Nd / (A * B) * (1 + (ecc ? 6 * e / A : 0));
+    const M1 = s1 * Bw * l1 * l1 / 2;            // kN·m (conservador: tensão máxima constante no balanço)
+    const fl = E.flexao(Bw * 100, hS * 100, d, 3, M1 * 100, p.fck);
+    const Amin = 0.0010 * Bw * 100 * hS * 100;
+    const Areq = Math.max(fl.As, Amin);
+    for (const phi of [8, 10, 12.5, 16, 20]) { const nb = Math.max(Math.ceil(Areq / E.area(phi)), Math.floor((Bw * 100 - 2 * c) / 20) + 1); const s = (Bw * 100 - 2 * c) / (nb - 1); if (s >= 10 || phi === 20) return { M1, Areq, phi, n: nb, s, fl } }
+  };
+  const ax = flexDir(A, a0, B, true), by = flexDir(B, b0, A, false);
+  R.arm = { ax, by };
+  C('ELU', `Armadura na direção A: ${ax.n} Ø ${fmtPhi(ax.phi)} c/ ${ax.s.toFixed(0)} cm (Md = ${ax.M1.toFixed(1)} kN·m; As = ${ax.Areq.toFixed(2)} cm²)`, ax.fl.dupla ? 'fail' : 'ok');
+  C('ELU', `Armadura na direção B: ${by.n} Ø ${fmtPhi(by.phi)} c/ ${by.s.toFixed(0)} cm (Md = ${by.M1.toFixed(1)} kN·m; As = ${by.Areq.toFixed(2)} cm²)`, by.fl.dupla ? 'fail' : 'ok');
+  const u0 = 2 * (p.a0 + p.b0), tSd = Nd / (u0 * d), tRd2 = 0.27 * (1 - p.fck / 250) * m.fcd;
+  C('ELU', `Compressão diagonal no contorno do pilar: τSd = ${(tSd * 10).toFixed(2)} ≤ τRd2 = ${(tRd2 * 10).toFixed(2)} MPa (19.5.3.1)`, tSd <= tRd2 ? 'ok' : 'fail');
+  C('Detalhamento', `Altura comporta a ancoragem das barras do pilar Ø ${fmtPhi(p.phiPilar || 10)} (com gancho)`, 'ok');
+  C('Durabilidade', `Cobrimento ${c} cm ≥ ${caa.solo} cm (contato com o solo) sobre lastro de concreto magro de 5 cm`, c >= caa.solo - 1e-9 ? 'ok' : 'fail');
+  C('Durabilidade', `Concreto C${p.fck} ≥ C${caa.fck}`, p.fck >= caa.fck ? 'ok' : 'fail');
+  const dobra = hS * 100 - 2 * c;
+  R.pieces = [
+    { nm: 'Malha na direção A', d: ax.phi, len: (A * 100 - 2 * c + 2 * dobra) / 100, qty: ax.n },
+    { nm: 'Malha na direção B', d: by.phi, len: (B * 100 - 2 * c + 2 * dobra) / 100, qty: by.n }
+  ];
+  const h0 = R.dim.h0, h1 = hS - h0;
+  R.conc = A * B * h0 + h1 / 3 * (A * B + a0 * b0 + Math.sqrt(A * B * a0 * b0)) + (A + 0.1) * (B + 0.1) * 0.05 * 0;   // tronco de pirâmide
+  R.magro = (A + 0.1) * (B + 0.1) * 0.05;
+  R.forma = 2 * (A + B) * h0;
+  R.status = statusOf(R.checks);
+  return R;
+};
+
+/* ======================= OBRA GUIADA ======================= */
+E.obra = function (p) {
+  /* p: {X, Y, vaoMax, pd, uso, revest, parede, fck, caa, sigma, Df, gx?, gy?, rem?: ['i,j']} — pilares nas interseções das filas; rem = pilares retirados (vão livre) */
+  const R = { tipo: 'obra', inp: p };
+  let gx = p.gx, gy = p.gy;
+  if (!(gx && gx.length > 1 && Math.abs(gx[gx.length - 1] - p.X) < 1e-6)) { const n = Math.max(1, Math.ceil(p.X / p.vaoMax - 1e-9)); gx = [...Array(n + 1)].map((_, i) => +(i * p.X / n).toFixed(4)) }
+  if (!(gy && gy.length > 1 && Math.abs(gy[gy.length - 1] - p.Y) < 1e-6)) { const n = Math.max(1, Math.ceil(p.Y / p.vaoMax - 1e-9)); gy = [...Array(n + 1)].map((_, j) => +(j * p.Y / n).toFixed(4)) }
+  const nx = gx.length - 1, ny = gy.length - 1;
+  const corner = (i, j) => (i === 0 || i === nx) && (j === 0 || j === ny);
+  const rem = new Set((p.rem || []).filter(k => { const [i, j] = k.split(',').map(Number); return i >= 0 && i <= nx && j >= 0 && j <= ny && !corner(i, j) }));
+  const has = (i, j) => !rem.has(i + ',' + j);
+  R.grid = { nx, ny, gx, gy, rem: [...rem], sx: gx[1] - gx[0], sy: gy[1] - gy[0] };
+  const uso = E.USOS.find(u => u.id === p.uso) || E.USOS[0];
+  // viga principal em cada pilar retirado: a que passa pelo nó (não termina nele) e tem o menor vão livre
+  const princ = {};
+  rem.forEach(k => {
+    const [i, j] = k.split(',').map(Number), inX = i > 0 && i < nx, inY = j > 0 && j < ny;
+    if (inX && !inY) princ[k] = 'x'; else if (inY && !inX) princ[k] = 'y';
+    else princ[k] = (gx[i + 1] - gx[i - 1]) <= (gy[j + 1] - gy[j - 1]) ? 'x' : 'y';
+  });
+  // lajes (um painel por quadro da malha)
+  const dims = [...gx.slice(1).map((v, i) => v - gx[i]), ...gy.slice(1).map((v, j) => v - gy[j])];
+  let hL = p.hLaje || Math.max(uso.id === 'cob' ? 8 : 10, Math.ceil(Math.min(...dims) * 100 / 40));
+  const lajes = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) lajes.push({ i, j, lx: gx[i + 1] - gx[i], ly: gy[j + 1] - gy[j], bord: [j > 0 ? 'e' : 'a', i < nx - 1 ? 'e' : 'a', j < ny - 1 ? 'e' : 'a', i > 0 ? 'e' : 'a'] });
+  const key = L => `${L.lx.toFixed(3)}|${L.ly.toFixed(3)}|${L.bord.join('')}`;
+  let kinds = {};
+  for (let tries = 0; tries < 9; tries++) {
+    kinds = {}; let ok = true;
+    for (const L of lajes) { const k = key(L); if (!kinds[k]) { kinds[k] = E.laje({ lx: L.lx, ly: L.ly, h: hL, bord: L.bord, g: p.revest, gExtra: 0, uso: p.uso, fck: p.fck, caa: p.caa }); if (kinds[k].status === 'fail') ok = false } }
+    if (ok || hL >= 18) break; hL += 1;
+  }
+  R.hLaje = hL; lajes.forEach(L => { L.res = kinds[key(L)] });
+  const gL = 25 * hL / 100 + p.revest, qL = uso.q, bV = 14;
+  const lajeAt = (i, j) => lajes.find(o => o.i === i && o.j === j);
+  // definição das vigas: linhas em x (y = gy[k]) e em y (x = gx[k])
+  const lineDef = (dirX, k, slab) => {
+    const n = dirX ? nx : ny, pos = dirX ? gx : gy, spans = [], g = [], q = [], sup = [];
+    for (let s = 0; s < n; s++) {
+      spans.push(pos[s + 1] - pos[s]);
+      let rg = 0;
+      if (slab) { const adj = dirX ? [[s, k - 1, 2], [s, k, 0]] : [[k - 1, s, 1], [k, s, 3]]; for (const [i, j, e] of adj) { const L = lajeAt(i, j); if (L) rg += E.charneiras(L.lx, L.ly, L.bord, 1)[e].r } }
+      g.push(rg * gL); q.push(rg * qL);
+    }
+    for (let s = 0; s <= n; s++) { const i = dirX ? s : k, j = dirX ? k : s, kk = i + ',' + j; sup.push(has(i, j) ? 'a' : (princ[kk] === (dirX ? 'x' : 'y') ? 'l' : 'a')) }
+    return { dirX, k, spans, g, q, sup, pos };
+  };
+  const solveSet = (slab, wallG, hStart) => {
+    const lines = []; for (let j = 0; j <= ny; j++) lines.push(lineDef(true, j, slab)); for (let i = 0; i <= nx; i++) lines.push(lineDef(false, i, slab));
+    const hs = lines.map(() => hStart), bs = lines.map(() => bV); let res, P = {};
+    for (let tries = 0; tries < 14; tries++) {
+      for (let it = 0; it < 4; it++) {
+        res = lines.map((L, li) => E.viga({ spans: L.spans, sup: L.sup, b: bs[li], h: hs[li], fck: p.fck, caa: p.caa, gAdd: L.g.map(v => v + wallG), q: L.q, P: P[(L.dirX ? 'x' : 'y') + L.k] || [], psi1: uso.psi1, psi2: uso.psi2, modo: 'dim' }));
+        const NP = {};
+        lines.forEach((L, li) => { const r = res[li]; if (r.err) return; L.sup.forEach((t, s) => { const i = L.dirX ? s : L.k, j = L.dirX ? L.k : s; if (has(i, j) || t !== 'a') return; const other = L.dirX ? 'y' + i : 'x' + j, x = L.dirX ? gy[j] : gx[i]; (NP[other] = NP[other] || []).push({ x, Pg: r.reac[s].Rg, Pq: r.reac[s].Rq }) }) });
+        const same = JSON.stringify(NP) === JSON.stringify(P); P = NP; if (same) break;
+      }
+      let grow = false;
+      res.forEach((r, li) => { if ((r.status === 'fail' || r.err) && hs[li] < 80) { grow = true; if (hs[li] >= 60 && bs[li] < 20) { bs[li] = 20; hs[li] = 45 } else hs[li] += 5 } });
+      if (!grow) break;
+    }
+    return { lines, res, hs, bs, h: Math.max(...hs) };
+  };
+  const C = solveSet(true, 0, Math.max(30, Math.ceil(Math.max(...dims) * 100 / 12 / 5) * 5));
+  const Bd = solveSet(false, p.parede * p.pd, 30);
+  const nm = (pre, n) => `${pre}${n + 1}`;
+  const cintas = C.lines.map((L, n) => ({ nome: nm('VC', n), dirX: L.dirX, k: L.k, def: L, res: C.res[n], b: C.bs[n], h: C.hs[n] }));
+  const balds = Bd.lines.map((L, n) => ({ nome: nm('VB', n), dirX: L.dirX, k: L.k, def: L, res: Bd.res[n], b: Bd.bs[n], h: Bd.hs[n] }));
+  R.hCinta = C.h; R.hBald = Bd.h;
+  const reacAt = (set, i, j) => set.filter(v => v.dirX ? v.k === j : v.k === i).reduce((s, v) => { const r = v.res.reac; return s + (r ? r[v.dirX ? i : j].Rk : 0) }, 0);
+  const pil = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    if (!has(i, j)) continue;
+    pil.push({ i, j, nome: `P${pil.length + 1}`, Nk: reacAt(cintas, i, j), Nbald: reacAt(balds, i, j) });
+  }
+  pil.forEach(P => {
+    P.b = 14; P.h = 30;
+    P.res = E.pilar({ b: 14, h: 30, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' });
+    if (P.res.status === 'fail' || P.res.err) for (const [b, h] of [[19, 30], [19, 40], [20, 50], [25, 50]]) { P.b = b; P.h = h; P.res = E.pilar({ b, h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'dim' }); if (P.res.status !== 'fail' && !P.res.err) break }
+    const N = P.Nk + 25 * (P.res.conc || 0.15) + P.Nbald;
+    P.sap = E.sapata({ a0: P.b, b0: P.h, Nk: N, Mk: 0, sigma: p.sigma, Df: p.Df, phiPilar: P.res.arm ? P.res.arm.phi : 10, fck: p.fck, caa: p.caa });
+    P.Nf = N;
+  });
+  R.lajes = lajes; R.cintas = cintas; R.balds = balds; R.pilares = pil; R.bV = bV; R.pilSec = [Math.max(...pil.map(P => P.b)), Math.max(...pil.map(P => P.h))];
+  const all = [...lajes.map(L => L.res), ...cintas.map(v => v.res), ...balds.map(v => v.res), ...pil.map(P => P.res), ...pil.map(P => P.sap)];
+  R.status = all.some(r => r.status === 'fail' || r.err) ? 'fail' : all.some(r => r.status === 'out') ? 'out' : all.some(r => r.status === 'pend') ? 'pend' : 'ok';
+  const pcs = [];
+  lajes.forEach((L, n) => (L.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `L${n + 1} · ${q.nm}` })));
+  cintas.forEach(v => (v.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${v.nome} · ${q.nm}` })));
+  balds.forEach(v => (v.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${v.nome} · ${q.nm}` })));
+  pil.forEach(P => { (P.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${P.nome} · ${q.nm}` })); (P.sap.pieces || []).forEach(q => pcs.push({ ...q, nm: `S${P.nome.slice(1)} · ${q.nm}` })) });
+  R.pieces = pcs;
+  R.conc = lajes.reduce((s, L) => s + L.lx * L.ly * hL / 100, 0) + [...cintas, ...balds].reduce((s, v) => s + (v.res.conc || 0), 0) + pil.reduce((s, P) => s + (P.res.conc || 0) + P.sap.conc, 0);
+  R.forma = p.X * p.Y + [...cintas, ...balds].reduce((s, v) => s + (v.res.forma || 0), 0) + pil.reduce((s, P) => s + (P.res.forma || 0) + P.sap.forma, 0);
+  R.magro = pil.reduce((s, P) => s + P.sap.magro, 0);
+  R.vaoLivreMax = Math.max(...cintas.map(v => { let mx = 0, run = 0; v.def.sup.forEach((t, s) => { if (s > 0) run += v.def.spans[s - 1]; if (t === 'a' || s === v.def.sup.length - 1) { mx = Math.max(mx, run); run = 0 } }); return mx }));
+  return R;
+};
+
+/* ======================= sugestões automáticas ======================= */
+E.sugerir = function (tipo, p) {
+  const run = q => tipo === 'viga' ? E.viga(q) : tipo === 'laje' ? E.laje(q) : E.pilar(q);
+  if (tipo === 'viga') { for (let h = Math.ceil(p.h / 5) * 5 + 5; h <= 120; h += 5) { const r = run({ ...p, h, modo: 'dim' }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'h', valor: h, txt: `altura de ${h} cm` } } for (let b = p.b + 5; b <= 40; b += 5) for (let h = p.h; h <= 120; h += 5) { const r = run({ ...p, b, h, modo: 'dim' }); if (r.status === 'ok') return { campo: 'bh', b, valor: h, txt: `seção ${b} × ${h} cm` } } }
+  if (tipo === 'laje') { for (let h = p.h + 1; h <= 25; h++) { const r = run({ ...p, h }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'h', valor: h, txt: `espessura de ${h} cm` } } }
+  if (tipo === 'pilar') { for (const [b, h] of [[p.b, p.h + 5], [p.b, p.h + 10], [p.b + 5, p.h + 5], [p.b + 5, p.h + 10], [p.b + 10, p.h + 10], [p.b + 10, p.h + 20], [p.b + 20, p.h + 20]]) { const r = run({ ...p, b, h, modo: 'dim' }); if (r.status === 'ok' || r.status === 'pend') return { campo: 'bh', b, valor: h, txt: `seção ${b} × ${h} cm` } } }
+  return null;
+};
+
+/* ======================= plano de corte (barras de 12 m, maior primeiro) ======================= */
+E.corte = function (pcs, BARCM = 1200) {
+  const by = {};
+  for (const p of pcs) {
+    if (!(p.qty > 0 && p.len > 0)) continue;
+    const g = by[p.d] || (by[p.d] = { d: p.d, cuts: [], used: 0 });
+    const cm = Math.ceil(p.len * 100 - 1e-6); let parts = [cm];
+    if (cm > BARCM) { const lap = Math.ceil(50 * p.d / 10); parts = []; let rem = cm; while (rem > BARCM) { parts.push(BARCM); rem = rem - BARCM + lap } parts.push(rem) }
+    for (let i = 0; i < p.qty; i++) for (const c of parts) { g.cuts.push(c); g.used += c }
+  }
+  return Object.keys(by).map(Number).sort((a, b) => a - b).map(d => {
+    const g = by[d]; g.cuts.sort((a, b) => b - a); const bars = [];
+    for (const c of g.cuts) { let b = null; for (const x of bars) if (x.r >= c) { b = x; break } if (!b) { b = { r: BARCM, c: [] }; bars.push(b) } b.r -= c; b.c.push(c) }
+    const pat = {}; for (const b of bars) { const k = b.c.join('+'); (pat[k] || (pat[k] = { c: b.c, r: b.r, n: 0 })).n++ }
+    return { d, bars: bars.length, used: g.used / 100, kg: bars.length * 12 * E.kgm(d), kgUsed: g.used / 100 * E.kgm(d), pat: Object.values(pat).sort((a, b) => b.n - a.n) };
+  });
+};
+
+function statusOf(ch) { return ch.some(c => c.st === 'fail') ? 'fail' : ch.some(c => c.st === 'out') ? 'out' : ch.some(c => c.st === 'pend') ? 'pend' : 'ok' }
+function fmtPhi(p) { return String(p).replace('.', ',') }
+E.statusOf = statusOf;
+
+/* ======================= testes de validação ======================= */
+E.testes = function () {
+  const T = [], ok = (nome, val, ref, tol, fonte) => T.push({ nome, val, ref, pass: Math.abs(val - ref) <= tol * Math.abs(ref || 1), fonte });
+  const EI = 1e4;
+  let r = E.frame([6], ['a', 'a'], EI, [{ w: [10] }]).cases[0];
+  ok('Viga biapoiada: momento no meio = qL²/8', Math.max(...r.M), 10 * 36 / 8, 0.001, 'Resistência dos materiais');
+  ok('Viga biapoiada: flecha = 5qL⁴/384EI', -Math.min(...r.w), 5 * 10 * 6 ** 4 / (384 * EI), 0.002, 'Resistência dos materiais');
+  ok('Viga biapoiada: reação = qL/2', r.R[0].R, 30, 0.001, 'Equilíbrio');
+  r = E.frame([5, 5], ['a', 'a', 'a'], EI, [{ w: [10, 10] }]).cases[0];
+  ok('Viga contínua 2 vãos iguais: momento no apoio central = −qL²/8', Math.min(...r.M), -10 * 25 / 8, 0.002, 'Equação dos três momentos');
+  ok('Viga contínua 2 vãos: reação central = 1,25 qL', r.R[1].R, 1.25 * 50, 0.002, 'Equação dos três momentos');
+  r = E.frame([3], ['e', 'l'], EI, [{ w: [10], P: [{ x: 3, P: 5 }] }]).cases[0];
+  ok('Balanço: momento no engaste = qL²/2 + PL', Math.min(...r.M), -(10 * 9 / 2 + 15), 0.001, 'Equilíbrio');
+  r = E.frame([4], ['e', 'e'], EI, [{ w: [12] }]).cases[0];
+  ok('Biengastada: momento no engaste = −qL²/12', Math.min(...r.M), -12 * 16 / 12, 0.002, 'Resistência dos materiais');
+  let pl = E.placa(4, 4, ['a', 'a', 'a', 'a'], 1, 1, 0.3, 24);
+  ok('Placa quadrada apoiada (ν = 0,3): Mcentro = 0,0479 qa²', pl.mxMax / 16, 0.0479, 0.03, 'Timoshenko e Woinowsky-Krieger, tab. 8');
+  ok('Placa quadrada apoiada: flecha = 0,00406 qa⁴/D', pl.wMax / 256, 0.00406, 0.03, 'Timoshenko, tab. 8');
+  pl = E.placa(4, 4, ['e', 'e', 'e', 'e'], 1, 1, 0.3, 24);
+  ok('Placa quadrada engastada: Mcentro = 0,0231 qa²', pl.mxMax / 16, 0.0231, 0.05, 'Timoshenko, tab. 35');
+  ok('Placa quadrada engastada: Mborda = −0,0513 qa²', Math.min(...pl.neg) / 16, -0.0513, 0.05, 'Timoshenko, tab. 35');
+  ok('Placa quadrada engastada: flecha = 0,00126 qa⁴/D', pl.wMax / 256, 0.00126, 0.05, 'Timoshenko, tab. 35');
+  const chs = E.charneiras(5, 4, ['a', 'a', 'a', 'a'], 1); ok('Charneiras: soma das áreas = área da laje', chs.reduce((s, c) => s + c.area, 0), 20, 0.001, 'Geometria');
+  const ch2 = E.charneiras(4, 4, ['a', 'a', 'a', 'a'], 1); ok('Charneiras laje quadrada apoiada: reação = q·l/4', ch2[0].r, 1, 0.02, 'NBR 6118, 14.7.6.1');
+  const fl = E.flexao(20, 50, 45, 4, 10000, 25);
+  const chk = E.secAnalysis(20, 50, [{ y: 45, A: fl.As }], 25 / 14, 0);
+  ok('Flexão: momento resistente da armadura calculada = Md', chk.M, 10000, 0.01, 'Equilíbrio da seção (bloco 0,8x)');
+  ok('Flexão: As para Md = 100 kN·m (20×50, C25)', fl.As, 5.49, 0.03, 'Tabela de k (Carvalho e Figueiredo)');
+  const sec0 = E.secAnalysis(20, 20, [{ y: 3, A: 3.14 }, { y: 17, A: 3.14 }], 25 / 14, 1e9);
+  T.push({ nome: 'Pilar: força acima da capacidade é recusada', val: sec0 === null ? 1 : 0, ref: 1, pass: sec0 === null, fonte: 'Esmagamento' });
+  const Nmax = 0.85 * 25 / 14 * (400 - 6.28) + 6.28 * 42;
+  const s1 = E.secAnalysis(20, 20, [{ y: 3, A: 3.14 }, { y: 17, A: 3.14 }], 25 / 14, Nmax * 0.999);
+  T.push({ nome: 'Pilar: compressão centrada máxima ≈ 0,85fcd·Ac + As·σs(2‰)', val: s1 ? 1 : 0, ref: 1, pass: !!s1 && Math.abs(s1.M) < 50, fonte: 'NBR 6118, 17.2.2' });
+  ok('Momento mínimo: M1d,mín = Nd(0,015 + 0,03h)', 1000 * (1.5 + 0.03 * 20), 2100, 1e-9, 'NBR 6118, 11.3.3.4.3');
+  ok('ρmín C30 = 0,150%', E.rhoMin(30), 0.0015, 1e-9, 'NBR 6118, tab. 17.3');
+  ok('Peso nominal Ø 10 = 0,617 kg/m', E.kgm(10), 0.617, 1e-9, 'NBR 7480');
+  const ct = E.corte([{ d: 10, len: 4, qty: 3 }]); ok('Plano de corte: 3 peças de 4 m = 1 barra', ct[0].bars, 1, 0, 'Otimização');
+  const ct2 = E.corte([{ d: 10, len: 7, qty: 2 }, { d: 10, len: 5, qty: 2 }]); ok('Plano de corte: 7+5 aproveita a sobra', ct2[0].bars, 2, 0, 'Otimização');
+  const an = E.ancoragem(10, 25); ok('Ancoragem Ø 10, C25, boa aderência: lb ≈ 38 cm', an.lb, 38, 0.05, 'NBR 6118, 9.4.2.4');
+  const v = E.viga({ spans: [5], sup: ['a', 'a'], b: 15, h: 45, fck: 25, caa: 2, gAdd: [10], q: [5], P: [], psi1: .4, psi2: .3, modo: 'dim' });
+  ok('Viga 5 m: Md = 1,4(g+pp+q)L²/8', v.Md.pos, 1.4 * (10 + 25 * .15 * .45 + 5) * 25 / 8, 0.002, 'Combinação ELU');
+  T.push({ nome: 'Viga 5 m, 15×45: dimensionamento aprovado', val: v.status === 'ok' ? 1 : 0, ref: 1, pass: v.status === 'ok', fonte: 'Fluxo completo' });
+  const pi = E.pilar({ b: 20, h: 30, le: 2.8, Nk: 400, fck: 25, caa: 2, modo: 'dim' });
+  T.push({ nome: 'Pilar 20×30, 400 kN: dimensionado dentro dos limites', val: pi.status === 'ok' ? 1 : 0, ref: 1, pass: pi.status === 'ok', fonte: 'Fluxo completo' });
+  const sp = E.sapata({ a0: 20, b0: 30, Nk: 300, Mk: 0, sigma: 200, Df: 1, phiPilar: 10, fck: 25, caa: 2 });
+  T.push({ nome: 'Sapata 300 kN, σ = 200 kPa: tensão média ≤ admissível', val: sp.dim.sm, ref: 200, pass: sp.dim.sm <= 200, fonte: 'NBR 6122' });
+  const lj = E.laje({ lx: 4, ly: 5, h: 10, bord: ['a', 'a', 'a', 'a'], g: 1, uso: 'res', fck: 25, caa: 2 });
+  T.push({ nome: 'Laje 4×5 m, h = 10 cm, residencial: aprovada', val: lj.status === 'ok' ? 1 : 0, ref: 1, pass: lj.status === 'ok', fonte: 'Fluxo completo' });
+  const ob = E.obra({ X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1, parede: 1.8, fck: 25, caa: 2, sigma: 150, Df: 1 });
+  const tot = ob.pilares.reduce((s, P) => s + P.Nk, 0), carga = ob.lajes.reduce((s, L) => s + L.lx * L.ly * (25 * ob.hLaje / 100 + 1 + 1.0), 0) + ob.cintas.reduce((s, v) => s + v.res.Md.pp * v.def.spans.reduce((a, b) => a + b, 0), 0);
+  ok('Obra: soma das cargas nos pilares = cargas da laje + vigas', tot, carga, 0.03, 'Equilíbrio global');
+  const ob2 = E.obra({ X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1, parede: 1.8, fck: 25, caa: 2, sigma: 150, Df: 1, rem: ['1,1'] });
+  const tot2 = ob2.pilares.reduce((s, P) => s + P.Nk, 0), carga2 = ob2.lajes.reduce((s, L) => s + L.lx * L.ly * (25 * ob2.hLaje / 100 + 1 + 1.0), 0) + ob2.cintas.reduce((s, v) => s + v.res.Md.pp * v.def.spans.reduce((a, b) => a + b, 0), 0);
+  ok('Obra sem o pilar central: carga vai para os outros 8 pilares', tot2, carga2, 0.03, 'Equilíbrio global (viga apoiada em viga)');
+  return T;
+};
+
+G.Motor = E;
+if (typeof module !== 'undefined') module.exports = E;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,754 @@
+/* Interface — Calculadora Estrutural APEX */
+(() => {
+'use strict';
+const M = window.Motor, $ = id => document.getElementById(id);
+const fmt = (n, d = 2) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const fmtF = (n, d = 2) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: d });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { if (typeof v === 'number') return v; const s = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); return s === '' ? NaN : Number(s) };
+const phiTxt = p => fmt(p, 1) + ' mm' + (M.POL[p] ? ` (${M.POL[p]})` : '');
+const ST = { ok: ['✓', 'Aprovado', 'Passou em todas as verificações executadas'], fail: ['✕', 'Reprovado', 'Alguma verificação não passou'], pend: ['!', 'Verificação pendente', 'Falta um dado (por exemplo, a sondagem do solo)'], out: ['–', 'Fora do escopo', 'Este caso exige um método que o app não executa'] };
+
+/* ---------- ícones ---------- */
+const I = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  obra: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg>',
+  peca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v8M10 8v8M14 8v8M18 8v8"/></svg>',
+  lista: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="18" r="1.5"/></svg>',
+  mais: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h12"/></svg>',
+  viga: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="11" width="28" height="10" rx="1"/><path d="M6 11v10M11 11v10M16 11v10M21 11v10M26 11v10"/></svg>',
+  pilar: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="11" y="2" width="10" height="28" rx="1"/><path d="M11 8h10M11 14h10M11 20h10M11 26h10"/></svg>',
+  laje: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l13-6 13 6-13 6z"/><path d="M3 12v4l13 6 13-6v-4"/></svg>',
+  sapata: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="13" y="3" width="6" height="15"/><path d="M3 24l6-6h14l6 6v4H3z"/></svg>'
+};
+
+/* ---------- estado ---------- */
+const DEF = {
+  viga: { nome: 'Viga V1', modo: 'dim', vaos: '4', supE: 'a', supD: 'a', b: 14, h: 35, g: 6, par: 0, q: 2, p1x: '', p1g: '', p1q: '', nInf: 3, phiInf: 10, nSup: 2, phiSup: 8, phit: 5, s: 15, fck: '', caa: '', c: '' },
+  pilar: { nome: 'Pilar P1', modo: 'dim', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
+  laje: { nome: 'Laje L1', tipo: 'apoiada', lx: 4, ly: 5, h: 10, b0: 'a', b1: 'a', b2: 'a', b3: 'a', uso: 'res', g: 1.0, gExtra: 0, Pponta: 0, fck: '', caa: '', c: '' },
+  sapata: { nome: 'Sapata S1', a0: 19, b0: 30, Nk: 250, Mk: 0, sond: true, sigma: 200, Df: 1.0, phiPilar: 10, fck: '', caa: '', c: '' },
+  obra: { nome: 'Minha casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0 }
+};
+let S;
+try { S = JSON.parse(localStorage.getItem('apex7') || 'null') } catch (e) { S = null }
+S = S || {};
+S.view = S.view || 'inicio'; S.peca = S.peca || 'viga'; S.tab = S.tab || 'resumo';
+S.f = S.f || {}; for (const k in DEF) S.f[k] = Object.assign({}, DEF[k], S.f[k] || {});
+S.cfg = Object.assign({ fck: 25, caa: 2 }, S.cfg || {});
+S.prec = Object.assign({ aco: '', conc: '', forma: '', arame: '', moArm: '', moConc: '', moForma: '', magro: '' }, S.prec || {});
+S.salvos = S.salvos || [];
+S.marg = S.marg ?? 5;
+const save = () => { try { localStorage.setItem('apex7', JSON.stringify({ view: S.view, peca: S.peca, tab: S.tab, f: S.f, cfg: S.cfg, prec: S.prec, salvos: S.salvos, marg: S.marg, obraNome: S.obraNome })) } catch (e) { } };
+let toastT; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400) };
+
+/* ---------- campos ---------- */
+const N = (id, l, u, h, o = {}) => ({ id, l, u, h, t: 'n', ...o }), SL = (id, l, opts, h, o = {}) => ({ id, l, opts, h, t: 's', ...o }), T = (id, l, h, o = {}) => ({ id, l, h, t: 't', ...o }), CK = (id, l, o = {}) => ({ id, l, t: 'c', ...o }), GR = (g, adv) => ({ g, adv });
+const PHIS = [[5, '5 mm'], [6.3, '6,3 mm (1/4")'], [8, '8 mm (5/16")'], [10, '10 mm (3/8")'], [12.5, '12,5 mm (1/2")'], [16, '16 mm (5/8")'], [20, '20 mm (3/4")'], [25, '25 mm (1")']];
+const SUP = [['a', 'Apoio (pilar ou parede)'], ['e', 'Engaste (preso, contínuo)'], ['l', 'Livre (balanço)']];
+const FCK = [['', 'Padrão das configurações'], [20, 'C20 (20 MPa)'], [25, 'C25 (25 MPa)'], [30, 'C30 (30 MPa)'], [35, 'C35 (35 MPa)'], [40, 'C40 (40 MPa)']];
+const CAAo = [['', 'Padrão das configurações'], ...Object.entries(M.CAA).map(([k, v]) => [k, v.nome])];
+const MAT = [GR('Concreto e ambiente', 1), SL('fck', 'Resistência do concreto (fck)', FCK, 'Está na nota fiscal do concreto usinado. Na obra comum, C25.'), SL('caa', 'Agressividade do ambiente', CAAo, 'Define o cobrimento e o concreto mínimo (NBR 6118, tab. 6.1).'), N('c', 'Cobrimento', 'cm', 'Deixe vazio para usar o da norma.')];
+const F = {
+  viga: [T('nome', 'Nome da peça', 'Ex.: V1, baldrame da frente'),
+    GR('Geometria'), T('vaos', 'Vãos (m)', 'Distância entre apoios. Para viga contínua separe com +, ex.: 4 + 3,5'),
+    SL('supE', 'Apoio da esquerda', SUP, ''), SL('supD', 'Apoio da direita', SUP, ''),
+    N('b', 'Largura (b)', 'cm', 'Na alvenaria de 14 cm, use 14.'), N('h', 'Altura (h)', 'cm', 'Regra prática: vão/10 a vão/12.'),
+    GR('Cargas (características, sem coeficiente)'), N('g', 'Carga permanente extra (g)', 'kN/m', 'Reação de laje, piso, telhado. O peso próprio já entra sozinho.'),
+    N('par', 'Parede em cima: altura', 'm', 'Soma o peso da alvenaria (1,8 kN/m² por metro de altura).'), N('q', 'Carga variável (q)', 'kN/m', 'Parte variável da reação da laje: pessoas e móveis.'),
+    GR('Carga concentrada (opcional)', 1), N('p1x', 'Posição a partir da esquerda', 'm', 'Ex.: pilar nascendo sobre a viga.'), N('p1g', 'Parte permanente', 'kN', ''), N('p1q', 'Parte variável', 'kN', ''),
+    GR('Ferragem existente', 0, 'ver'), N('nInf', 'Barras de baixo', 'un', '', { ver: 1 }), SL('phiInf', 'Bitola de baixo', PHIS, '', { ver: 1 }), N('nSup', 'Barras de cima', 'un', '', { ver: 1 }), SL('phiSup', 'Bitola de cima', PHIS, '', { ver: 1 }), SL('phit', 'Estribo', PHIS.slice(0, 4), '', { ver: 1 }), N('s', 'Espaçamento do estribo', 'cm', '', { ver: 1 }),
+    ...MAT],
+  pilar: [T('nome', 'Nome da peça', 'Ex.: P1'),
+    GR('Geometria'), N('b', 'Lado menor (b)', 'cm', 'Mínimo 19 cm. Entre 14 e 19 cm a norma aumenta as cargas.'), N('h', 'Lado maior (h)', 'cm', ''),
+    N('L', 'Altura livre', 'm', 'Do topo da fundação até a viga de cima.'), SL('vinc', 'Como ele está preso', [['bi', 'Viga em cima e embaixo (comum)'], ['bal', 'Solto em cima (poste, balanço)']], 'Define o comprimento de flambagem.'),
+    GR('Cargas (características)'), N('Nk', 'Carga vertical (N)', 'kN', 'Soma do que chega das vigas. 1 tonelada ≈ 10 kN.'),
+    GR('Momentos, se houver', 1), N('Mxa', 'Momento em x no topo', 'kN·m', 'Em torno do lado b. Deixe vazio se não houver.'), N('Mxb', 'Momento em x na base', 'kN·m', 'Mesmo sinal do topo = curvatura simples.'), N('Mya', 'Momento em y no topo', 'kN·m', ''), N('Myb', 'Momento em y na base', 'kN·m', ''),
+    GR('Ferragem existente', 0, 'ver'), N('n', 'Número de barras', 'un', '', { ver: 1 }), SL('phi', 'Bitola', PHIS.slice(3), '', { ver: 1 }),
+    ...MAT],
+  laje: [T('nome', 'Nome da peça', 'Ex.: L1, laje da sala'),
+    GR('Geometria'), SL('tipo', 'Tipo de laje', [['apoiada', 'Apoiada nas bordas (comum)'], ['balanco', 'Em balanço (marquise, sacada)']], ''),
+    N('lx', 'Vão em x', 'm', 'Na laje em balanço: quanto ela avança.', {}), N('ly', 'Vão em y', 'm', 'Na laje em balanço: comprimento ao longo da parede.'), N('h', 'Espessura', 'cm', 'Piso: mínimo 8 cm. Cobertura: 7 cm. Balanço: 10 cm.'),
+    { t: 'edges' },
+    GR('Cargas'), SL('uso', 'Uso do ambiente', M.USOS.map(u => [u.id, `${u.nome} · ${fmt(u.q, 1)} kN/m²`]), 'Carga variável da NBR 6120:2019.'),
+    N('g', 'Revestimento e piso', 'kN/m²', 'Contrapiso + piso ≈ 1,0 kN/m².'), N('gExtra', 'Outras permanentes', 'kN/m²', 'Paredes leves sobre a laje, forro, enchimento.'),
+    N('Pponta', 'Carga na ponta do balanço', 'kN/m', 'Mureta ou guarda-corpo na borda.', { only: v => v.tipo === 'balanco' }),
+    ...MAT],
+  sapata: [T('nome', 'Nome da peça', 'Ex.: S1'),
+    GR('Pilar que chega na sapata'), N('a0', 'Lado menor do pilar', 'cm', ''), N('b0', 'Lado maior do pilar', 'cm', ''), SL('phiPilar', 'Bitola das barras do pilar', PHIS.slice(3, 7), 'Para conferir a ancoragem na sapata.'),
+    GR('Cargas (características)'), N('Nk', 'Carga do pilar (N)', 'kN', '1 tonelada ≈ 10 kN.'), N('Mk', 'Momento na base', 'kN·m', 'Deixe 0 se o pilar não tiver momento.'),
+    GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Vem do laudo de sondagem. 1 kgf/cm² ≈ 100 kPa.', { only: v => v.sond }), N('Df', 'Profundidade da base', 'm', 'Mínimo 1,5 m junto às divisas (NBR 6122).'),
+    ...MAT]
+};
+const FO = [T('nome', 'Nome da obra', ''), GR('Medidas da construção'), N('X', 'Comprimento', 'm', 'Medida externa.'), N('Y', 'Largura', 'm', ''), N('vaoMax', 'Distância máxima entre pilares', 'm', 'De 3 a 5 m é o usual em casas.'), N('pd', 'Pé-direito', 'm', 'Do piso até a laje.'),
+  GR('Uso e acabamento'), SL('uso', 'A laje vai ser', [['cob', 'Cobertura (só manutenção)'], ['res', 'Piso de cômodos (vai ter andar em cima)'], ['serv', 'Piso de área de serviço']], ''), N('revest', 'Revestimento da laje', 'kN/m²', 'Contrapiso e piso ou impermeabilização ≈ 1,0.'), N('parede', 'Peso da parede', 'kN/m²', 'Bloco cerâmico de 14 cm rebocado ≈ 1,8.'),
+  GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Do laudo de sondagem.', { only: v => v.sond }), N('Df', 'Profundidade das sapatas', 'm', ''),
+  GR('Concreto e ambiente', 1), SL('fck', 'Resistência do concreto (fck)', FCK, ''), SL('caa', 'Agressividade do ambiente', CAAo, '')];
+
+/* ---------- entrada → motor ---------- */
+const matOf = v => ({ fck: +(v.fck || S.cfg.fck), caa: +(v.caa || S.cfg.caa), c: Number.isFinite(num(v.c)) && num(v.c) > 0 ? num(v.c) : undefined });
+const parseVaos = s => String(s).split(/[+;]/).map(num).filter(x => x > 0);
+function calcPeca(tipo, v) {
+  const m = matOf(v), bad = [];
+  const need = (ids, min = 0) => ids.forEach(i => { if (!(num(v[i]) > min)) bad.push(i) });
+  if (tipo === 'viga') {
+    const spans = parseVaos(v.vaos); if (!spans.length) bad.push('vaos'); need(['b', 'h']);
+    if (bad.length) return { bad };
+    const sup = [v.supE, ...Array(Math.max(0, spans.length - 1)).fill('a'), v.supD];
+    if (sup[0] === 'l' && sup[sup.length - 1] === 'l') return { bad: ['supE', 'supD'], err: 'Os dois lados livres não se sustentam.' };
+    if (spans.length === 1 && (sup[0] === 'l' || sup[1] === 'l') && !(sup[0] === 'e' || sup[1] === 'e')) return { bad: ['supE', 'supD'], err: 'Balanço de um vão só precisa de engaste do outro lado.' };
+    const gpar = (num(v.par) > 0 ? num(v.par) * 1.8 : 0), g = (num(v.g) || 0) + gpar, q = num(v.q) || 0;
+    const P = num(v.p1x) >= 0 && (num(v.p1g) > 0 || num(v.p1q) > 0) ? [{ x: num(v.p1x), Pg: num(v.p1g) || 0, Pq: num(v.p1q) || 0 }] : [];
+    const p = { spans, sup, b: num(v.b), h: num(v.h), ...m, gAdd: spans.map(() => g), q: spans.map(() => q), P, psi1: 0.4, psi2: 0.3, modo: v.modo, ver: { nInf: num(v.nInf), phiInf: +v.phiInf, nSup: num(v.nSup), phiSup: +v.phiSup, phit: +v.phit, s: num(v.s) } };
+    if (v.modo === 'ver') { need(['nInf', 's']); if (bad.length) return { bad } }
+    const r = M.viga(p); r.inp = p; if (r.status !== 'ok' && v.modo === 'dim') r.sug = M.sugerir('viga', p); return r;
+  }
+  if (tipo === 'pilar') {
+    need(['b', 'h', 'L', 'Nk']); if (bad.length) return { bad };
+    const p = { b: num(v.b), h: num(v.h), H: num(v.L), le: num(v.L) * (v.vinc === 'bal' ? 2 : 1), Nk: num(v.Nk), Mxa: num(v.Mxa) || 0, Mxb: num(v.Mxb) || 0, Mya: num(v.Mya) || 0, Myb: num(v.Myb) || 0, ...m, modo: v.modo, ver: { n: num(v.n), phi: +v.phi } };
+    if (p.b > p.h) { const t = p.b; p.b = p.h; p.h = t }
+    const r = M.pilar(p); r.inp = p; if (r.status === 'fail' && v.modo === 'dim') r.sug = M.sugerir('pilar', p); return r;
+  }
+  if (tipo === 'laje') {
+    need(['lx', 'h']); if (v.tipo !== 'balanco' || true) need(['ly']); if (bad.length) return { bad };
+    const p = { lx: num(v.lx), ly: num(v.ly), h: num(v.h), bord: [v.b0, v.b1, v.b2, v.b3], g: num(v.g) || 0, gExtra: num(v.gExtra) || 0, uso: v.uso, ...m, balanco: v.tipo === 'balanco', Pponta: num(v.Pponta) || 0 };
+    const r = M.laje(p); r.inp = p; if (r.status === 'fail') r.sug = M.sugerir('laje', p); return r;
+  }
+  if (tipo === 'sapata') {
+    need(['a0', 'b0', 'Nk']); if (v.sond) need(['sigma']); if (bad.length) return { bad };
+    const p = { a0: Math.min(num(v.a0), num(v.b0)), b0: Math.max(num(v.a0), num(v.b0)), Nk: num(v.Nk), Mk: num(v.Mk) || 0, sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1, phiPilar: +v.phiPilar, ...m };
+    const r = M.sapata(p); r.inp = p; return r;
+  }
+}
+
+/* ---------- formulário ---------- */
+function fieldHTML(pre, f, v) {
+  if (f.only && !f.only(v)) return '';
+  if (f.ver && v.modo !== 'ver') return '';
+  const id = `${pre}-${f.id}`, val = v[f.id] ?? '';
+  if (f.t === 'c') return `<label class="chk"><input type="checkbox" id="${id}" data-f="${f.id}"${val ? ' checked' : ''}> ${esc(f.l)}</label>`;
+  if (f.t === 'edges') {
+    if (v.tipo === 'balanco') return '';
+    const btn = (k, pos) => `<button type="button" class="${v[k] === 'e' ? 'e' : ''}" data-edge="${k}" style="grid-column:${pos[0]};grid-row:${pos[1]}" aria-label="Borda ${pos[2]}: ${v[k] === 'e' ? 'engastada' : 'apoiada'}">${v[k] === 'e' ? 'Engastada' : 'Apoiada'}</button>`;
+    return `<div class="f wide"><label>Bordas da laje <small style="display:inline">(toque para trocar)</small></label><div class="edges">${btn('b2', [2, 1, 'de cima'])}${btn('b3', [1, 2, 'da esquerda'])}<div class="box">${fmt(num(v.lx) || 0)} × ${fmt(num(v.ly) || 0)} m</div>${btn('b1', [3, 2, 'da direita'])}${btn('b0', [2, 3, 'de baixo'])}</div><small>Engastada: a laje continua para o outro lado (laje vizinha) ou está presa. Apoiada: termina na viga ou parede.</small></div>`;
+  }
+  const inner = f.t === 's' ? `<select id="${id}" data-f="${f.id}">${f.opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`
+    : `<input id="${id}" data-f="${f.id}" ${f.t === 'n' ? 'inputmode="decimal" autocomplete="off" enterkeyhint="next"' : 'maxlength="60" enterkeyhint="next"'} value="${esc(f.t === 'n' ? String(val).replace('.', ',') : val)}">${f.u ? `<span>${f.u}</span>` : ''}`;
+  return `<div class="f${f.t === 't' || f.t === 's' && f.opts.length > 4 || f.id === 'vaos' ? ' wide' : ''}" id="w-${id}"><label for="${id}">${esc(f.l)}</label><div class="in">${inner}</div>${f.h ? `<small>${esc(f.h)}</small>` : ''}</div>`;
+}
+function formHTML(pre, fields, v) {
+  let h = '', open = 0;
+  const close = () => { if (open === 2) h += '</div></details>'; else if (open === 1) h += '</div>'; open = 0 };
+  for (const f of fields) {
+    if (f.g !== undefined) {
+      if (f.adv === 0 && v.modo !== 'ver') { close(); open = -1; continue }
+      close();
+      if (f.adv) { h += `<details class="adv"><summary>${esc(f.g)}</summary><div class="fields">`; open = 2 }
+      else { h += `<div class="grp">${esc(f.g)}</div><div class="fields">`; open = 1 }
+      continue;
+    }
+    if (open === -1 && !f.ver) { h += '<div class="fields">'; open = 1 }
+    if (open === 0) { h += '<div class="fields">'; open = 1 }
+    if (open === -1) continue;
+    h += fieldHTML(pre, f, v);
+  }
+  close(); return h;
+}
+
+/* ---------- desenhos 2D ---------- */
+const svgW = 360;
+function diag(xs, series, { h = 150, title = '', unit = '', inv = true, marks = [] } = {}) {
+  const W = svgW, pad = 34, x0 = 10, x1 = W - 10, X = xs[xs.length - 1] - xs[0] || 1;
+  let mn = 0, mx = 0; series.forEach(s => s.y.forEach(v => { mn = Math.min(mn, v); mx = Math.max(mx, v) })); marks.forEach(m => { mn = Math.min(mn, m.y); mx = Math.max(mx, m.y) });
+  if (mx - mn < 1e-9) mx = mn + 1;
+  const sx = x => x0 + (x - xs[0]) / X * (x1 - x0), sy = y => inv ? pad / 2 + (y - mn) / (mx - mn) * (h - pad) : h - pad / 2 - (y - mn) / (mx - mn) * (h - pad);
+  let s = `<line x1="${x0}" x2="${x1}" y1="${sy(0)}" y2="${sy(0)}" stroke="currentColor" stroke-opacity=".5"/>`;
+  series.forEach(se => {
+    const d = xs.map((x, i) => `${i ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(se.y[i]).toFixed(1)}`).join('');
+    s += `<path d="${d}L${sx(xs[xs.length - 1])},${sy(0)}L${sx(xs[0])},${sy(0)}Z" fill="${se.c}" fill-opacity=".18"/><path d="${d}" fill="none" stroke="${se.c}" stroke-width="2"/>`;
+    const iM = se.y.reduce((b, v, i) => Math.abs(v) > Math.abs(se.y[b]) ? i : b, 0);
+    if (Math.abs(se.y[iM]) > 1e-6) s += `<text x="${Math.min(W - 60, Math.max(4, sx(xs[iM]) - 20))}" y="${sy(se.y[iM]) + (se.y[iM] * (inv ? 1 : -1) > 0 ? 14 : -5)}">${fmt(se.y[iM], 1)} ${unit}</text>`;
+    if (se.lab) { const iMin = se.y.reduce((b, v, i) => v < se.y[b] ? i : b, 0); if (se.y[iMin] < -1e-6 && iMin !== iM) s += `<text x="${Math.min(W - 60, Math.max(4, sx(xs[iMin]) - 20))}" y="${sy(se.y[iMin]) + (inv ? -5 : 14)}">${fmt(se.y[iMin], 1)} ${unit}</text>` }
+  });
+  marks.forEach(m => s += `<line x1="${x0}" x2="${x1}" y1="${sy(m.y)}" y2="${sy(m.y)}" stroke="${m.c}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${x1 - 4}" y="${sy(m.y) - 4}" text-anchor="end" style="fill:${m.c}">${esc(m.t)}</text>`);
+  return `<div class="fig"><h4>${esc(title)}</h4><svg class="dg" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(title)}" style="color:var(--ink)">${s}</svg></div>`;
+}
+function secViga(r) {
+  const p = r.inp, b = p.b, h = p.h, c = r.inp.c ?? M.CAA[p.caa].vp, W = 200, H = 220, sc = Math.min(120 / b, 180 / h), w = b * sc, hh = h * sc, x = (W - w) / 2, y = 15;
+  const ct = c * sc, rI = Math.max(3, r.inf.phi / 20 * sc), rS = Math.max(2.5, r.sup.phi / 20 * sc);
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="var(--conc)" rx="2"/><rect x="${x + ct}" y="${y + ct}" width="${w - 2 * ct}" height="${hh - 2 * ct}" fill="none" stroke="var(--steel)" stroke-width="2.5" rx="4"/>`;
+  const row = (n, yy, r0, per) => { const k = Math.min(n, per || n), x0 = x + ct + r0 + 2, x1 = x + w - ct - r0 - 2; for (let i = 0; i < k; i++) s += `<circle cx="${k > 1 ? x0 + i * (x1 - x0) / (k - 1) : (x0 + x1) / 2}" cy="${yy}" r="${r0}" fill="var(--steel)"/>` };
+  const per = r.inf.perLayer || r.inf.n;
+  row(r.inf.n, y + hh - ct - rI - 2, rI, per); if (r.inf.n > per) row(r.inf.n - per, y + hh - ct - 3 * rI - 2 - 2 * sc, rI);
+  row(r.sup.n, y + ct + rS + 2, rS);
+  if (r.pele) for (let i = 1; i <= r.pele.n; i++) { const yy = y + ct + i * (hh - 2 * ct) / (r.pele.n + 1); s += `<circle cx="${x + ct + 4}" cy="${yy}" r="2.5" fill="var(--steel)"/><circle cx="${x + w - ct - 4}" cy="${yy}" r="2.5" fill="var(--steel)"/>` }
+  s += `<text x="${W / 2}" y="${y + hh + 18}" text-anchor="middle">${fmt(b)} cm</text><text x="${x - 8}" y="${y + hh / 2}" text-anchor="middle" transform="rotate(-90 ${x - 8} ${y + hh / 2})">${fmt(h)} cm</text>`;
+  const lab = `<text x="${W + 4}" y="40">Em cima: ${r.sup.n} Ø ${fmt(r.sup.phi, 1)}${r.sup.porta ? ' (porta-estribo)' : ''}</text><text x="${W + 4}" y="62">Embaixo: ${r.inf.n} Ø ${fmt(r.inf.phi, 1)}</text><text x="${W + 4}" y="84">Estribo: Ø ${fmt(r.est.phit, 1)} c/ ${r.est.s} cm</text>${r.pele ? `<text x="${W + 4}" y="106">Pele: ${r.pele.n} Ø ${fmt(r.pele.phi, 1)} por face</text>` : ''}`;
+  return `<div class="fig"><h4>Seção transversal</h4><svg class="dg" viewBox="0 0 ${svgW} ${H + 20}" role="img" aria-label="Seção da viga">${s}${lab}</svg></div>`;
+}
+function elevViga(r) {
+  const p = r.inp, W = svgW, L = r.fr.Ltot, x0 = 14, x1 = W - 14, sx = x => x0 + x / L * (x1 - x0), y = 30, hh = 46;
+  let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${hh}" fill="var(--conc)"/>`;
+  const nE = Math.min(80, Math.ceil(L * 100 / r.est.s)); for (let i = 0; i <= nE; i++) { const xx = x0 + 3 + i * (x1 - x0 - 6) / nE; s += `<line x1="${xx}" x2="${xx}" y1="${y + 4}" y2="${y + hh - 4}" stroke="var(--steel)" stroke-width="1" opacity=".7"/>` }
+  s += `<line x1="${x0 + 3}" x2="${x1 - 3}" y1="${y + hh - 6}" y2="${y + hh - 6}" stroke="var(--steel)" stroke-width="3"/><line x1="${x0 + 3}" x2="${x1 - 3}" y1="${y + 6}" y2="${y + 6}" stroke="var(--steel)" stroke-width="${r.sup.porta ? 1.5 : 3}"/>`;
+  r.fr.xs.forEach((x, i) => { const t = p.sup[i], cx = sx(x); if (t === 'a') s += `<path d="M${cx},${y + hh} l-8,12 h16z" fill="var(--mut)"/>`; else if (t === 'e') s += `<rect x="${cx - (i ? 0 : 8)}" y="${y - 8}" width="8" height="${hh + 16}" fill="var(--mut)"/>`; if (i < p.spans.length) s += `<text x="${(sx(x) + sx(r.fr.xs[i + 1])) / 2}" y="${y + hh + 30}" text-anchor="middle">${fmt(p.spans[i])} m</text>` });
+  return `<div class="fig"><h4>Vista lateral</h4><svg class="dg" viewBox="0 0 ${W} 120" role="img" aria-label="Vista lateral da viga">${s}</svg></div>`;
+}
+function estriboSVG(e, phit) {
+  const W = svgW, H = 190, sc = Math.min(150 / e.bi, 150 / e.hi), w = e.bi * sc, h = e.hi * sc, x = 60, y = 20;
+  const pt = e.ponta * sc;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--steel)" stroke-width="4" rx="5"/>`;
+  s += `<path d="M${x + 6},${y + 4} l${pt * .7},${pt * .7} M${x + 4},${y + 6} l${pt * .7},${pt * .7}" stroke="var(--steel)" stroke-width="4" stroke-linecap="round"/>`;
+  s += `<text x="${x + w / 2}" y="${y + h + 18}" text-anchor="middle">${fmt(e.bi, 0)} cm</text><text x="${x - 10}" y="${y + h / 2}" text-anchor="middle" transform="rotate(-90 ${x - 10} ${y + h / 2})">${fmt(e.hi, 0)} cm</text>`;
+  s += `<text x="${x + w + 20}" y="${y + 20}">Ø ${fmt(phit, 1)} mm</text><text x="${x + w + 20}" y="${y + 42}" class="mut">Ganchos a 135°</text><text x="${x + w + 20}" y="${y + 62}" class="mut">ponta reta ${fmt(e.ponta, 0)} cm</text><text x="${x + w + 20}" y="${y + 86}">Corte cada um com</text><text x="${x + w + 20}" y="${y + 106}" style="font-size:16px;font-weight:700">${fmt(e.L, 0)} cm</text>`;
+  return `<div class="fig"><h4>Corte e dobra do estribo</h4><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estribo">${s}</svg></div>`;
+}
+function secPilar(r) {
+  const p = r.inp, a = r.arm, W = 200, sc = Math.min(150 / p.b, 170 / p.h), w = p.b * sc, h = p.h * sc, x = (W - w) / 2, y = 12, c = (p.c ?? M.CAA[p.caa].vp) * sc;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--conc)" rx="2"/><rect x="${x + c}" y="${y + c}" width="${w - 2 * c}" height="${h - 2 * c}" fill="none" stroke="var(--steel)" stroke-width="2.5" rx="4"/>`;
+  a.L.P.forEach(q => s += `<circle cx="${x + q[0] * sc}" cy="${y + h - q[1] * sc}" r="${Math.max(3.5, a.phi / 20 * sc)}" fill="var(--steel)"/>`);
+  s += `<text x="${W / 2}" y="${y + h + 18}" text-anchor="middle">${fmt(p.b)} cm (x)</text><text x="${x - 8}" y="${y + h / 2}" text-anchor="middle" transform="rotate(-90 ${x - 8} ${y + h / 2})">${fmt(p.h)} cm (y)</text>`;
+  s += `<text x="${W + 4}" y="40">${a.n} Ø ${fmt(a.phi, 1)} mm</text><text x="${W + 4}" y="62">As = ${fmt(a.As, 2)} cm²</text><text x="${W + 4}" y="84">Estribo Ø ${fmt(r.est.phit, 1)} c/ ${r.est.s}</text><text x="${W + 4}" y="106" class="mut">Transpasse ${fmt(r.transp, 0)} cm</text>`;
+  return `<div class="fig"><h4>Seção do pilar</h4><svg class="dg" viewBox="0 0 ${svgW} ${h + 40}" role="img" aria-label="Seção do pilar">${s}</svg></div>`;
+}
+function interacao(r) {
+  const W = svgW, H = 240, cp = r.arm.cp, MRx = cp.MRx / 100, MRy = cp.MRy / 100, mx = Math.max(MRx, r.dx.Mtot / 100) * 1.15, my = Math.max(MRy, r.dy.Mtot / 100) * 1.15;
+  const x0 = 46, y0 = H - 30, sx = v => x0 + v / mx * (W - x0 - 14), sy = v => y0 - v / my * (y0 - 14);
+  let d = ''; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI / 2, u = Math.cos(t) ** (2 / 1.2), v = Math.sin(t) ** (2 / 1.2); d += `${i ? 'L' : 'M'}${sx(u * MRx).toFixed(1)},${sy(v * MRy).toFixed(1)}` }
+  let s = `<line x1="${x0}" y1="${y0}" x2="${W - 8}" y2="${y0}" stroke="currentColor" stroke-opacity=".5"/><line x1="${x0}" y1="${y0}" x2="${x0}" y2="8" stroke="currentColor" stroke-opacity=".5"/>`;
+  s += `<path d="${d}L${sx(0)},${sy(0)}Z" fill="var(--ok)" fill-opacity=".15" stroke="var(--ok)" stroke-width="2"/>`;
+  const pts = [[r.dx.Mtot / 100, 0, 'Md,x'], [0, r.dy.Mtot / 100, 'Md,y']]; if (!r.dx.usaMin && !r.dy.usaMin) pts.push([r.dx.Mtot / 100, r.dy.Mtot / 100, 'Md']);
+  pts.forEach(q => s += `<circle cx="${sx(q[0])}" cy="${sy(q[1])}" r="6" fill="var(--acc)"/><text x="${sx(q[0]) + 8}" y="${sy(q[1]) - 6}">${q[2]}</text>`);
+  s += `<text x="${W - 10}" y="${y0 + 20}" text-anchor="end">Mx (kN·m) · MRd,x = ${fmt(MRx, 1)}</text><text x="${x0 + 6}" y="18">My · MRd,y = ${fmt(MRy, 1)}</text>`;
+  return `<div class="fig"><h4>Curva de resistência para Nd = ${fmt(r.Nd, 0)} kN (flexão oblíqua, α = 1,2)</h4><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagrama de interação" style="color:var(--ink)">${s}</svg><p class="muted" style="margin:4px">Os pontos laranja dentro da área verde mostram que o pilar resiste.</p></div>`;
+}
+function heat(r, comp) {
+  const P = r.placa; if (!P || P.bal) return '';
+  const qd = r.cargas.qd, G = comp === 'mx' ? P.mx : P.my, ny = G.length, nx = G[0].length;
+  let mn = 0, mx = 0; G.forEach(row => row.forEach(v => { mn = Math.min(mn, v * qd); mx = Math.max(mx, v * qd) }));
+  const W = svgW, sc = Math.min((W - 20) / r.inp.lx, 220 / r.inp.ly), w = r.inp.lx * sc, h = r.inp.ly * sc, x0 = (W - w) / 2, y0 = 8, cw = w / (nx - 1), chh = h / (ny - 1);
+  const col = v => { if (v >= 0) { const t = mx > 0 ? v / mx : 0; return `rgb(${255},${Math.round(240 - 150 * t)},${Math.round(225 - 210 * t)})` } const t = mn < 0 ? v / mn : 0; return `rgb(${Math.round(225 - 190 * t)},${Math.round(236 - 120 * t)},255)` };
+  let s = '';
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = G[j][i] * qd; s += `<rect x="${(x0 + (i - 0.5) * cw).toFixed(1)}" y="${(y0 + h - (j + 0.5) * chh).toFixed(1)}" width="${(cw + .6).toFixed(1)}" height="${(chh + .6).toFixed(1)}" fill="${col(v)}"/>` }
+  s = `<clipPath id="cp${comp}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#cp${comp})">${s}</g><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
+  const bord = r.inp.bord, ed = [[x0, y0 + h, x0 + w, y0 + h], [x0 + w, y0, x0 + w, y0 + h], [x0, y0, x0 + w, y0], [x0, y0, x0, y0 + h]];
+  ed.forEach((e, k) => { if (bord[k] === 'e') s += `<line x1="${e[0]}" y1="${e[1]}" x2="${e[2]}" y2="${e[3]}" stroke="var(--ink)" stroke-width="5" stroke-dasharray="2 3"/>` });
+  s += `<text x="${x0 + w / 2}" y="${y0 + h / 2}" text-anchor="middle" style="font-size:14px;font-weight:700">máx ${fmt(mx, 2)}</text><text x="${x0 + w / 2}" y="${y0 + h / 2 + 18}" text-anchor="middle">mín ${fmt(Math.abs(mn) < 0.005 ? 0 : mn, 2)} kN·m/m</text>`;
+  return `<div class="fig"><h4>Momento ${comp === 'mx' ? 'mx (armadura em x)' : 'my (armadura em y)'} de cálculo · laranja positivo, azul negativo</h4><svg class="dg" viewBox="0 0 ${W} ${h + 18}" role="img" aria-label="Mapa de momentos">${s}</svg></div>`;
+}
+function plantaLaje(r) {
+  const p = r.inp, a = r.arm, W = svgW, sc = Math.min((W - 40) / p.lx, 200 / p.ly), w = p.lx * sc, h = p.ly * sc, x0 = (W - w) / 2, y0 = 10;
+  let s = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="var(--conc)"/>`;
+  if (!p.balanco) {
+    const nx = Math.min(30, Math.round(p.ly * 100 / a.x.s)), nyy = Math.min(30, Math.round(p.lx * 100 / a.y.s));
+    for (let i = 0; i <= nx; i++) { const y = y0 + 4 + i * (h - 8) / nx; s += `<line x1="${x0 + 3}" x2="${x0 + w - 3}" y1="${y}" y2="${y}" stroke="var(--steel)" stroke-width="1.4"/>` }
+    for (let i = 0; i <= nyy; i++) { const x = x0 + 4 + i * (w - 8) / nyy; s += `<line y1="${y0 + 3}" y2="${y0 + h - 3}" x1="${x}" x2="${x}" stroke="var(--steel)" stroke-width="1.4" opacity=".6"/>` }
+    s += `<text x="${x0 + w / 2}" y="${y0 + h + 16}" text-anchor="middle">x: Ø ${fmt(a.x.phi, 1)} c/ ${a.x.s} · y: Ø ${fmt(a.y.phi, 1)} c/ ${a.y.s}</text>`;
+  } else s += `<text x="${x0 + w / 2}" y="${y0 + h / 2}" text-anchor="middle">Negativo Ø ${fmt(a.neg[3].phi, 1)} c/ ${a.neg[3].s} cm (em cima)</text>`;
+  return `<div class="fig"><h4>Ferragem positiva (vista de cima)</h4><svg class="dg" viewBox="0 0 ${W} ${h + 26}" role="img" aria-label="Planta da ferragem da laje">${s}</svg></div>`;
+}
+function sapataSVG(r) {
+  const d = r.dim, p = r.inp, W = svgW, sc = Math.min(150 / d.A, 150 / d.B), w = d.A * sc, h = d.B * sc, x0 = 14, y0 = 14;
+  let s = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="var(--conc)"/><rect x="${x0 + w / 2 - p.a0 / 200 * sc}" y="${y0 + h / 2 - p.b0 / 200 * sc}" width="${p.a0 / 100 * sc}" height="${p.b0 / 100 * sc}" fill="var(--mut)"/>`;
+  for (let i = 0; i < Math.min(r.arm.ax.n, 24); i++) { const y = y0 + 4 + i * (h - 8) / (Math.min(r.arm.ax.n, 24) - 1); s += `<line x1="${x0 + 3}" x2="${x0 + w - 3}" y1="${y}" y2="${y}" stroke="var(--steel)" stroke-width="1.3"/>` }
+  for (let i = 0; i < Math.min(r.arm.by.n, 24); i++) { const x = x0 + 4 + i * (w - 8) / (Math.min(r.arm.by.n, 24) - 1); s += `<line y1="${y0 + 3}" y2="${y0 + h - 3}" x1="${x}" x2="${x}" stroke="var(--steel)" stroke-width="1.3" opacity=".6"/>` }
+  s += `<text x="${x0 + w / 2}" y="${y0 + h + 16}" text-anchor="middle">${fmt(d.A * 100, 0)} cm</text>`;
+  const X = x0 + w + 30, sw = 150 / Math.max(d.A, 1) * d.A, yb = 150, hb = d.h * sc * 0.9, h0 = d.h0 * sc * 0.9, pw = p.a0 / 100 * sc;
+  s += `<path d="M${X},${yb} h${sw} v${-h0} L${X + sw / 2 + pw / 2},${yb - hb} v-40 h${-pw} v40 L${X},${yb - h0} z" fill="var(--conc)" stroke="var(--line)"/><rect x="${X - 5}" y="${yb}" width="${sw + 10}" height="6" fill="var(--mut)" opacity=".5"/>`;
+  s += `<path d="M${X + 6},${yb - h0 + 4} v${h0 - 10} h${sw - 12} v${-(h0 - 10)}" fill="none" stroke="var(--steel)" stroke-width="2"/>`;
+  s += `<text x="${X + sw / 2}" y="${yb + 22}" text-anchor="middle">h = ${fmt(d.h * 100, 0)} cm · h0 = ${fmt(d.h0 * 100, 0)} cm</text><text x="${X + sw / 2}" y="${yb + 38}" text-anchor="middle" class="mut">lastro de concreto magro 5 cm</text>`;
+  return `<div class="fig"><h4>Planta e corte</h4><svg class="dg" viewBox="0 0 ${W} ${Math.max(h + 30, 200)}" role="img" aria-label="Sapata">${s}</svg></div>`;
+}
+function plantaObra(o) {
+  const g = o.grid, W = svgW, X = g.gx[g.nx], Y = g.gy[g.ny], sc = Math.min((W - 70) / X, 240 / Y), x0 = 44, y0 = 30, w = X * sc, h = Y * sc;
+  const px = x => x0 + x * sc, py = y => y0 + h - y * sc;
+  let s = '';
+  o.lajes.forEach((L, n) => { const x = px(g.gx[L.i]), y = py(g.gy[L.j + 1]), lw = L.lx * sc, lh = L.ly * sc; s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/><text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle">L${n + 1}</text>` });
+  o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5; if (v.dirX) s += `<line x1="${x0}" x2="${x0 + w}" y1="${py(g.gy[v.k])}" y2="${py(g.gy[v.k])}" stroke="var(--acc)" stroke-width="${sw}"/>`; else s += `<line y1="${y0}" y2="${y0 + h}" x1="${px(g.gx[v.k])}" x2="${px(g.gx[v.k])}" stroke="var(--acc)" stroke-width="${sw}"/>` });
+  (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number), x = px(g.gx[i]), y = py(g.gy[j]); s += `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/><text x="${x + 11}" y="${y + 14}" style="font-size:10px" class="mut">vão livre</text>` });
+  o.pilares.forEach(P => { const x = px(g.gx[P.i]), y = py(g.gy[P.j]); s += `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="var(--ink)"/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text>` });
+  // cotas entre as filas
+  for (let i = 0; i < g.nx; i++) { const a = px(g.gx[i]), b = px(g.gx[i + 1]); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/><text x="${(a + b) / 2}" y="${y0 - 18}" text-anchor="middle" style="font-size:11px">${fmtF(g.gx[i + 1] - g.gx[i], 2)}</text>` }
+  for (let j = 0; j < g.ny; j++) { const a = py(g.gy[j]), b = py(g.gy[j + 1]), xm = x0 - 14; s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/><text x="${xm - 6}" y="${(a + b) / 2}" text-anchor="middle" style="font-size:11px" transform="rotate(-90 ${xm - 6} ${(a + b) / 2})">${fmtF(g.gy[j + 1] - g.gy[j], 2)}</text>` }
+  s += `<text x="${x0 + w / 2}" y="${y0 + h + 20}" text-anchor="middle">${fmt(X)} × ${fmt(Y)} m (medidas em metros, eixo a eixo)</text>`;
+  return `<div class="fig"><h4>Planta de formas: pilares, vigas (laranja) e lajes</h4><svg class="dg" viewBox="0 0 ${W} ${h + y0 + 30}" role="img" aria-label="Planta da obra">${s}</svg></div>`;
+}
+
+/* ---------- 3D ---------- */
+let three = null, view3 = null; window.__v3 = () => view3;
+function loadThree() {
+  if (three) return three;
+  const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s) });
+  three = load('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(() => load('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'));
+  three.catch(() => { three = null });
+  return three;
+}
+function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z largura
+  const B = [], R = [], add = (p, s, col, op = .35, frus, tag) => B.push({ p, s, col, op, frus, tag }), bar = (pts, phi, col) => R.push({ pts, r: Math.max(phi / 1400, .003), col });
+  if (tipo === 'viga') {
+    const p = r.inp, b = p.b / 100, h = p.h / 100, L = r.fr.Ltot, c = (p.c ?? M.CAA[p.caa].vp) / 100, t = r.est.phit / 1000;
+    add([L / 2, h / 2, 0], [L, h, b], 0xbfc4c0, .28);
+    r.fr.xs.forEach((x, i) => { if (p.sup[i] !== 'l') add([x, -0.15, 0], [0.2, 0.3, b + .06], 0x6b7378, .9) });
+    const yI = c + t + r.inf.phi / 2000, yS = h - c - t - r.sup.phi / 2000, zs = n => { const z0 = -b / 2 + c + t + .006, z1 = b / 2 - c - t - .006; return [...Array(n)].map((_, i) => n > 1 ? z0 + i * (z1 - z0) / (n - 1) : 0) };
+    const per = r.inf.perLayer || r.inf.n; zs(Math.min(r.inf.n, per)).forEach(z => bar([[c, yI, z], [L - c, yI, z]], r.inf.phi)); if (r.inf.n > per) zs(r.inf.n - per).forEach(z => bar([[c, yI + .04, z], [L - c, yI + .04, z]], r.inf.phi));
+    zs(r.sup.n).forEach(z => bar([[c, yS, z], [L - c, yS, z]], r.sup.phi));
+    const nE = Math.min(120, Math.ceil((L - 2 * c) * 100 / r.est.s) + 1), y0 = c, y1 = h - c, z0 = -b / 2 + c, z1 = b / 2 - c;
+    for (let i = 0; i < nE; i++) { const x = c + i * (L - 2 * c) / (nE - 1); bar([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [x, y0, z0]], r.est.phit, 0xd9a066) }
+  }
+  if (tipo === 'pilar') {
+    const p = r.inp, b = p.b / 100, h = p.h / 100, H = p.H || p.le, c = (p.c ?? M.CAA[p.caa].vp) / 100;
+    add([0, H / 2, 0], [b, H, h], 0xbfc4c0, .28);
+    r.arm.L.P.forEach(q => bar([[q[0] / 100 - b / 2, -0.3, q[1] / 100 - h / 2], [q[0] / 100 - b / 2, H + r.transp / 100, q[1] / 100 - h / 2]], r.arm.phi));
+    const nE = Math.min(80, Math.ceil(H * 100 / r.est.s) + 1);
+    for (let i = 0; i < nE; i++) { const y = .05 + i * (H - .1) / (nE - 1), x0 = -b / 2 + c, x1 = b / 2 - c, z0 = -h / 2 + c, z1 = h / 2 - c; bar([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [x0, y, z0]], r.est.phit, 0xd9a066) }
+  }
+  if (tipo === 'laje') {
+    const p = r.inp, h = p.h / 100, c = (p.c ?? M.CAA[p.caa].laje) / 100;
+    add([p.lx / 2, h / 2, p.ly / 2], [p.lx, h, p.ly], 0xbfc4c0, .25);
+    if (!p.balanco) {
+      const nx = Math.min(60, Math.floor((p.ly - 2 * c) * 100 / r.arm.x.s) + 1), ny = Math.min(60, Math.floor((p.lx - 2 * c) * 100 / r.arm.y.s) + 1);
+      for (let i = 0; i < nx; i++) { const z = c + i * (p.ly - 2 * c) / Math.max(1, nx - 1); bar([[c, c, z], [p.lx - c, c, z]], r.arm.x.phi) }
+      for (let i = 0; i < ny; i++) { const x = c + i * (p.lx - 2 * c) / Math.max(1, ny - 1); bar([[x, c + .008, c], [x, c + .008, p.ly - c]], r.arm.y.phi, 0xc0703f) }
+      r.arm.neg.forEach((a, e) => { if (!a) return; const len = 0.25 * Math.min(p.lx, p.ly), n = Math.min(40, Math.floor(((e % 2 ? p.ly : p.lx) - 2 * c) * 100 / a.s) + 1); for (let i = 0; i < n; i++) { const t = c + i * ((e % 2 ? p.ly : p.lx) - 2 * c) / Math.max(1, n - 1), y = h - c; if (e === 0) bar([[t, y, 0], [t, y, len]], a.phi, 0xe0605a); if (e === 2) bar([[t, y, p.ly - len], [t, y, p.ly]], a.phi, 0xe0605a); if (e === 1) bar([[p.lx - len, y, t], [p.lx, y, t]], a.phi, 0xe0605a); if (e === 3) bar([[0, y, t], [len, y, t]], a.phi, 0xe0605a) } });
+    } else {
+      const a = r.arm.neg[3], n = Math.min(60, Math.floor((p.ly - 2 * c) * 100 / a.s) + 1);
+      for (let i = 0; i < n; i++) { const z = c + i * (p.ly - 2 * c) / Math.max(1, n - 1); bar([[-p.lx, h - c, z], [p.lx - c, h - c, z], [p.lx - c, c, z]], a.phi, 0xe0605a) }
+      add([-0.07, -0.2, p.ly / 2], [0.14, 0.4, p.ly], 0x6b7378, .9);
+    }
+  }
+  if (tipo === 'sapata') {
+    const d = r.dim, p = r.inp, c = (p.c ?? 3) / 100, h1 = d.h - d.h0;
+    add([0, d.h0 / 2, 0], [d.A, d.h0, d.B], 0xbfc4c0, .3);
+    add([0, d.h0 + h1 / 2, 0], [d.A, h1, d.B], 0xbfc4c0, .3, [p.a0 / 100 + .05, p.b0 / 100 + .05]);
+    add([0, d.h + .3, 0], [p.a0 / 100, .6, p.b0 / 100], 0x9aa1a6, .35);
+    add([0, -0.025, 0], [d.A + .1, .05, d.B + .1], 0x6b7378, .8);
+    const ax = r.arm.ax, by = r.arm.by, up = d.h - 2 * c;
+    for (let i = 0; i < ax.n; i++) { const z = -d.B / 2 + c + i * (d.B - 2 * c) / Math.max(1, ax.n - 1); bar([[-d.A / 2 + c, c + up * .6, z], [-d.A / 2 + c, c, z], [d.A / 2 - c, c, z], [d.A / 2 - c, c + up * .6, z]], ax.phi) }
+    for (let i = 0; i < by.n; i++) { const x = -d.A / 2 + c + i * (d.A - 2 * c) / Math.max(1, by.n - 1); bar([[x, c + .012 + up * .6, -d.B / 2 + c], [x, c + .012, -d.B / 2 + c], [x, c + .012, d.B / 2 - c], [x, c + .012 + up * .6, d.B / 2 - c]], by.phi, 0xc0703f) }
+    const a0 = p.a0 / 100, b0 = p.b0 / 100, cc = .035;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => bar([[sx * (a0 / 2 - cc) + sx * .12, c + .03, sz * (b0 / 2 - cc)], [sx * (a0 / 2 - cc), c + .03, sz * (b0 / 2 - cc)], [sx * (a0 / 2 - cc), d.h + .6, sz * (b0 / 2 - cc)]], p.phiPilar, 0xe0605a));
+  }
+  if (tipo === 'obra') {
+    const o = r, g = o.grid, pd = r.inp.pd, Df = r.inp.Df, hl = o.hLaje / 100, X = g.gx[g.nx], Y = g.gy[g.ny];
+    o.pilares.forEach(P => { const x = g.gx[P.i], z = g.gy[P.j], d = P.sap.dim, tag = { ix: P.i, iz: P.j, pil: P.i + ',' + P.j };
+      add([x, -Df + d.h0 / 2, z], [d.A, d.h0, d.B], 0x9aa1a6, .9, null, tag); add([x, -Df + d.h0 + (d.h - d.h0) / 2, z], [d.A, d.h - d.h0, d.B], 0x9aa1a6, .9, [P.b / 100 + .05, P.h / 100 + .05], tag);
+      add([x, (-Df + d.h + pd) / 2, z], [P.b / 100, pd + Df - d.h, P.h / 100], 0x8d969b, .95, null, tag) });
+    (g.rem || []).forEach(k => { const [i, j] = k.split(',').map(Number); add([g.gx[i], pd / 2, g.gy[j]], [.3, pd, .3], 0x4ea1ff, .4, null, { ix: i, iz: j, ghost: k }) });
+    const beam = (v, y, col, op) => { const b = v.b / 100, h = v.h / 100; if (v.dirX) add([X / 2, y(h), g.gy[v.k]], [X, h, b], col, op, null, { iz: v.k }); else add([g.gx[v.k], y(h), Y / 2], [b, h, Y], col, op, null, { ix: v.k }) };
+    o.balds.forEach(v => beam(v, h => -h / 2 + .1, 0xc07a4a, .9));
+    o.cintas.forEach(v => beam(v, h => pd - h / 2, 0xff8a3d, .95));
+    add([X / 2, pd + hl / 2, Y / 2], [X + .14, hl, Y + .14], 0xd8dcd8, .45);
+  }
+  return { B, R };
+}
+async function show3D(el, tipo, r, onBack, opt = {}) {
+  el.innerHTML = '<div class="msg">Carregando o 3D…</div>';
+  try { await loadThree() } catch (e) { el.innerHTML = '<div class="msg">Não foi possível carregar o 3D. Confira a internet e tente de novo.</div>'; return }
+  if (view3) { view3.stop(); view3 = null }
+  const T3 = window.THREE, W = el.clientWidth, H = el.clientHeight;
+  const ren = new T3.WebGLRenderer({ antialias: true, alpha: true }); ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(W, H);
+  el.innerHTML = ''; el.appendChild(ren.domElement);
+  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Arraste para girar · dois dedos para aproximar'; el.appendChild(hint);
+  const bar3 = document.createElement('div'); bar3.className = 'bar3'; bar3.innerHTML = '<button type="button" data-b3="back">← Voltar</button><button type="button" data-b3="fit">Centralizar</button>'; el.appendChild(bar3);
+  const sc = new T3.Scene(), cam = new T3.PerspectiveCamera(40, W / H, 0.01, 500);
+  sc.add(new T3.HemisphereLight(0xffffff, 0x445566, 0.9)); const dl = new T3.DirectionalLight(0xffffff, 0.8); dl.position.set(5, 10, 7); sc.add(dl);
+  const md = model(tipo, r), grp = new T3.Group();
+  md.B.forEach(b => {
+    let geo;
+    if (b.frus) { const [tA, tB] = b.frus, A = b.s[0] / 2, Bz = b.s[2] / 2, h = b.s[1] / 2, a = tA / 2, bb = tB / 2; const v = [-A, -h, -Bz, A, -h, -Bz, A, -h, Bz, -A, -h, Bz, -a, h, -bb, a, h, -bb, a, h, bb, -a, h, bb]; const idx = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]; geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals() }
+    else geo = new T3.BoxGeometry(...b.s);
+    const mesh = new T3.Mesh(geo, new T3.MeshStandardMaterial({ color: b.col, transparent: b.op < 1, opacity: b.op, roughness: .9, depthWrite: b.op > .6 }));
+    mesh.position.set(...b.p); mesh.userData = Object.assign({ base: b.p.slice(), c0: b.col }, b.tag || {}); grp.add(mesh);
+    if (b.op < .6) { const gh = b.tag && b.tag.ghost, ed = new T3.LineSegments(new T3.EdgesGeometry(geo), new T3.LineBasicMaterial({ color: gh ? 0x4ea1ff : 0x9aa4aa, transparent: true, opacity: gh ? .9 : .5 })); ed.position.set(...b.p); ed.userData = Object.assign({ base: b.p.slice() }, b.tag || {}); grp.add(ed) }
+  });
+  const mats = {};
+  md.R.forEach(b => {
+    const col = b.col || 0xb5652e; const mat = mats[col] || (mats[col] = new T3.MeshStandardMaterial({ color: col, metalness: .5, roughness: .45 }));
+    const path = new T3.CurvePath(); for (let i = 1; i < b.pts.length; i++) path.add(new T3.LineCurve3(new T3.Vector3(...b.pts[i - 1]), new T3.Vector3(...b.pts[i])));
+    grp.add(new T3.Mesh(new T3.TubeGeometry(path, Math.max(1, (b.pts.length - 1) * 2), b.r, 6, false), mat));
+  });
+  sc.add(grp);
+  const box = new T3.Box3().setFromObject(grp), ctr = box.getCenter(new T3.Vector3()), size = box.getSize(new T3.Vector3()).length();
+  const vf = cam.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * cam.aspect), dist = size / 2 / Math.tan(Math.min(vf, hf)) * 1.05;
+  cam.position.copy(ctr).add(new T3.Vector3(.55, .45, .7).normalize().multiplyScalar(dist)); cam.lookAt(ctr);
+  const ctl = new T3.OrbitControls(cam, ren.domElement); ctl.target.copy(ctr); ctl.enableDamping = true; ctl.update();
+  const home = cam.position.clone();
+  if (opt.cam) { cam.position.fromArray(opt.cam.p); ctl.target.fromArray(opt.cam.t); ctl.update() }
+  bar3.addEventListener('click', ev => { const k = ev.target.closest('[data-b3]'); if (!k) return; if (k.dataset.b3 === 'fit') { cam.position.copy(home); ctl.target.copy(ctr); ctl.update() } else { if (view3) { view3.stop(); view3 = null } if (onBack) onBack() } });
+  let run = true; const loop = () => { if (!run) return; ctl.update(); ren.render(sc, cam); requestAnimationFrame(loop) }; loop();
+  const ro = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w) return; ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }); ro.observe(el);
+  view3 = { stop() { run = false; ro.disconnect(); ren.dispose(); sc.traverse(o => { o.geometry && o.geometry.dispose() }) }, cam: () => ({ p: cam.position.toArray(), t: ctl.target.toArray() }), pt: (x, y, z) => { const v = new T3.Vector3(x, y, z).project(cam), b = ren.domElement.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height] } };
+  if (tipo === 'obra' && opt.edit) editObra3D({ T3, el, ren, cam, ctl, grp, r, edit: opt.edit, sel: opt.sel, hint });
+}
+/* edição da obra no 3D: tocar num pilar, arrastar a fila, retirar/recolocar */
+function editObra3D({ T3, el, ren, cam, ctl, grp, r, edit, sel: sel0, hint }) {
+  const g = r.grid, pd = r.inp.pd, SNAP = .05, MIN = 1.0, rem = g.rem.slice();
+  hint.textContent = 'Toque num pilar para mover ou retirar';
+  const gx = g.gx.slice(), gy = g.gy.slice();
+  const labs = document.createElement('div'); labs.className = 'labs3'; el.appendChild(labs);
+  const pan = document.createElement('div'); pan.className = 'pan3'; pan.hidden = true; el.after(pan);
+  const ray = new T3.Raycaster(), v2 = new T3.Vector2(), ground = new T3.Plane(new T3.Vector3(0, 1, 0), 0);
+  const picks = [], hitMat = new T3.MeshBasicMaterial({ visible: false });
+  const nodes = [...r.pilares.map(P => P.i + ',' + P.j), ...rem];
+  nodes.forEach(k => { const [i, j] = k.split(',').map(Number), m = new T3.Mesh(new T3.BoxGeometry(.8, pd + 1.2, .8), hitMat); m.position.set(gx[i], pd / 2, gy[j]); m.userData = { ix: i, iz: j, k, base: [gx[i], pd / 2, gy[j]] }; grp.add(m); picks.push(m) });
+  let sel = null, drag = null;
+  const pilAt = k => r.pilares.find(P => P.i + ',' + P.j === k);
+  const isCorner = (i, j) => (i === 0 || i === g.nx) && (j === 0 || j === g.ny);
+  const canX = i => i > 0 && i < g.nx, canZ = j => j > 0 && j < g.ny;
+  const fm = v => v < 1 ? fmt(v * 100, 0) + ' cm' : fmtF(v, 2) + ' m';
+  const tint = () => grp.children.forEach(m => { const u = m.userData; if (!m.isMesh || u.c0 === undefined || !(u.pil || u.ghost)) return; const on = sel && (u.pil === sel || u.ghost === sel); m.material.color.setHex(on ? 0x2f6bff : u.c0); m.material.emissive && m.material.emissive.setHex(on ? 0x10245e : 0) });
+  const proj = (x, y, z) => { const v = new T3.Vector3(x, y, z).project(cam); return [(v.x + 1) / 2 * el.clientWidth, (1 - v.y) / 2 * el.clientHeight, v.z < 1] };
+  const drawLabels = () => {
+    if (!sel) { labs.innerHTML = ''; return }
+    const [i, j] = sel.split(',').map(Number), L = [];
+    const chain = (arr, k, axX) => { if (drag && drag.ax && drag.ax !== (axX ? 'x' : 'z')) return; const y = pd + (axX ? .35 : 1.15); for (const a of [k - 1, k]) if (a >= 0 && a < arr.length - 1) { const m = (arr[a] + arr[a + 1]) / 2, [sx, sy, vis] = axX ? proj(m, y, gy[j]) : proj(gx[i], y, m); if (vis) L.push({ x: sx, y: sy, c: drag && drag.ax === (axX ? 'x' : 'z') ? 'hot' : '', t: fm(arr[a + 1] - arr[a]) }) } };
+    chain(gx, i, true); chain(gy, j, false);
+    L.forEach((q, n) => { for (let t = 0; t < 6; t++) { const hit = L.slice(0, n).some(o => Math.abs(o.x - q.x) < 78 && Math.abs(o.y - q.y) < 30); if (!hit) break; q.y += 32 } });
+    const h = L.map(q => `<span class="${q.c}" style="left:${q.x.toFixed(1)}px;top:${q.y.toFixed(1)}px">${q.t}</span>`).join(''); if (labs.innerHTML !== h) labs.innerHTML = h;
+  };
+  const panel = () => {
+    if (!sel) { pan.hidden = true; return }
+    const [i, j] = sel.split(',').map(Number), ghost = rem.includes(sel), P = pilAt(sel);
+    const inp = (ax, k) => { const arr = ax === 'x' ? gx : gy; return `<label>${ax === 'x' ? 'Distância até a fila da esquerda' : 'Distância até a fila de trás'}<span><input inputmode="decimal" data-e3="${ax}" value="${fmtF(arr[k] - arr[k - 1], 2)}"> m</span></label>` };
+    pan.hidden = false;
+    pan.innerHTML = `<div class="ph"><b>${ghost ? 'Vão livre (sem pilar)' : P.nome}</b><button type="button" data-e3="close" aria-label="Fechar">✕</button></div>
+      <div class="muted">x = ${fmtF(gx[i], 2)} m · y = ${fmtF(gy[j], 2)} m${P ? ` · carga ${fmt(P.Nk, 1)} kN` : ''}</div>
+      ${canX(i) || canZ(j) ? `<div class="muted">Arraste ${ghost ? 'o ponto' : 'o pilar'} para mover a fila inteira (passo de 5 cm), ou digite a medida:</div>${canX(i) ? inp('x', i) : ''}${canZ(j) ? inp('z', j) : ''}` : '<div class="muted">Pilar de canto: fica no lugar, porque marca o tamanho da casa.</div>'}
+      ${isCorner(i, j) ? '' : ghost ? '<button type="button" class="btn sm" data-e3="add">Recolocar o pilar aqui</button>' : '<button type="button" class="btn sm" data-e3="rem">Retirar este pilar (deixar vão livre)</button>'}`;
+  };
+  const select = k => { sel = k; tint(); panel(); drawLabels() };
+  const ndc = ev => { const b = ren.domElement.getBoundingClientRect(); v2.set((ev.clientX - b.left) / b.width * 2 - 1, -(ev.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(v2, cam) };
+  const pick = ev => { ndc(ev); const h = ray.intersectObjects(picks, false)[0]; return h ? h.object.userData : null };
+  const onGround = ev => { ndc(ev); const pt = new T3.Vector3(); return ray.ray.intersectPlane(ground, pt) ? pt : null };
+  const place = (ax, k, val) => {
+    const arr = ax === 'x' ? gx : gy, lo = arr[k - 1] + MIN, hi = arr[k + 1] - MIN; if (hi < lo) return false;
+    arr[k] = +Math.min(hi, Math.max(lo, Math.round(val / SNAP) * SNAP)).toFixed(3);
+    grp.children.forEach(m => { const u = m.userData; if (!u.base) return; if (ax === 'x' && u.ix === k) m.position.x = u.base[0] + arr[k] - g.gx[k]; if (ax === 'z' && u.iz === k) m.position.z = u.base[2] + arr[k] - g.gy[k] });
+    return true;
+  };
+  const commit = () => { hint.textContent = 'Recalculando a obra…'; setTimeout(() => edit({ gx: gx.slice(), gy: gy.slice(), rem: rem.slice(), sel }), 20) };
+  el.addEventListener('pointerdown', ev => {
+    if (ev.target !== ren.domElement) return;
+    const u = pick(ev); if (!u) { drag = { none: 1, x: ev.clientX, y: ev.clientY }; return }
+    ctl.enabled = false; select(u.k);
+    drag = { k: u.k, i: u.ix, j: u.iz, pt: onGround(ev), x: ev.clientX, y: ev.clientY, ax: null, moved: false };
+    try { ren.domElement.setPointerCapture(ev.pointerId) } catch (e) { }
+  }, true);
+  el.addEventListener('pointermove', ev => {
+    if (!drag || drag.none || !drag.pt) return;
+    const pt = onGround(ev); if (!pt) return;
+    const dx = pt.x - drag.pt.x, dz = pt.z - drag.pt.z;
+    if (!drag.ax) { if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 8) return; drag.ax = Math.abs(dx) >= Math.abs(dz) ? (canX(drag.i) ? 'x' : canZ(drag.j) ? 'z' : 'n') : (canZ(drag.j) ? 'z' : canX(drag.i) ? 'x' : 'n'); drag.v0 = drag.ax === 'x' ? gx[drag.i] : gy[drag.j] }
+    if (drag.ax === 'n') return;
+    if (place(drag.ax, drag.ax === 'x' ? drag.i : drag.j, drag.v0 + (drag.ax === 'x' ? dx : dz))) drag.moved = true;
+    drawLabels(); panel();
+  });
+  const up = ev => {
+    if (!drag) return; const d = drag; drag = null; ctl.enabled = true;
+    if (d.none) { if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6 && sel) select(null); return }
+    drawLabels();
+    if (d.moved && (gx[d.i] !== g.gx[d.i] || gy[d.j] !== g.gy[d.j])) commit();
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  pan.addEventListener('click', ev => { const b = ev.target.closest('[data-e3]'); if (!b || b.tagName === 'INPUT') return; const a = b.dataset.e3;
+    if (a === 'close') select(null);
+    if (a === 'rem') { rem.push(sel); commit() }
+    if (a === 'add') { rem.splice(rem.indexOf(sel), 1); commit() } });
+  pan.addEventListener('change', ev => { const t = ev.target; if (!t.dataset.e3 || !sel) return; const [i, j] = sel.split(',').map(Number), ax = t.dataset.e3, k = ax === 'x' ? i : j, arr = ax === 'x' ? gx : gy, v = num(t.value);
+    if (!(v > 0) || !place(ax, k, arr[k - 1] + v)) { toast('Medida fora do possível'); panel(); return } commit() });
+  const tick = () => { if (!el.isConnected) { pan.remove(); return } if (sel && !drag) drawLabels(); requestAnimationFrame(tick) }; tick();
+  if (sel0 && nodes.includes(sel0)) select(sel0);
+}
+
+/* ---------- blocos de resultado ---------- */
+const stHTML = (st, extra = '') => `<div class="st ${st}"><i aria-hidden="true">${ST[st][0]}</i><b>${ST[st][1]}</b><span>${ST[st][2]}${extra}</span></div>`;
+const checksHTML = ch => { let h = '', g = ''; for (const c of ch) { if (c.g !== g) { g = c.g; h += `</ul><div class="cgrp">${esc(g)}</div><ul class="chk-l">` } h += `<li><span class="dot ${c.st}">${ST[c.st][0]}</span><div>${esc(c.t)}${c.v ? `<small>${esc(c.v)}</small>` : ''}</div></li>` } return `<ul class="chk-l">${h}</ul>` };
+const kp = items => `<div class="kp">${items.map(i => `<div><small>${esc(i[0])}</small><strong>${i[1]}</strong>${i[2] ? `<em>${esc(i[2])}</em>` : ''}</div>`).join('')}</div>`;
+const barsBuy = (pcs, marg) => M.corte(pcs).map(g => { const n = g.bars + Math.ceil(g.bars * marg / 100); return `<div class="bi"><b>${n}</b><div class="t">barra${n > 1 ? 's' : ''} de ${phiTxt(g.d)}<small>${g.d <= 5 ? 'CA-60' : 'CA-50'} · 12 m</small></div><div class="k">${fmt(n * 12 * M.kgm(g.d), 1)} kg</div></div>` }).join('');
+const pieceTable = pcs => `<div class="scroll"><table><thead><tr><th>Peça</th><th>Ø</th><th class="n">Qtd.</th><th class="n">Cada</th></tr></thead><tbody>${pcs.map(p => `<tr><td>${esc(p.nm)}</td><td>${fmt(p.d, 1)}</td><td class="n">${fmt(p.qty, 0)}</td><td class="n">${fmtF(p.len, 2)} m</td></tr>`).join('')}</tbody></table></div>`;
+function cutPlan(pcs) { return M.corte(pcs).map(g => `<h4 style="margin:10px 0 4px">${phiTxt(g.d)} · ${g.bars} barra${g.bars > 1 ? 's' : ''}</h4>` + g.pat.slice(0, 12).map(p => { const gr = {}; p.c.forEach(c => gr[c] = (gr[c] || 0) + 1); return `<div class="muted"><strong style="color:var(--ink)">${p.n}×</strong> ${Object.entries(gr).sort((a, b) => b[0] - a[0]).map(([c, k]) => `${k} × ${fmtF(c / 100, 2)} m`).join(' + ')}${p.r > 0 ? ` · sobra ${fmtF(p.r / 100, 2)} m` : ''}</div><div class="cut" aria-hidden="true">${p.c.map(c => `<i style="width:${c / 12}%">${c >= 150 ? fmt(c / 100, 2) : ''}</i>`).join('')}</div>` }).join('') + (g.pat.length > 12 ? `<p class="muted">e mais ${g.pat.length - 12} padrões</p>` : '')).join('') }
+
+/* ---------- telas ---------- */
+const VIEWS = { inicio: ['Início', I.home], obra: ['Obra', I.obra], pecas: ['Peças', I.peca], lista: ['Lista', I.lista], mais: ['Mais', I.mais] };
+function renderNav() { $('nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${v[1]}<span>${v[0]}</span></button>`).join('') }
+function go(v, push = true) { if (!VIEWS[v]) v = 'inicio'; if (view3) { view3.stop(); view3 = null } S.view = v; save(); renderNav(); render(); if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v); scrollTo(0, 0) }
+
+function vInicio() {
+  $('ttl').textContent = 'Calculadora Estrutural';
+  return `<section class="hero"><svg class="art" viewBox="0 0 200 160" aria-hidden="true"><g fill="none" stroke="#ff6a13" stroke-width="3"><rect x="40" y="30" width="22" height="120"/><rect x="40" y="18" width="150" height="16"/><path d="M44 50h14M44 70h14M44 90h14M44 110h14M44 130h14"/></g><g stroke="#ffffff55" stroke-width="2"><path d="M70 26h110M70 30h110"/></g></svg>
+  <h2>Concreto armado na palma da mão</h2><p>Vigas, pilares, lajes e sapatas pela NBR 6118:2023. Você digita as medidas e o app calcula a ferragem, desenha, mostra em 3D e diz o que passou e o que não passou.</p>
+  <div class="row"><button class="btn pri" data-go="obra">Montar minha obra</button><button class="btn lite" data-go="pecas">Calcular uma peça</button></div></section>
+  <div class="card"><h3 style="margin-bottom:10px">O que você quer calcular?</h3><div class="mods">
+  <button data-peca="viga">${I.viga}<b>Viga e baldrame</b><span>Um vão, contínua ou balanço. Dimensiona ou verifica a existente.</span></button>
+  <button data-peca="pilar">${I.pilar}<b>Pilar</b><span>Flexão nas duas direções, esbeltez e 2ª ordem.</span></button>
+  <button data-peca="laje">${I.laje}<b>Laje maciça</b><span>Calculada como placa, com qualquer combinação de bordas.</span></button>
+  <button data-peca="sapata">${I.sapata}<b>Sapata</b><span>Isolada, com ou sem momento. Sem sondagem fica pendente.</span></button>
+  <button data-go="obra">${I.obra}<b>Obra guiada</b><span>Casa inteira: laje, cintas, pilares, baldrames e sapatas.</span></button>
+  <button data-go="lista">${I.lista}<b>Lista e orçamento</b><span>Barras de 12 m com plano de corte e seus preços.</span></button></div></div>
+  <div class="card"><h3 style="margin-bottom:10px">Como ler o resultado</h3><div class="legend">${Object.entries(ST).map(([k, v]) => `<div><span class="dot ${k}">${v[0]}</span><span><strong>${v[1]}</strong><br><span class="muted">${v[2]}</span></span></div>`).join('')}</div></div>
+  <div class="note"><strong>Importante.</strong> Este app faz <strong>pré-dimensionamento</strong> pelas NBR 6118:2023, 6120:2019, 6122:2022 e 8681. Ele não substitui o projeto estrutural de engenheiro civil com ART (Lei 6.496/1977). Use o resultado para estudar, orçar e conversar com o seu engenheiro.</div>`;
+}
+
+let lastRes = null, lastTipo = null, debT;
+function vPecas() {
+  $('ttl').textContent = 'Calcular uma peça';
+  const t = S.peca, v = S.f[t], hasModo = t === 'viga' || t === 'pilar';
+  return `<div class="chips" role="group" aria-label="Tipo de peça">${['viga', 'pilar', 'laje', 'sapata'].map(k => `<button data-peca="${k}" aria-pressed="${k === t}">${I[k]}${{ viga: 'Viga', pilar: 'Pilar', laje: 'Laje', sapata: 'Sapata' }[k]}</button>`).join('')}</div>
+  <div class="card" id="form">${hasModo ? `<div class="seg" role="group" aria-label="Modo"><button data-modo="dim" aria-pressed="${v.modo !== 'ver'}">Dimensionar do zero</button><button data-modo="ver" aria-pressed="${v.modo === 'ver'}">Verificar a existente</button></div>` : ''}${formHTML(t, F[t], v)}
+  <div class="row" style="margin-top:14px"><button class="btn sm" data-reset="1" type="button">Valores de exemplo</button></div></div>
+  <div id="res"></div>`;
+}
+function resultPeca() {
+  const t = S.peca, r = calcPeca(t, S.f[t]); lastRes = r; lastTipo = t;
+  document.querySelectorAll('#form .f').forEach(w => w.classList.remove('bad'));
+  if (!r || r.bad) { (r && r.bad || []).forEach(i => $(`w-${t}-${i}`)?.classList.add('bad')); $('res').innerHTML = `<div class="st fail"><i>✕</i><b>Confira os campos marcados</b><span>${esc(r && r.err || 'Use números maiores que zero. Pode usar vírgula.')}</span></div>`; return }
+  if (r.err && !r.checks.length) { $('res').innerHTML = stHTML('fail') + `<div class="card">${esc(r.err)}</div>`; return }
+  const tabs = [['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']];
+  const nFail = r.checks.filter(c => c.st !== 'ok').length;
+  let h = stHTML(r.status, nFail ? ` · ${nFail} ponto${nFail > 1 ? 's' : ''} em Verificações` : ` · ${r.checks.length} verificações`);
+  if (r.err) h += `<div class="card">${esc(r.err)}</div>`;
+  if (r.sug) h += `<div class="sug"><span><strong>Sugestão:</strong> com ${esc(r.sug.txt)} a peça passa.</span><button class="btn sm pri" data-sug="1">Usar sugestão</button></div>`;
+  h += `<div class="seg no-print" role="tablist">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div>`;
+  h += `<div class="row no-print" style="margin-top:12px"><button class="btn pri full" data-salvar="1">Salvar na obra “${esc(S.obraNome || 'Minha obra')}”</button></div>`;
+  $('res').innerHTML = h; renderTab();
+}
+function renderTab() {
+  const r = lastRes, t = lastTipo, el = $('tabc'); if (!el || !r) return;
+  if (view3) { view3.stop(); view3 = null }
+  const tab = S.tab;
+  if (tab === 'resumo') {
+    let k = [];
+    if (t === 'viga') k = [['Momento positivo', `${fmt(r.Md.pos, 1)} kN·m`, `resiste ${fmt(r.MRd.pos, 1)}`], ['Momento negativo', `${fmt(r.Md.neg, 1)} kN·m`, r.Md.neg ? `resiste ${fmt(r.MRd.neg, 1)}` : 'não há'], ['Cortante', `${fmt(r.Md.V, 1)} kN`, `resiste ${fmt(r.est.VRd3, 1)}`], ['Flecha', `${fmt(Math.max(...r.flechas.map(f => f.wt)), 1)} mm`, `limite ${fmt(Math.min(...r.flechas.map(f => f.lim)), 1)} mm`]];
+    if (t === 'pilar') k = [['Carga de cálculo', `${fmt(r.Nd, 0)} kN`, `γn = ${fmt(r.gn, 2)}`], ['Momento em x', `${fmt(r.dx.Mtot / 100, 1)} kN·m`, `λ = ${fmt(r.dx.lam, 0)}`], ['Momento em y', `${fmt(r.dy.Mtot / 100, 1)} kN·m`, `λ = ${fmt(r.dy.lam, 0)}`], ['Armadura', `${r.arm.n} Ø ${fmt(r.arm.phi, 1)}`, `${fmt(100 * r.arm.As / (r.inp.b * r.inp.h), 2)}% da seção`]];
+    if (t === 'laje') k = r.inp.balanco ? [['Momento no engaste', `${fmt(r.Md.neg[3], 2)} kN·m/m`], ['Negativo', `Ø ${fmt(r.arm.neg[3].phi, 1)} c/ ${r.arm.neg[3].s}`], ['Flecha', `${fmt(r.flecha.wt, 1)} mm`, `limite ${fmt(r.flecha.lim, 1)}`], ['Carga de cálculo', `${fmt(r.cargas.qd, 2)} kN/m²`]] : [['Armadura em x', `Ø ${fmt(r.arm.x.phi, 1)} c/ ${r.arm.x.s}`, `mx = ${fmt(r.Md.mx, 2)} kN·m/m`], ['Armadura em y', `Ø ${fmt(r.arm.y.phi, 1)} c/ ${r.arm.y.s}`, `my = ${fmt(r.Md.my, 2)} kN·m/m`], ['Flecha', `${fmt(r.flecha.wt, 1)} mm`, `limite ${fmt(r.flecha.lim, 1)} mm`], ['Carga de cálculo', `${fmt(r.cargas.qd, 2)} kN/m²`, `g ${fmt(r.cargas.g, 2)} + q ${fmt(r.cargas.q, 2)}`]];
+    if (t === 'sapata') k = [['Tamanho', `${fmt(r.dim.A * 100, 0)} × ${fmt(r.dim.B * 100, 0)} cm`], ['Altura', `${fmt(r.dim.h * 100, 0)} cm`, `borda ${fmt(r.dim.h0 * 100, 0)} cm`], ['Tensão no solo', `${fmt(r.dim.sm, 0)} kPa`, r.inp.sigma ? `admissível ${r.inp.sigma}` : 'sem sondagem'], ['Malha', `Ø ${fmt(r.arm.ax.phi, 1)} c/ ${fmt(r.arm.ax.s, 0)}`, `e Ø ${fmt(r.arm.by.phi, 1)} c/ ${fmt(r.arm.by.s, 0)}`]];
+    const extra = [['Concreto', `${fmtF(r.conc, 2)} m³`], ['Forma', `${fmtF(r.forma, 1)} m²`]];
+    let h = kp(k) + `<h3 style="margin:6px 0 8px">Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(r.pieces, 0)}</div>` + kp(extra.concat([['Aço', `${fmt(M.corte(r.pieces).reduce((s, g) => s + g.kg, 0), 1)} kg`], ['Arame recozido', `${fmt(Math.max(.5, M.corte(r.pieces).reduce((s, g) => s + g.kgUsed, 0) * .02), 1)} kg`]]));
+    if (t === 'viga' && r.optsInf && r.optsInf.length > 1) h += `<div class="card"><h3>Opções equivalentes para baixo</h3><p class="muted">Todas resistem. A primeira é a escolhida.</p><table><tbody>${r.optsInf.slice(0, 5).map(o => `<tr><td>${o.n} Ø ${phiTxt(o.phi)}</td><td class="n">${fmtF(o.As, 2)} cm²</td><td class="n">${o.layers} camada${o.layers > 1 ? 's' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    if (t === 'pilar' && r.opts && r.opts.length > 1) h += `<div class="card"><h3>Opções equivalentes</h3><table><tbody>${r.opts.slice(0, 5).map(o => `<tr><td>${o.n} Ø ${phiTxt(o.phi)}</td><td class="n">${fmtF(o.As, 2)} cm²</td><td class="n">uso ${fmt(o.u * 100, 0)}%</td></tr>`).join('')}</tbody></table></div>`;
+    h += `<details class="card"><summary>Lista de peças cortadas</summary>${pieceTable(r.pieces)}</details><details class="card"><summary>Plano de corte</summary>${cutPlan(r.pieces)}</details>`;
+    el.innerHTML = h;
+  }
+  if (tab === 'desenho') {
+    let h = '';
+    if (t === 'viga') {
+      const e = r.env;
+      h += secViga(r) + elevViga(r);
+      h += diag(e.x, [{ y: e.Mmax, c: 'var(--acc)' }, ...(Math.min(...e.Mmin) < -0.01 ? [{ y: e.Mmin, c: '#3b82c4', lab: 1 }] : [])], { title: 'Momento fletor de cálculo (envoltória com carga alternada)', unit: 'kN·m', marks: [{ y: r.MRd.pos, c: 'var(--ok)', t: 'MRd+' }, ...(r.Md.neg ? [{ y: -r.MRd.neg, c: 'var(--ok)', t: 'MRd−' }] : [])] });
+      h += diag(e.x, [{ y: e.Vmax, c: '#8b5cf6' }, { y: e.Vmin, c: '#8b5cf6', lab: 1 }], { title: 'Esforço cortante de cálculo', unit: 'kN', inv: false, marks: [{ y: r.est.VRd3, c: 'var(--ok)', t: 'VRd3' }, { y: -r.est.VRd3, c: 'var(--ok)', t: '' }] });
+      const kf = r.flechas.length ? r.flechas[0].wt / Math.max(1e-9, Math.max(...e.wqp.map(Math.abs)) * 1000) : 1;
+      h += diag(e.x, [{ y: e.wqp.map(w => w * 1000 * kf), c: '#0ea5a4' }], { title: 'Deformada de longo prazo (fissurada + fluência)', unit: 'mm', inv: false });
+      if (r.inp.modo === 'ver') { const u = e.x.map((x, i) => e.Mmax[i] > 0 ? e.Mmax[i] / r.MRd.pos * 100 : (e.Mmin[i] < 0 && r.MRd.neg ? -e.Mmin[i] / r.MRd.neg * 100 : 0)); h += diag(e.x, [{ y: u, c: '#ef4444' }], { title: 'Diagrama de vulnerabilidade: % da resistência usada', unit: '%', inv: false, marks: [{ y: 100, c: 'var(--fail)', t: '100%' }] }) }
+      h += estriboSVG(r.estribo, r.est.phit);
+    }
+    if (t === 'pilar') h += secPilar(r) + interacao(r) + estriboSVG(r.estribo, r.est.phit);
+    if (t === 'laje') h += plantaLaje(r) + heat(r, 'mx') + heat(r, 'my') + (r.reac ? `<div class="fig"><h4>Reação nas vigas (charneiras plásticas), por kN/m² de carga</h4><table><tbody>${['Borda de baixo', 'Borda da direita', 'Borda de cima', 'Borda da esquerda'].map((n, e) => `<tr><td>${n}</td><td class="n">${fmtF(r.reac[e].r, 3)} × p</td><td class="n">= ${fmtF(r.reac[e].r * (r.cargas.g + r.cargas.q), 2)} kN/m (serviço)</td></tr>`).join('')}</tbody></table></div>` : '');
+    if (t === 'sapata') h += sapataSVG(r);
+    el.innerHTML = h;
+  }
+  if (tab === '3d') {
+    el.innerHTML = `<div class="v3d" id="v3d"></div><div class="legend3d"><span><i style="background:#b5652e"></i>Barras principais</span><span><i style="background:#d9a066"></i>Estribos</span><span><i style="background:#e0605a"></i>Negativos e arranques</span><span><i style="background:#bfc4c0"></i>Concreto</span></div>`;
+    show3D($('v3d'), t, r, () => { S.tab = 'resumo'; save(); document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === 'resumo')); renderTab(); (document.querySelector('#res .st') || document.querySelector('#odet') || el).scrollIntoView({ block: 'start' }) });
+  }
+  if (tab === 'verif') el.innerHTML = `<div class="card">${checksHTML(r.checks)}</div>`;
+  if (tab === 'memo') el.innerHTML = `<div class="card"><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol><div class="row" style="margin-top:10px"><button class="btn sm" data-copymemo="1">Copiar memorial</button><button class="btn sm" data-print="1">Imprimir / PDF</button></div></div>`;
+}
+
+let obraRes = null;
+function open3DObra(cam, sel) {
+  const el = $('o3d'); if (!el) return;
+  el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#4ea1ff"></i>Vão livre</span></div>';
+  show3D($('v3do'), 'obra', obraRes, () => { $('o3d').innerHTML = ''; $('o3d').closest('.card').scrollIntoView({ block: 'start' }) }, {
+    cam, sel, edit: m => {
+      const c = view3 && view3.cam(), v = S.f.obra, p = obraRes.inp;
+      v.malha = { key: `${p.X}|${p.Y}|${p.vaoMax}`, gx: m.gx, gy: m.gy, rem: m.rem }; save();
+      const np = Object.assign({}, p, { gx: m.gx, gy: m.gy, rem: m.rem }); obraRes = M.obra(np); obraRes.inp = np;
+      const y = scrollY; if (view3) { view3.stop(); view3 = null } renderObra(); open3DObra(c, m.sel); scrollTo(0, y);
+      toast(obraRes.status === 'fail' ? 'Atenção: alguma peça não passou' : 'Obra recalculada');
+    }
+  });
+}
+function vObra() {
+  $('ttl').textContent = 'Obra guiada';
+  return `<div class="card"><h2 style="margin-bottom:6px">Monte a sua obra</h2><p class="muted" style="margin:0 0 12px">Casa térrea com laje maciça. O app distribui os pilares, calcula a laje, as cintas, os pilares, os baldrames e as sapatas, levando a carga de uma peça para a outra.</p>${formHTML('obra', FO, S.f.obra)}
+  <div class="row" style="margin-top:14px"><button class="btn pri" data-calcobra="1">Calcular a obra</button><button class="btn sm" data-demo="1">Ver exemplo 8 × 6 m</button></div></div><div id="ores"></div>`;
+}
+function calcObra() {
+  const v = S.f.obra, bad = [];['X', 'Y', 'vaoMax', 'pd'].forEach(i => { if (!(num(v[i]) > 0)) bad.push(i) });
+  document.querySelectorAll('#app .f').forEach(w => w.classList.remove('bad'));
+  if (bad.length) { bad.forEach(i => $(`w-obra-${i}`)?.classList.add('bad')); toast('Confira os campos marcados'); return }
+  const p = { X: num(v.X), Y: num(v.Y), vaoMax: Math.max(2, num(v.vaoMax)), pd: num(v.pd), uso: v.uso, revest: num(v.revest) || 0, parede: num(v.parede) || 0, fck: +(v.fck || S.cfg.fck), caa: +(v.caa || S.cfg.caa), sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1 };
+  if (p.X > 30 || p.Y > 30) { toast('Use até 30 m de lado'); return }
+  const gk = `${p.X}|${p.Y}|${p.vaoMax}`;
+  if (v.malha && v.malha.key === gk) Object.assign(p, { gx: v.malha.gx, gy: v.malha.gy, rem: v.malha.rem }); else delete v.malha;
+  $('ores').innerHTML = '<div class="card">Calculando…</div>';
+  setTimeout(() => { obraRes = M.obra(p); obraRes.inp = p; renderObra() }, 30);
+}
+function renderObra() {
+  const o = obraRes; if (!o) return;
+  const nF = [...o.cintas.map(v => v.res), ...o.balds.map(v => v.res), ...o.pilares.map(P => P.res), ...o.pilares.map(P => P.sap), ...o.lajes.map(L => L.res)].filter(r => r.status !== 'ok').length;
+  const sapG = {}; o.pilares.forEach(P => { const k = `${fmt(P.sap.dim.A * 100, 0)} × ${fmt(P.sap.dim.B * 100, 0)} × ${fmt(P.sap.dim.h * 100, 0)} cm · Ø ${fmt(P.sap.arm.ax.phi, 1)} c/ ${fmt(P.sap.arm.ax.s, 0)}`; (sapG[k] = sapG[k] || []).push(P.nome) });
+  const pilG = {}; o.pilares.forEach(P => { const k = `${P.b} × ${P.h} cm · ${P.res.arm ? P.res.arm.n + ' Ø ' + fmt(P.res.arm.phi, 1) : '–'} · estribo Ø ${P.res.est ? fmt(P.res.est.phit, 1) + ' c/ ' + P.res.est.s : '–'}`; (pilG[k] = pilG[k] || []).push(P.nome) });
+  const L0 = o.lajes[0].res;
+  const elRow = (nome, r, det) => `<div class="list-i"><span class="dot ${r.status}">${ST[r.status][0]}</span><div><strong>${esc(nome)}</strong><div class="muted">${det}</div></div><button class="btn sm" data-od="${esc(nome)}">Ver</button></div>`;
+  let h = stHTML(o.status, o.status === 'pend' ? ' · sapatas aguardam sondagem' : nF ? ` · ${nF} peça(s) com pendência` : '');
+  const secs = a => { const u = [...new Set(a.map(v => `${v.b} × ${v.h}`))]; return u.length === 1 ? u[0] + ' cm' : u.join(' / ') };
+  h += kp([['Laje', `${o.hLaje} cm`, `${o.lajes.length} painéis`], ['Cintas', secs(o.cintas), `${o.cintas.length} vigas`], ['Pilares', `${o.pilares.length}`, `${o.pilSec[0]} × ${o.pilSec[1]} cm`], ['Baldrames', secs(o.balds), `parede ${fmt(o.inp.pd, 1)} m`]]);
+  if (o.grid.rem.length || S.f.obra.malha) h += `<div class="card"><p style="margin:0">${o.grid.rem.length ? `<strong>${o.grid.rem.length} pilar(es) retirado(s)</strong>: maior vão livre ${fmtF(o.vaoLivreMax, 2)} m. As vigas que passam no vão ficaram mais altas e recebem a viga que chega nelas.` : 'Malha de pilares ajustada à mão.'}</p><button class="btn sm" data-oreset="1" style="margin-top:8px">Voltar à distribuição automática</button></div>`;
+  h += plantaObra(o);
+  h += `<div class="card"><div class="row" style="justify-content:space-between"><h3>Obra em 3D</h3><button class="btn sm" data-o3d="1">Abrir 3D</button></div><p class="muted" style="margin:4px 0 0">No 3D, toque num pilar para mudar a distância ou retirar o pilar e deixar um vão livre.</p><div id="o3d"></div></div>`;
+  h += `<div class="card"><h3>Lajes</h3>${elRow('Lajes', L0, `${o.hLaje} cm · x: Ø ${fmt(L0.arm.x.phi, 1)} c/ ${L0.arm.x.s} · y: Ø ${fmt(L0.arm.y.phi, 1)} c/ ${L0.arm.y.s}`)}</div>`;
+  h += `<div class="card"><h3>Cintas (vigas de cima)</h3>${o.cintas.map(v => elRow(v.nome, v.res, `${v.b} × ${v.h} cm · ${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · ${v.res.sup.n} Ø ${fmt(v.res.sup.phi, 1)} em cima · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</div>`;
+  h += `<div class="card"><h3>Pilares</h3>${Object.entries(pilG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada pilar (${o.pilares.length})</summary>${o.pilares.map(P => elRow(P.nome, P.res, `carga ${fmt(P.Nk, 1)} kN`)).join('')}</details></div>`;
+  h += `<div class="card"><h3>Baldrames</h3><details><summary>Ver cada baldrame (${o.balds.length})</summary>${o.balds.map(v => elRow(v.nome, v.res, `${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</details></div>`;
+  h += `<div class="card"><h3>Sapatas</h3>${Object.entries(sapG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.map(x => 'S' + x.slice(1)).join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada sapata (${o.pilares.length})</summary>${o.pilares.map(P => elRow('S' + P.nome.slice(1), P.sap, `carga no solo ${fmt(P.Nf, 1)} kN · ${fmt(P.sap.dim.sm, 0)} kPa`)).join('')}</details></div>`;
+  h += `<div class="card"><h3>Comprar (barras de 12 m)</h3><div class="bars">${barsBuy(o.pieces, S.marg)}</div>${kp([['Concreto estrutural', `${fmtF(o.conc, 2)} m³`], ['Concreto magro', `${fmtF(o.magro, 2)} m³`], ['Forma', `${fmt(o.forma, 0)} m²`], ['Aço', `${fmt(M.corte(o.pieces).reduce((s, g) => s + g.kg, 0), 0)} kg`]])}</div>`;
+  h += `<div id="odet"></div><button class="btn pri full" data-salvaobra="1">Salvar obra na lista</button>`;
+  $('ores').innerHTML = h;
+}
+function obraDetalhe(nome) {
+  const o = obraRes; let r, tipo;
+  if (nome === 'Lajes') { r = o.lajes[0].res; tipo = 'laje' }
+  else if (nome.startsWith('VC')) { r = o.cintas.find(v => v.nome === nome).res; tipo = 'viga' }
+  else if (nome.startsWith('VB')) { r = o.balds.find(v => v.nome === nome).res; tipo = 'viga' }
+  else if (nome.startsWith('P')) { const P = o.pilares.find(x => x.nome === nome); r = P.res; tipo = 'pilar'; r.inp = r.inp || { b: P.b, h: P.h } }
+  else { const P = o.pilares.find(x => 'S' + x.nome.slice(1) === nome); r = P.sap; tipo = 'sapata' }
+  return { r, tipo };
+}
+
+/* ---------- lista e orçamento ---------- */
+function allSaved() { return S.salvos.map(s => { let r; try { r = s.tipo === 'obra' ? M.obra(s.inp) : s.tipo === 'viga' ? M.viga(s.inp) : s.tipo === 'pilar' ? M.pilar(s.inp) : s.tipo === 'laje' ? M.laje(s.inp) : M.sapata(s.inp) } catch (e) { r = null } return { s, r } }).filter(x => x.r && x.r.pieces) }
+function vLista() {
+  $('ttl').textContent = 'Lista e orçamento';
+  const items = allSaved(), obras = [...new Set(items.map(x => x.s.obra))];
+  if (!items.length) return `<div class="card"><h2>Nada salvo ainda</h2><p class="muted">Calcule uma peça ou uma obra e toque em “Salvar”. A lista junta tudo e otimiza o corte das barras de 12 m.</p><div class="row"><button class="btn pri" data-go="obra">Montar obra</button><button class="btn" data-go="pecas">Calcular peça</button></div></div>`;
+  const sel = S.listaObra && obras.includes(S.listaObra) ? S.listaObra : '*';
+  const use = items.filter(x => sel === '*' || x.s.obra === sel);
+  const pcs = use.flatMap(x => x.r.pieces.map(p => ({ ...p, nm: `${x.s.nome} · ${p.nm}` })));
+  const ct = M.corte(pcs), marg = S.marg;
+  const conc = use.reduce((s, x) => s + (x.r.conc || 0), 0), forma = use.reduce((s, x) => s + (x.r.forma || 0), 0), magro = use.reduce((s, x) => s + (x.r.magro || 0), 0);
+  const kg = ct.reduce((s, g) => s + (g.bars + Math.ceil(g.bars * marg / 100)) * 12 * M.kgm(g.d), 0), kgU = ct.reduce((s, g) => s + g.kgUsed, 0), arame = Math.max(.5, kgU * .02);
+  const P = k => num(S.prec[k]) || 0;
+  const cost = [['Aço', kg * P('aco')], ['Arame recozido', arame * P('arame')], ['Concreto estrutural', conc * P('conc')], ['Concreto magro', magro * P('magro')], ['Forma (material)', forma * P('forma')], ['Mão de obra: armação', kg * P('moArm')], ['Mão de obra: concretagem', (conc + magro) * P('moConc')], ['Mão de obra: forma', forma * P('moForma')]];
+  const tot = cost.reduce((s, c) => s + c[1], 0);
+  const pf = (k, l, u) => `<div class="pr"><span>${l}</span><span class="in price"><span>R$</span><input inputmode="decimal" data-prec="${k}" value="${esc(S.prec[k])}" placeholder="0,00" aria-label="${l}"><span>/${u}</span></span></div>`;
+  return `<div class="card"><h3>Obras e peças salvas</h3>${obras.length > 1 ? `<div class="seg">${['*', ...obras].map(o => `<button data-lobra="${esc(o)}" aria-pressed="${sel === o}">${o === '*' ? 'Todas' : esc(o)}</button>`).join('')}</div>` : ''}
+  ${use.map(x => `<div class="list-i"><span class="dot ${x.r.status}">${ST[x.r.status][0]}</span><div><strong>${esc(x.s.nome)}</strong><div class="muted">${esc(x.s.obra)} · ${{ obra: 'Obra completa', viga: 'Viga', pilar: 'Pilar', laje: 'Laje', sapata: 'Sapata' }[x.s.tipo]} · ${new Date(x.s.t).toLocaleDateString('pt-BR')}</div></div><span class="row" style="gap:0">${x.s.tipo !== 'obra' ? `<button class="btn sm" data-abrir="${x.s.id}">Abrir</button>` : `<button class="btn sm" data-abrirobra="${x.s.id}">Abrir</button>`}<button class="x" data-del="${x.s.id}" aria-label="Excluir">Excluir</button></span></div>`).join('')}</div>
+  <div class="card"><h3>Comprar (barras de 12 m)</h3><p class="muted">O plano de corte junta todas as peças para aproveitar as sobras.</p><div class="bars">${barsBuy(pcs, marg)}</div>
+  ${kp([['Aço', `${fmt(kg, 0)} kg`, `aproveitado ${fmt(kgU, 0)} kg`], ['Arame recozido', `${fmt(arame, 1)} kg`, 'regra prática: 2%'], ['Concreto', `${fmtF(conc, 2)} m³`, magro ? `+ ${fmtF(magro, 2)} m³ magro` : ''], ['Forma', `${fmt(forma, 1)} m²`]])}
+  <div class="f" style="max-width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(marg).replace('.', ','))}"><span>%</span></div></div>
+  <details><summary>Plano de corte (para o armador)</summary>${cutPlan(pcs)}</details><details><summary>Todas as peças</summary>${pieceTable(pcs)}</details>
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-copylista="1">Copiar lista</button><a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></div>
+  <div class="card"><h3>Orçamento com os seus preços</h3><p class="muted">O app não inventa preço: preencha com o que o depósito e a equipe cobram.</p>
+  ${pf('aco', 'Aço', 'kg')}${pf('arame', 'Arame', 'kg')}${pf('conc', 'Concreto', 'm³')}${pf('magro', 'Concreto magro', 'm³')}${pf('forma', 'Forma', 'm²')}${pf('moArm', 'MO armação', 'kg')}${pf('moConc', 'MO concretagem', 'm³')}${pf('moForma', 'MO forma', 'm²')}
+  <table style="margin-top:12px"><tbody>${cost.filter(c => c[1] > 0).map(c => `<tr><td>${c[0]}</td><td class="n">R$ ${fmtF(c[1], 2)}</td></tr>`).join('')}<tr><td><strong>Total</strong></td><td class="n"><strong style="font-size:22px">R$ ${fmtF(tot, 2)}</strong></td></tr></tbody></table></div>`;
+}
+function listaTexto() {
+  const items = allSaved(), sel = S.listaObra || '*', use = items.filter(x => sel === '*' || x.s.obra === sel), pcs = use.flatMap(x => x.r.pieces);
+  const L = ['*LISTA DE FERRAGEM*', ''], ct = M.corte(pcs);
+  use.forEach(x => L.push(`• ${x.s.nome} (${x.s.obra})`));
+  L.push('', '*Comprar (barras de 12 m):*');
+  ct.forEach(g => { const n = g.bars + Math.ceil(g.bars * S.marg / 100); L.push(`- ${n} barras de ${phiTxt(g.d)}: ${fmt(n * 12 * M.kgm(g.d), 1)} kg`) });
+  L.push('', `Concreto: ${fmtF(use.reduce((s, x) => s + (x.r.conc || 0), 0), 2)} m³`, '', '*Plano de corte:*');
+  ct.forEach(g => { L.push(`${phiTxt(g.d)}:`); g.pat.forEach(p => { const gr = {}; p.c.forEach(c => gr[c] = (gr[c] || 0) + 1); L.push(`  ${p.n}x: ` + Object.entries(gr).sort((a, b) => b[0] - a[0]).map(([c, k]) => `${k} × ${fmtF(c / 100, 2)} m`).join(' + ')) }) });
+  if (/^https?:/.test(location.href)) L.push('', 'Calculado em: ' + location.href.split('#')[0]);
+  return L.join('\n');
+}
+
+/* ---------- mais: biblioteca, testes, configurações ---------- */
+function vMais() {
+  $('ttl').textContent = 'Biblioteca e ajustes';
+  const sec = S.maisTab || 'normas', tabs = [['normas', 'Normas'], ['formulas', 'Fórmulas'], ['glossario', 'Glossário'], ['escopo', 'Escopo'], ['testes', 'Testes'], ['config', 'Ajustes']];
+  let h = `<div class="seg">${tabs.map(([k, l]) => `<button data-mt="${k}" aria-pressed="${sec === k}">${l}</button>`).join('')}</div>`;
+  if (sec === 'normas') h += `<div class="card"><h3>Normas usadas</h3><table><tbody>${[
+    ['ABNT NBR 6118:2023', 'Projeto de estruturas de concreto', 'Materiais, durabilidade (cobrimentos, classe de agressividade), ELU de flexão, cisalhamento (modelo I), pilares (momento mínimo, esbeltez, curvatura aproximada, flexão oblíqua), lajes (espessuras, armaduras mínimas, charneiras), ELS de flecha e fissuração, ancoragem e detalhamento.'],
+    ['ABNT NBR 6120:2019', 'Ações para o cálculo de estruturas de edificações', 'Peso específico do concreto armado (25 kN/m³) e cargas variáveis por uso.'],
+    ['ABNT NBR 6122:2022', 'Projeto e execução de fundações', 'Dimensão mínima da sapata (60 cm), tensão admissível vinda de sondagem, profundidade junto às divisas, lastro.'],
+    ['ABNT NBR 8681:2003', 'Ações e segurança nas estruturas', 'Combinações: γg = 1,4 (ou 1,0 favorável), γq = 1,4; ψ1 e ψ2 para serviço.'],
+    ['ABNT NBR 7480:2022', 'Aço destinado a armaduras', 'Bitolas comerciais, massa nominal por metro, CA-50 e CA-60.']
+  ].map(r => `<tr><td><strong>${r[0]}</strong><br><span class="muted">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('')}</tbody></table><p class="muted">Concretos até C40: o coeficiente de fragilidade ηc da NBR 6118:2023 só reduz a resistência acima de 40 MPa, por isso não entra aqui. Confira sempre o texto oficial da ABNT.</p></div>`;
+  if (sec === 'formulas') h += `<div class="card"><h3>Como o app calcula</h3><ol class="memo">
+  <li><strong>Vigas:</strong> método dos deslocamentos com elementos de barra (Euler-Bernoulli), 16 elementos por vão. A carga variável é aplicada vão a vão e a envoltória soma só as parcelas desfavoráveis: é o pior caso de carga alternada em cada ponto.</li>
+  <li><strong>Flexão:</strong> bloco retangular 0,85 fcd × 0,8x; x/d ≤ 0,45 (ductilidade); armadura dupla quando passa do limite; As,mín pela tabela 17.3; As + As' ≤ 4% Ac.</li>
+  <li><strong>Cisalhamento:</strong> modelo I (θ = 45°): VRd2 = 0,27 αv2 fcd bw d; Vc = 0,6 fctd bw d; Asw/s = (Vsd − Vc)/(0,9 d fywd); ρsw,mín = 0,2 fctm/fywk.</li>
+  <li><strong>Flecha:</strong> combinação quase permanente (ψ2 = 0,3), inércia equivalente de Branson e fluência αf = Δξ/(1 + 50ρ'), com Δξ = 1,32; limite L/250.</li>
+  <li><strong>Fissuras:</strong> wk = menor de φ/(12,5η1)·σs/Es·3σs/fctm e φ/(12,5η1)·σs/Es·(4/ρr + 45), combinação frequente (ψ1 = 0,4).</li>
+  <li><strong>Pilares:</strong> M1d,mín = Nd(0,015 + 0,03h); λ1 = (25 + 12,5 e1/h)/αb entre 35 e 90; 2ª ordem pelo pilar-padrão com curvatura aproximada até λ = 90; capacidade calculada pela análise não linear da seção (domínios 2 a 5); flexão oblíqua por (Mx/MRx)^1,2 + (My/MRy)^1,2 ≤ 1.</li>
+  <li><strong>Lajes:</strong> placa de Kirchhoff resolvida por diferenças finitas (malha de ~18 divisões no menor vão, ν = 0,2), com bordas apoiadas ou engastadas; reações por charneiras plásticas (45° e 60°); cisalhamento sem estribos por VRd1.</li>
+  <li><strong>Sapatas:</strong> área pela tensão admissível com balanços iguais; com momento, σmáx ≤ 1,3 σadm e e ≤ A/6; altura de sapata rígida h ≥ (A − a0)/3 e que comporte a ancoragem do pilar; armadura pela seção S1 (0,15 a0 dentro da face do pilar); compressão diagonal no contorno do pilar.</li>
+  <li><strong>Plano de corte:</strong> barras de 12 m pelo método “maior primeiro”, juntando todas as peças da mesma bitola.</li></ol></div>`;
+  if (sec === 'glossario') h += `<div class="card"><h3>Glossário</h3><table><tbody>${[['fck', 'Resistência característica do concreto à compressão, em MPa. C25 = 25 MPa.'], ['kN', 'Quilonewton. 1 tonelada-força ≈ 10 kN.'], ['kN·m', 'Momento fletor: força vezes distância.'], ['Vão', 'Distância entre os apoios de uma viga ou laje.'], ['Engaste', 'Apoio que impede a peça de girar (continuidade ou peça presa).'], ['Balanço', 'Parte que avança sem apoio na ponta (marquise, sacada).'], ['Estribo', 'Ferro fechado que abraça as barras e resiste ao cortante.'], ['Cobrimento', 'Distância do ferro até a face do concreto. Protege contra corrosão.'], ['Flecha', 'Quanto a peça desce no meio do vão.'], ['ELU', 'Estado-limite último: ruptura. Usa cargas majoradas.'], ['ELS', 'Estado-limite de serviço: flecha e fissuras no uso normal.'], ['Esbeltez (λ)', 'Quanto o pilar é fino em relação à altura. Pilar esbelto pode flambar.'], ['Sondagem SPT', 'Ensaio do terreno que dá a resistência do solo em cada profundidade.'], ['Transpasse', 'Comprimento em que duas barras se sobrepõem para emendar.'], ['Ancoragem', 'Comprimento que a barra precisa entrar no concreto para não escorregar.'], ['ART', 'Anotação de Responsabilidade Técnica do engenheiro no CREA.']].map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
+  if (sec === 'escopo') h += `<div class="card"><h3>O que o app faz e o que não faz</h3><p><strong>Faz:</strong> vigas retangulares de 1 a vários vãos com balanços e uma carga concentrada; pilares retangulares com λ ≤ 90; lajes maciças retangulares apoiadas ou engastadas e balanços; sapatas isoladas centradas ou com momento em uma direção; casa térrea com laje maciça, com a malha de pilares ajustável e pilares retirados (viga apoiada em viga).</p><p><strong>Não faz (fora do escopo):</strong> escadas, lajes treliçadas e nervuradas, vigas T, pilares com λ > 90, efeitos de vento e estabilidade global (γz), sobrados com mais pavimentos, fundações profundas, estruturas protendidas, concreto acima de C40, punção em lajes lisas.</p><p class="muted">Quando um caso cai fora do escopo, o status fica cinza e não aparece resultado inventado.</p></div>`;
+  if (sec === 'testes') { const T = M.testes(), ok = T.filter(t => t.pass).length; h += `<div class="card"><h3>Testes de validação: ${ok} de ${T.length} passaram</h3><p class="muted">O motor é comparado com resultados conhecidos da literatura a cada abertura desta tela.</p><ul class="chk-l">${T.map(t => `<li><span class="dot ${t.pass ? 'ok' : 'fail'}">${t.pass ? '✓' : '✕'}</span><div>${esc(t.nome)}<small>calculado ${fmt(t.val, 5)} · referência ${fmt(t.ref, 5)} · ${esc(t.fonte)}</small></div></li>`).join('')}</ul></div>` }
+  if (sec === 'config') h += `<div class="card"><h3>Padrões</h3><div class="fields">
+  <div class="f wide"><label for="cfg-fck">Concreto padrão</label><div class="in"><select id="cfg-fck" data-cfg="fck">${FCK.slice(1).map(o => `<option value="${o[0]}"${o[0] == S.cfg.fck ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
+  <div class="f wide"><label for="cfg-caa">Agressividade padrão</label><div class="in"><select id="cfg-caa" data-cfg="caa">${CAAo.slice(1).map(o => `<option value="${o[0]}"${o[0] == S.cfg.caa ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
+  <div class="f wide"><label for="obranome">Nome da obra atual (para salvar peças)</label><div class="in"><input id="obranome" value="${esc(S.obraNome || 'Minha obra')}" maxlength="40"></div></div></div></div>
+  <div class="card"><h3>Cópia de segurança</h3><p class="muted">Os dados ficam só neste aparelho. Copie o texto abaixo para guardar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-backup="1">Copiar cópia de segurança</button></div><div class="f" style="margin-top:12px"><label for="imp">Colar cópia de segurança</label><div class="in"><textarea id="imp" rows="3"></textarea></div></div><div class="row" style="margin-top:8px"><button class="btn sm" data-import="1">Restaurar</button><button class="btn sm" data-wipe="1" style="color:var(--fail);border-color:var(--fail)">Apagar tudo</button></div></div>
+  <p class="muted">Motor ${M.VERSION} · NBR 6118:2023</p>`;
+  return h;
+}
+
+/* ---------- render ---------- */
+function render() {
+  const v = S.view; let h = '';
+  if (v === 'inicio') h = vInicio(); if (v === 'pecas') h = vPecas(); if (v === 'obra') h = vObra(); if (v === 'lista') h = vLista(); if (v === 'mais') h = vMais();
+  $('app').innerHTML = h;
+  if (v === 'pecas') resultPeca();
+  if (v === 'obra' && obraRes) renderObra();
+  if (v === 'lista' && $('wa')) $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(listaTexto());
+}
+async function copy(txt, ok) { let done = false; try { await navigator.clipboard.writeText(txt); done = true } catch (e) { const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { done = document.execCommand('copy') } catch (x) { } t.remove() } toast(done ? ok : 'Não deu para copiar neste aparelho') }
+
+/* ---------- eventos ---------- */
+$('nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v) });
+const app = $('app');
+app.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.f) {
+    const form = S.view === 'obra' ? 'obra' : S.peca, f = (S.view === 'obra' ? FO : F[form]).find(x => x.id === t.dataset.f);
+    S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save();
+    if (f && (f.t === 's' || f.t === 'c') && (['tipo', 'sond', 'modo'].includes(f.id))) { render(); return }
+    if (S.view === 'pecas') { clearTimeout(debT); debT = setTimeout(() => { resultPeca(); if (['lx', 'ly'].includes(t.dataset.f)) { const bx = document.querySelector('.edges .box'); if (bx) bx.textContent = `${fmt(num(S.f.laje.lx) || 0)} × ${fmt(num(S.f.laje.ly) || 0)} m` } }, 280) }
+    return;
+  }
+  if (t.dataset.prec) { S.prec[t.dataset.prec] = t.value; save(); clearTimeout(debT); debT = setTimeout(() => { const id = t.dataset.prec, pos = t.selectionStart; render(); const n = document.querySelector(`[data-prec="${id}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos) } catch (x) { } } }, 600); return }
+  if (t.id === 'marg') { const m = num(t.value); S.marg = m >= 0 && m <= 50 ? m : 0; save(); clearTimeout(debT); debT = setTimeout(() => { render(); const n = $('marg'); if (n) { n.focus() } }, 700); return }
+  if (t.id === 'obranome') { S.obraNome = t.value; save() }
+});
+app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() } });
+app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.dataset.f) { e.preventDefault(); const all = [...app.querySelectorAll('input[data-f]:not([type=checkbox]),select[data-f]')].filter(n => n.offsetParent); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); else { e.target.blur(); $('res')?.scrollIntoView() } } });
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
+  if (d.go) { go(d.go); return }
+  if (d.peca) { S.peca = d.peca; save(); if (S.view !== 'pecas') go('pecas'); else render(); return }
+  if (d.modo) { S.f[S.peca].modo = d.modo; save(); render(); return }
+  if (d.edge) { const v = S.f.laje; v[d.edge] = v[d.edge] === 'e' ? 'a' : 'e'; save(); const bb = b; bb.classList.toggle('e'); bb.textContent = v[d.edge] === 'e' ? 'Engastada' : 'Apoiada'; resultPeca(); return }
+  if (d.reset) { S.f[S.peca] = Object.assign({}, DEF[S.peca]); save(); render(); toast('Valores de exemplo'); return }
+  if (d.tab) { S.tab = d.tab; save(); document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === d.tab)); renderTab(); return }
+  if (d.sug && lastRes && lastRes.sug) { const s = lastRes.sug, v = S.f[S.peca]; if (s.campo === 'h') v.h = s.valor; else { v.b = s.b; v.h = s.valor } save(); render(); toast('Sugestão aplicada'); return }
+  if (d.salvar && lastRes && !lastRes.bad) { S.salvos.push({ id: Date.now() + '' + Math.random().toString(36).slice(2, 6), tipo: S.peca, nome: S.f[S.peca].nome || S.peca, obra: S.obraNome || 'Minha obra', inp: lastRes.inp, form: Object.assign({}, S.f[S.peca]), t: Date.now() }); save(); toast('Salvo na lista'); return }
+  if (d.calcobra) { calcObra(); return }
+  if (d.demo) { S.f.obra = Object.assign({}, DEF.obra, { nome: 'Exemplo 8 × 6 m' }); save(); render(); calcObra(); return }
+  if (d.o3d) { const el = $('o3d'); el.innerHTML = '<div class="v3d" id="v3do"></div><div class="legend3d"><span><i style="background:#ff8a3d"></i>Cintas</span><span><i style="background:#c07a4a"></i>Baldrames</span><span><i style="background:#8d969b"></i>Pilares e sapatas</span><span><i style="background:#d8dcd8"></i>Laje</span></div>'; open3DObra(); return }
+  if (d.od) { const { r, tipo } = obraDetalhe(d.od); lastRes = r; lastTipo = tipo; $('odet').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(d.od)}</h3><button class="btn sm" data-odclose="1">Fechar</button></div>${stHTML(r.status)}<div class="seg">${[['resumo', 'Resumo'], ['desenho', 'Desenhos'], ['3d', '3D'], ['verif', 'Verificações'], ['memo', 'Memória']].map(([k, l]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</div><div id="tabc"></div></div>`; renderTab(); $('odet').scrollIntoView(); return }
+  if (d.odclose) { if (view3) { view3.stop(); view3 = null } $('odet').innerHTML = ''; return }
+  if (d.oreset) { delete S.f.obra.malha; save(); calcObra(); return }
+  if (d.salvaobra && obraRes) { S.salvos.push({ id: Date.now() + '' + Math.random().toString(36).slice(2, 6), tipo: 'obra', nome: S.f.obra.nome || 'Obra', obra: S.f.obra.nome || 'Obra', inp: obraRes.inp, form: Object.assign({}, S.f.obra), t: Date.now() }); save(); toast('Obra salva na lista'); return }
+  if (d.del) { S.salvos = S.salvos.filter(s => s.id !== d.del); save(); render(); toast('Excluído'); return }
+  if (d.abrir) { const s = S.salvos.find(x => x.id === d.abrir); if (s) { S.peca = s.tipo; S.f[s.tipo] = Object.assign({}, DEF[s.tipo], s.form); save(); go('pecas') } return }
+  if (d.abrirobra) { const s = S.salvos.find(x => x.id === d.abrirobra); if (s) { S.f.obra = Object.assign({}, DEF.obra, s.form); save(); go('obra'); calcObra() } return }
+  if (d.lobra !== undefined) { S.listaObra = d.lobra; save(); render(); return }
+  if (d.copylista) { copy(listaTexto(), 'Lista copiada'); return }
+  if (d.copymemo && lastRes) { copy([`${lastTipo.toUpperCase()} — ${ST[lastRes.status][1]}`, ...lastRes.memo.filter(Boolean), '', ...lastRes.checks.map(c => `[${ST[c.st][1]}] ${c.t}`)].join('\n'), 'Memorial copiado'); return }
+  if (d.print) { try { window.print() } catch (x) { toast('Use o menu do navegador para imprimir') } return }
+  if (d.mt) { S.maisTab = d.mt; render(); return }
+  if (d.backup) { copy(JSON.stringify({ apex: M.VERSION, f: S.f, cfg: S.cfg, prec: S.prec, salvos: S.salvos }), 'Cópia copiada. Guarde em um lugar seguro.'); return }
+  if (d.import) { try { const o = JSON.parse($('imp').value); if (!o.apex) throw 0; Object.assign(S, { f: o.f || S.f, cfg: o.cfg || S.cfg, prec: o.prec || S.prec, salvos: o.salvos || [] }); save(); toast('Restaurado'); render() } catch (x) { toast('Texto inválido') } return }
+  if (d.wipe) { if (b.dataset.armed) { localStorage.removeItem('apex7'); location.reload(); return } b.dataset.armed = 1; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Apagar tudo' } }, 4000); return }
+});
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && v !== S.view) go(v, false) });
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }) } catch (e) { }
+const h0 = location.hash.slice(1); if (VIEWS[h0]) S.view = h0;
+renderNav(); render();
+})();
