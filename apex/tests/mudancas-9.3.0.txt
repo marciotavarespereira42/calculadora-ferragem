@@ -1,0 +1,23 @@
+APEX — motor 9.3.0 (alterações em relação ao 9.2.0)
+
+Regressão: os 27 casos anteriores continuam IDÊNTICOS (rodado antes de regravar).
+Nenhum resultado de cálculo antigo mudou. O snapshot foi regravado só para incluir 6 casos novos.
+
+Novidades no motor
+1. Obra com paredes por faixa (p.bx): cada faixa em y tem as suas paredes em x.
+   - Encontro em T (parede que chega numa viga sem continuar do outro lado):
+     a viga recebe a reação como carga concentrada se o vão entre pilares continua ≤ vão máximo
+     e a viga passa em todas as verificações; senão o app cria pilar + sapata no encontro.
+   - O usuário pode forçar pilar num encontro (p.fix).
+   - Cargas da laje nas vigas agora podem ser por trecho (pórtico e viga aceitam cargas parciais "ws"/"wSeg").
+     Em malha regular as cargas são uniformes como antes (resultado idêntico).
+2. Coberturas (p.cob), valores de referência NBR 6120:2019:
+   man (laje de forro/sem cobertura extra), imp (impermeabilizada, +1,1 kN/m²),
+   emb (telhado embutido sobre laje, +0,5), colL (telhado colonial sobre laje, +1,2),
+   col (telhado colonial sem laje, 1,35 nas cintas), fib (fibrocimento sem laje, 0,55).
+3. Caixa d'água (p.caixa = { L, laje }): peso = 10 N/L + 0,5 kN, espalhado no painel escolhido.
+4. Laje com bitola escolhida (p.phiSel) e funções E.lajeOpcoes / E.sapataOpcoes
+   (armaduras prontas, cada opção recalculada inteira pelo motor).
+
+Casos novos no snapshot: obra por faixa, telhado colonial sem laje, laje impermeabilizada + caixa 1000 L,
+laje Ø 8 escolhida, armaduras prontas da laje e da sapata.

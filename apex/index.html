@@ -116,6 +116,14 @@ svg.dg{width:100%;height:auto;display:block}
 .bar3 button{pointer-events:auto;min-height:44px;padding:8px 14px;border-radius:10px;border:0;font-weight:700;font-size:16px;background:#ffffffee;color:#15191c;box-shadow:0 2px 8px #0006;cursor:pointer}
 .bar3 button:first-child{background:var(--acc)}
 .labs3{position:absolute;inset:0;pointer-events:none}
+.dim3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dim3 span{position:absolute;transform:translate(-50%,-50%);background:#fffffff0;color:#1c2430;font-weight:700;font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid #1c243055;white-space:nowrap;font-variant-numeric:tabular-nums}
+.aps{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:light-dark(#f3f5f7,#20262a);font-size:13px}
+.aps b{display:block;margin-bottom:4px}
+.aps p{margin:4px 0;display:flex;gap:8px}
+.aps i{font-style:normal;color:#2f6bff;flex:0 0 auto}
+.aps .apil i{color:var(--ink)}
+.vaos h6{margin:10px 0 4px;font-size:13px;color:var(--mut)}
 .labs3 span{position:absolute;transform:translate(-50%,-50%);background:#15191cdd;color:#fff;font-weight:800;font-size:15px;padding:4px 8px;border-radius:8px;border:1px solid #ffffff55;white-space:nowrap;font-variant-numeric:tabular-nums}
 .labs3 span.hot{background:#2f6bff;border-color:#fff;font-size:17px}
 .pan3{margin-top:8px;background:var(--card);color:var(--ink);border:2px solid #2f6bff;border-radius:12px;padding:10px 12px;display:grid;gap:8px;font-size:15px}
@@ -220,6 +228,22 @@ body.pm #printdoc{display:block;padding:12px;max-width:820px;margin:0 auto}
 .lock{display:flex;flex-direction:column;gap:6px;border:2px dashed var(--fail);border-radius:12px;padding:12px;margin:10px 0;background:var(--failb)}.lock b{color:var(--fail)}.lock .btn{align-self:flex-start}
 .exnote{font-size:13px;color:var(--mut);margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--outb)}.tagr{background:var(--failb);color:var(--fail)}
 @media print{.diag,.sugs,.lock{display:none}}
+.pdoc{color-scheme:light;font-size:12px}
+.pdoc h3{font-size:14px;margin:10px 0 4px}
+.folha{border:1.5px solid #111;padding:10px;margin:0 0 14px;display:flex;flex-direction:column;gap:6px;background:#fff}
+.pgrid{display:grid;grid-template-columns:1fr;gap:10px}
+.pfr{display:flex;flex-wrap:wrap;gap:8px}.pfr>.fig{flex:1 1 200px}
+.pdoc .fig{margin:0;border:1px solid #ddd;padding:6px;border-radius:4px;background:#fff}
+.pdoc .fig h4{margin:0 0 4px;font-size:12px}
+.pnotas{font-size:11px}.pnotas ol{margin:4px 0;padding-left:18px}
+.qf{font-size:11px}.qf th,.qf td{padding:3px 5px}.qf thead th{background:#f0f0f0}.qf .n{text-align:right;white-space:nowrap}
+.carimbo{width:100%;border-collapse:collapse;margin-top:auto;font-size:11px}
+.carimbo td{border:1.5px solid #111;padding:3px 6px;vertical-align:top}
+.carimbo small{display:block;font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.04em}
+.carimbo .cb-t{width:34%;border-left:6px solid #ff6a13}.carimbo .cb-t b{display:block;font-size:14px}.carimbo .cb-n{font-size:9.5px;color:#333}
+@media (min-width:700px){.pgrid{grid-template-columns:1.35fr 1fr}}
+@media print{body.ppr .mdoc{font-size:10px}.folha{break-after:page;break-inside:auto;margin:0;min-height:186mm;box-sizing:border-box;border-width:1px}.folha.longa{min-height:0}.carimbo{break-inside:avoid}.folha:last-child{break-after:auto}.pgrid{grid-template-columns:1.35fr 1fr}.qf tr{break-inside:avoid}.qf thead{display:table-header-group}.pdoc .fig svg{max-height:88mm}.pfr>.fig svg{max-height:58mm}.pdoc .fig.pla svg{max-height:160mm}.pside .mt th,.pside .mt td{padding:2px 4px}.pdoc h3{margin:4px 0 3px;font-size:12px}.folha{padding:6px;gap:4px}}
+
 .eqh{margin:12px 0 6px;font-size:15px}.eqtag{display:inline-block;font-style:normal;font-size:11px;font-weight:700;margin:4px 4px 0 0;padding:1px 7px;border-radius:99px;background:#2f6bff1f;color:#2f6bff}.eqcmp{margin-top:12px;border-top:1px solid var(--line,#ddd);padding-top:8px}.eqcmp table{width:100%;font-size:13px;margin:6px 0}.eqcmp td,.eqcmp th{padding:4px}.afw{grid-column:1/-1;font-size:12px;color:var(--fail);margin:2px 0 0;font-weight:600}
 </style>
 </head>

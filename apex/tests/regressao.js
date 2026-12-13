@@ -38,6 +38,12 @@ const CASOS = {
   'obra salão 10 × 8 m (ancoragem nos pilares)': () => M.obra(obra({ tipologia: 'salao', X: 10, Y: 8, vaoMax: 6, uso: 'salao' })),
   'obra casa sem o pilar central': () => M.obra(obra({ rem: ['1,1'] })),
   'obra com sondagem (σ = 150)': () => M.obra(obra({ sigma: 150 })),
+  'obra com paredes por faixa (lado assimétrico)': () => M.obra(obra({ Y: 7, bx: [[0, 3.2, 5.6, 8], [0, 4.2, 8]], uso: 'res' })),
+  'obra telhado colonial sem laje': () => M.obra(obra({ uso: 'cob', cob: 'col' })),
+  "obra laje impermeabilizada + caixa d'água 1000 L": () => M.obra(obra({ uso: 'cob', cob: 'imp', caixa: { L: 1000 } })),
+  'laje com bitola escolhida (Ø 8)': () => M.laje({ lx: 4, ly: 5, h: 10, bord: ['a', 'a', 'a', 'a'], g: 1, gExtra: 0, uso: 'res', fck: 25, caa: 2, phiSel: 8 }),
+  'armaduras prontas da laje 4 × 5': () => M.lajeOpcoes({ lx: 4, ly: 5, h: 10, bord: ['a', 'e', 'a', 'a'], g: 1, gExtra: 0, uso: 'res', fck: 25, caa: 2 }),
+  'armaduras prontas da sapata': () => M.sapataOpcoes({ a0: 19, b0: 30, Nk: 250, Mk: 0, sigma: 150, Df: 1, phiPilar: 10, fck: 25, caa: 2 }),
   'testes internos do motor': () => M.testes(),
   'benchmarks normativos': () => M.benchmarks()
 };
