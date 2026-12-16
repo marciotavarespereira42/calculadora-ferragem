@@ -1,0 +1,22 @@
+APEX 9.5.0 — mudanças
+
+1. Tipo de solo sem sondagem (obra e sapata): "Como é o terreno?"
+   Não sei = 100 kPa (como antes) · Mole = 50 · Aterro = 50 (descer até o terreno natural) · Médio = 100 · Firme = 150.
+   Sempre fica "pendente" (estimativa). Valores adotados, conservadores (abaixo da antiga tabela de pressões
+   básicas da NBR 6122:1996): A CONFIRMAR POR ENGENHEIRO. Com "Não sei", o resultado é idêntico ao da 9.4.0.
+
+2. Casa em L (planta por cômodos): uma linha pode ser mais curta e encostar à esquerda ou à direita
+   (precisa encostar ao menos 1 m na linha vizinha).
+   Motor: faixas podem começar depois de 0 e terminar antes de X; nós de canto do L sempre com pilar;
+   borda de laje que encosta só em parte da laje vizinha = apoiada (a favor da segurança) + aviso de
+   armadura negativa construtiva; beiral em todas as bordas de fora; laje em balanço só na borda mais externa,
+   com o comprimento real; fôrma da laje pela área real.
+   Casas retangulares: resultados idênticos (regressão 37/37 antes de gravar os casos novos).
+
+3. Aviso "Antes de construir" no resultado da obra e nota na prancha: estudo de apoio, exige conferência
+   e ART/RRT de profissional habilitado; fundação sem sondagem = estimativa.
+
+4. Visual: nome do cômodo diminui para caber (banheiro estreito); 3D com a frente virada para a câmera e
+   sem espelhamento (antes o modelo aparecia espelhado, com a frente atrás).
+
+Regressão: 41 casos (4 novos: duas casas em L, sapata com solo mole e com solo firme).

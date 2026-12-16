@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.4.0';
+E.VERSION = '9.5.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -803,9 +803,9 @@ E.sapata = function (p) {
   const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
   const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? Math.max(caa.solo, 3);
   fckCheck(C, p.fck);
-  const semSond = !(p.sigma > 0);
-  const sig = semSond ? 100 : p.sigma;
-  if (semSond) C('Solo', 'Sem sondagem: usada tensão de 100 kPa só como estimativa. O resultado depende de sondagem SPT e de engenheiro geotécnico (NBR 6122).', 'pend');
+  const semSond = !(p.sigma > 0), est = semSond && p.sigmaEst > 0;
+  const sig = semSond ? (est ? p.sigmaEst : 100) : p.sigma;
+  if (semSond) C('Solo', est ? `Sem sondagem: usada tensão de ${sig} kPa pelo tipo de solo informado (${p.soloNome || 'estimado'}), só como estimativa. O resultado depende de sondagem SPT e de engenheiro geotécnico (NBR 6122).` : 'Sem sondagem: usada tensão de 100 kPa só como estimativa. O resultado depende de sondagem SPT e de engenheiro geotécnico (NBR 6122).', 'pend');
   else C('Solo', `Tensão admissível informada: ${sig} kPa (da sondagem)`, 'ok');
   const a0 = p.a0 / 100, b0 = p.b0 / 100, Mk = Math.abs(p.Mk || 0), Df = p.Df || 1.0;
   let A = 0.6, B = 0.6, hS = 0.25, it = 0, N = p.Nk, sm = 0, smax = 0, e = 0;
@@ -897,7 +897,10 @@ E.obra = function (p, _depth = 0) {
   let bx = null;
   if (Array.isArray(p.bx) && p.bx.length === ny) {
     const Xt = gx[gx.length - 1];
-    const ok = p.bx.every(a => Array.isArray(a) && a.length >= 2 && Math.abs(a[0]) < 1e-6 && Math.abs(a[a.length - 1] - Xt) < 1e-3 && a.every((v, i) => !i || v > a[i - 1] + 0.3));
+    // casa em L: cada faixa pode começar depois de 0 e terminar antes de X, desde que encoste ao menos 1 m na vizinha
+    const ok = p.bx.every(a => Array.isArray(a) && a.length >= 2 && a[0] > -1e-6 && a[a.length - 1] < Xt + 1e-3 && a.every((v, i) => !i || v > a[i - 1] + 0.3))
+      && Math.abs(Math.min(...p.bx.map(a => a[0]))) < 1e-6 && Math.abs(Math.max(...p.bx.map(a => a[a.length - 1])) - Xt) < 1e-3
+      && p.bx.every((a, j) => !j || Math.min(a[a.length - 1], p.bx[j - 1][p.bx[j - 1].length - 1]) - Math.max(a[0], p.bx[j - 1][0]) >= 1 - 1e-6);
     if (ok) {
       const t = p.bx.map(a => a.map(v => +(+v).toFixed(3))), u = [];
       t.flat().sort((a, b) => a - b).forEach(v => { if (!u.length || v - u[u.length - 1] > 1e-3) u.push(v) });
@@ -909,8 +912,11 @@ E.obra = function (p, _depth = 0) {
   const seg = (i, j) => !bx || near(bx[j], gx[i]);
   const up = (i, k) => k < ny && seg(i, k), dn = (i, k) => k > 0 && seg(i, k - 1);
   const active = (i, k) => up(i, k) || dn(i, k);
-  const passX = (i, k) => i > 0 && i < nx, passY = (i, k) => up(i, k) && dn(i, k);
-  const isT = (i, k) => !!bx && k > 0 && k < ny && active(i, k) && !passY(i, k);
+  const xs0 = j => bx ? bx[j][0] : gx[0], xs1 = j => bx ? bx[j][bx[j].length - 1] : gx[nx];
+  const isL = !!bx && bx.some((a, j) => Math.abs(xs0(j)) > 1e-6 || Math.abs(xs1(j) - gx[nx]) > 1e-3);
+  // a viga em x passa pelo nó se há nó ativo dos dois lados na mesma fila (na casa retangular: 0 < i < nx)
+  const passX = (i, k) => isL ? [...Array(i).keys()].some(a => active(a, k)) && [...Array(nx - i).keys()].some(a => active(i + 1 + a, k)) : i > 0 && i < nx, passY = (i, k) => up(i, k) && dn(i, k);
+  const isT = (i, k) => !!bx && k > 0 && k < ny && active(i, k) && !passY(i, k) && passX(i, k);
   const tip = E.TIPOLOGIAS.find(t => t.id === p.tipologia) || E.TIPOLOGIAS[0];
   if (!p.rem && tip.semInternos) { p = { ...p, rem: [] }; for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) p.rem.push(i + ',' + j) }
   const corner = (i, j) => (i === 0 || i === nx) && (j === 0 || j === ny);
@@ -935,7 +941,16 @@ E.obra = function (p, _depth = 0) {
   }
   const noPil = k => rem.has(k) || tBeam.has(k);
   const has = (i, j) => active(i, j) && !noPil(i + ',' + j);
-  R.grid = { nx, ny, gx, gy, bx, rem: [...rem], fix: [...fixU], tBeam: [...tBeam], tnos, sx: gx[1] - gx[0], sy: gy[1] - gy[0] };
+  // bordas de fora: lado 0 frente (y = 0), 1 direita, 2 fundos, 3 esquerda; a = início, b = fim ao longo da borda, at = posição
+  const cover = (j, a, b) => j >= 0 && j < ny && xs0(j) <= a + 1e-6 && xs1(j) >= b - 1e-6;
+  const ext = [];
+  for (let j = 0; j < ny; j++) {
+    const a = xs0(j), b = xs1(j);
+    [[j - 1, 0, gy[j]], [j + 1, 2, gy[j + 1]]].forEach(([o, lado, at]) => { if (o < 0 || o >= ny) { ext.push({ lado, a, b, at }); return } const oa = xs0(o), ob = xs1(o); if (oa > a + 1e-6) ext.push({ lado, a, b: Math.min(oa, b), at }); if (ob < b - 1e-6) ext.push({ lado, a: Math.max(ob, a), b, at }) });
+    [[3, a], [1, b]].forEach(([lado, at]) => { const l = ext.find(e => e.lado === lado && Math.abs(e.at - at) < 1e-6 && Math.abs(e.b - gy[j]) < 1e-6); if (l) l.b = gy[j + 1]; else ext.push({ lado, a: gy[j], b: gy[j + 1], at }) });
+  }
+  const canto = []; for (let k = 0; k <= ny; k++) for (let i = 0; i <= nx; i++) if (active(i, k) && !passX(i, k) && !passY(i, k)) canto.push(i + ',' + k);
+  R.grid = { nx, ny, gx, gy, bx, rem: [...rem], fix: [...fixU], tBeam: [...tBeam], tnos, sx: gx[1] - gx[0], sy: gy[1] - gy[0], ext, canto, emL: isL };
   // viga principal em cada nó sem pilar: a que passa pelo nó (não termina nele) e tem o menor vão livre
   const princ = {};
   [...rem, ...tBeam].forEach(k => {
@@ -950,7 +965,7 @@ E.obra = function (p, _depth = 0) {
   R.cob = cob; R.semLaje = semLaje;
   // lajes: um painel por trecho de cada faixa
   const lajes = [];
-  for (let j = 0; j < ny; j++) { const xs = bx ? bx[j] : gx; for (let a = 0; a < xs.length - 1; a++) { const i0 = gx.findIndex(v => Math.abs(v - xs[a]) < 1e-3), i1 = gx.findIndex(v => Math.abs(v - xs[a + 1]) < 1e-3); lajes.push({ i: i0, i0, i1, j, lx: xs[a + 1] - xs[a], ly: gy[j + 1] - gy[j], bord: [j > 0 ? 'e' : 'a', a < xs.length - 2 ? 'e' : 'a', j < ny - 1 ? 'e' : 'a', a > 0 ? 'e' : 'a'], gC: 0 }) } }
+  for (let j = 0; j < ny; j++) { const xs = bx ? bx[j] : gx; for (let a = 0; a < xs.length - 1; a++) { const i0 = gx.findIndex(v => Math.abs(v - xs[a]) < 1e-3), i1 = gx.findIndex(v => Math.abs(v - xs[a + 1]) < 1e-3); lajes.push({ i: i0, i0, i1, j, lx: xs[a + 1] - xs[a], ly: gy[j + 1] - gy[j], bord: [j > 0 && cover(j - 1, xs[a], xs[a + 1]) ? 'e' : 'a', a < xs.length - 2 ? 'e' : 'a', j < ny - 1 && cover(j + 1, xs[a], xs[a + 1]) ? 'e' : 'a', a > 0 ? 'e' : 'a'], gC: 0, parcial: !!isL && ((j > 0 && !cover(j - 1, xs[a], xs[a + 1]) && Math.min(xs1(j - 1), xs[a + 1]) > Math.max(xs0(j - 1), xs[a]) + 1e-6) || (j < ny - 1 && !cover(j + 1, xs[a], xs[a + 1]) && Math.min(xs1(j + 1), xs[a + 1]) > Math.max(xs0(j + 1), xs[a]) + 1e-6)) }) } }
   const cxL = p.caixa && p.caixa.L > 0 ? +p.caixa.L : 0, cxW = E.caixaPeso(cxL);
   if (cxL) {
     const X = gx[nx], Y = gy[ny];
@@ -976,14 +991,15 @@ E.obra = function (p, _depth = 0) {
   const fm = v => v.toFixed(2).replace('.', ','), LADO = ['frente', 'lado direito', 'fundos', 'lado esquerdo'];
   const telhado = !!(cob && ['colL', 'col', 'fib'].includes(cob.id));
   const bals = (Array.isArray(p.balancos) ? p.balancos : []).filter(o => o && [0, 1, 2, 3].includes(+o.lado) && +o.b > 0).map(o => {
-    const lado = +o.lado, b = Math.min(+o.b, 3), Lc = lado % 2 ? gy[ny] : gx[nx];
+    const lado = +o.lado, b = Math.min(+o.b, 3), seg = ext.filter(e => e.lado === lado), out = seg.filter(e => lado === 0 ? e.at < 1e-6 : lado === 2 ? e.at > gy[ny] - 1e-6 : lado === 3 ? e.at < 1e-6 : e.at > gx[nx] - 1e-3);
+    const Lc = !isL ? (lado % 2 ? gy[ny] : gx[nx]) : out.reduce((s, e) => s + e.b - e.a, 0);
     if (o.tipo === 'beiral' && telhado) {
       const qb = uso.q, eg = gCob * b, eq = qb * b;
-      return { lado, b, Lc, tipo: 'beiral', nome: `Beiral ${LADO[lado]}`, eg, eq, res: { tipo: 'beiral', status: 'ok', inp: { b, Lc }, pieces: [], conc: 0, forma: 0,
+      return { lado, b, Lc: seg.reduce((s, e) => s + e.b - e.a, 0), seg, tipo: 'beiral', nome: `Beiral ${LADO[lado]}`, eg, eq, res: { tipo: 'beiral', status: 'ok', inp: { b, Lc }, pieces: [], conc: 0, forma: 0,
         checks: [{ g: 'Cargas', t: `Beiral de ${fm(b)} m (${LADO[lado]}): telhado ${fm(gCob)} kN/m² × ${fm(b)} m = ${fm(eg)} kN/m permanente e ${fm(qb)} × ${fm(b)} = ${fm(eq)} kN/m de manutenção somados à cinta da borda`, st: 'ok' }],
         memo: [`O beiral é a aba do telhado (${cob.nome}) que sai ${fm(b)} m para fora da parede. O madeiramento leva esse peso até a cinta da borda, que foi calculada com ele.`, 'A estrutura do beiral (caibros, terças em balanço) e a ancoragem contra o vento são do projeto do telhado.'] } };
     }
-    if (semLaje) return { lado, b, Lc, tipo: 'laje', nome: `Balanço ${LADO[lado]}`, eg: 0, eq: 0, res: { tipo: 'laje', status: 'fail', inp: { b, Lc }, pieces: [], conc: 0, forma: 0, memo: [], checks: [{ g: 'Detalhamento', t: `Laje em balanço de ${fm(b)} m (${LADO[lado]}) sem laje de concreto do lado de dentro: as barras de cima do balanço não têm onde ancorar`, st: 'fail' }] } };
+    if (semLaje) return { lado, b, Lc, seg: out, tipo: 'laje', nome: `Balanço ${LADO[lado]}`, eg: 0, eq: 0, res: { tipo: 'laje', status: 'fail', inp: { b, Lc }, pieces: [], conc: 0, forma: 0, memo: [], checks: [{ g: 'Detalhamento', t: `Laje em balanço de ${fm(b)} m (${LADO[lado]}) sem laje de concreto do lado de dentro: as barras de cima do balanço não têm onde ancorar`, st: 'fail' }] } };
     // laje em balanço engastada na laje de dentro (barras de cima ancoradas nela); a cinta da borda recebe a carga vertical
     const piso = uso.id !== 'cob', qv = piso ? Math.max(uso.q, 2.5) : uso.q, ponta = piso ? Math.max(0, +o.ponta || 0) : 0;
     const Hgc = piso ? 1.0 * 1.1 / b : 0;   // guarda-corpo: 1,0 kN/m horizontal a 1,1 m, levado como força equivalente na ponta (mesmo momento no engaste)
@@ -994,7 +1010,7 @@ E.obra = function (p, _depth = 0) {
     r.memo.push('As barras de cima do balanço passam por cima da cinta e entram na laje de dentro (o comprimento da lista de ferro já inclui isso): concrete balanço, cinta e laje juntos. A torção na cinta é de compatibilidade e pode ser desprezada (NBR 6118, 17.5.1.2) porque a laje de dentro é contínua com o balanço.');
     if (hb > hL) r.memo.push(`O balanço precisou de ${hb} cm, mais que os ${hL} cm da laje de dentro: engrosse a laje de dentro na faixa junto ao balanço ou faça o balanço rebaixado.`);
     const eg = (25 * hb / 100 + p.revest + gCob) * b + ponta, eq = qv * b;
-    return { lado, b, Lc, h: hb, tipo: 'laje', piso, nome: `Balanço ${LADO[lado]}`, eg, eq, res: r };
+    return { lado, b, Lc, seg: out, h: hb, tipo: 'laje', piso, nome: `Balanço ${LADO[lado]}`, eg, eq, res: r };
   });
   R.balancos = bals;
   const qL = uso.q, bV = 14;
@@ -1014,7 +1030,7 @@ E.obra = function (p, _depth = 0) {
       if (same) { g.push(cells[0].g); q.push(cells[0].q) } else { g.push(0); q.push(0); cells.forEach(c => segs.push({ ...c, span: s })) }
     }
     nodes.forEach(([i, j]) => { const kk = i + ',' + j; sup.push(has(i, j) ? 'a' : (princ[kk] === 'x' ? 'l' : 'a')) });
-    return { dirX: true, k, j0: 0, id: 'x' + k, nodes, spans, g, q, segs, sup, pos, at: gy[k], from: 0, to: gx[nx] };
+    return { dirX: true, k, j0: 0, id: 'x' + k, nodes, spans, g, q, segs, sup, pos, at: gy[k], from: isL ? pos[0] : 0, to: isL ? pos[pos.length - 1] : gx[nx] };
   };
   const yRuns = slab => {
     const out = [];
@@ -1035,7 +1051,10 @@ E.obra = function (p, _depth = 0) {
   const crossLine = (lines, L, i, j) => L.dirX ? lines.find(o => !o.dirX && o.k === i && o.j0 < j && j < o.j1) : lines.find(o => o.dirX && o.k === j);
   const solveSet = (slab, wallG, hStart) => {
     const lines = []; for (let j = 0; j <= ny; j++) lines.push(xLine(j, slab)); lines.push(...yRuns(slab));
-    if (slab) bals.forEach(B => lines.forEach(L => { const on = B.lado === 0 ? L.dirX && L.k === 0 : B.lado === 2 ? L.dirX && L.k === ny : B.lado === 1 ? !L.dirX && L.k === nx : !L.dirX && L.k === 0; if (on) L.spans.forEach((_, s) => { L.g[s] += B.eg; L.q[s] += B.eq }) }));
+    // beiral em toda borda de fora virada para o lado escolhido; laje em balanço só na borda mais externa daquele lado
+    const fora = (L, s) => { if (L.dirX) { const ia = L.nodes[s][0], ib = L.nodes[s + 1][0]; let up = false, dn = false; for (let i = ia; i < ib; i++) { if (!(L.k < ny && lajeAt(i, L.k))) up = true; if (!(L.k > 0 && lajeAt(i, L.k - 1))) dn = true } return [dn ? 0 : -1, up ? 2 : -1] } const jj = L.j0 + s; return [lajeBeg(L.k, jj) ? -1 : 1, lajeEnd(L.k, jj) ? -1 : 3] };
+    const ponta = (L, lado) => lado === 0 ? L.dirX && L.k === 0 : lado === 2 ? L.dirX && L.k === ny : lado === 1 ? !L.dirX && L.k === nx : !L.dirX && L.k === 0;
+    if (slab) bals.forEach(B => lines.forEach(L => L.spans.forEach((_, s) => { if (!fora(L, s).includes(B.lado) || (B.tipo === 'laje' && !ponta(L, B.lado))) return; L.g[s] += B.eg; L.q[s] += B.eq })));
     const hs = lines.map(() => hStart), bs = lines.map(() => bV), bAp = lines.map(L => L.dirX ? 14 : 30); let res, P = {};
     for (let tries = 0; tries < 26; tries++) {
       for (let it = 0; it < 4; it++) {
@@ -1094,7 +1113,7 @@ E.obra = function (p, _depth = 0) {
     const N = P.Nk + 25 * (P.res.conc || 0.15) + P.Nbald;
     const kp = 'p:' + P.i + ',' + P.j, ks = 's:' + P.i + ',' + P.j; P.key = kp; P.keyS = ks;
     if (arm[kp]) { const rr = E.pilar({ b: P.b, h: P.h, le: p.pd, Nk: P.Nk, fck: p.fck, caa: p.caa, modo: 'ver', ver: arm[kp] }); if (!rr.err || rr.checks.length) { P.res = rr; P.res.manual = true } }
-    P.sap = E.sapata({ a0: P.b, b0: P.h, Nk: N, Mk: 0, sigma: p.sigma, Df: p.Df, phiPilar: P.res.arm ? P.res.arm.phi : 10, fck: p.fck, caa: p.caa, arm: arm[ks] });
+    P.sap = E.sapata({ a0: P.b, b0: P.h, Nk: N, Mk: 0, sigma: p.sigma, sigmaEst: p.sigmaEst, soloNome: p.soloNome, Df: p.Df, phiPilar: P.res.arm ? P.res.arm.phi : 10, fck: p.fck, caa: p.caa, arm: arm[ks] });
     if (arm[ks]) P.sap.manual = true;
     P.Nf = N;
   });
@@ -1109,13 +1128,15 @@ E.obra = function (p, _depth = 0) {
   bals.forEach(B => (B.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${B.nome} · ${q.nm}` })));
   R.pieces = pcs;
   R.conc = lajes.reduce((s, L) => s + L.lx * L.ly * hL / 100, 0) + [...cintas, ...balds].reduce((s, v) => s + (v.res.conc || 0), 0) + pil.reduce((s, P) => s + (P.res.conc || 0) + P.sap.conc, 0);
-  R.forma = (semLaje ? 0 : p.X * p.Y) + [...cintas, ...balds].reduce((s, v) => s + (v.res.forma || 0), 0) + pil.reduce((s, P) => s + (P.res.forma || 0) + P.sap.forma, 0);
+  R.forma = (semLaje ? 0 : isL ? lajes.reduce((s, L) => s + L.lx * L.ly, 0) : p.X * p.Y) + [...cintas, ...balds].reduce((s, v) => s + (v.res.forma || 0), 0) + pil.reduce((s, P) => s + (P.res.forma || 0) + P.sap.forma, 0);
   R.magro = pil.reduce((s, P) => s + P.sap.magro, 0);
   bals.forEach(B => { if (B.tipo === 'laje' && B.h) { R.conc += B.b * B.Lc * B.h / 100; R.forma += B.b * B.Lc } });
   R.tipologia = tip;
+  R.area = isL ? lajes.reduce((s, L) => s + L.lx * L.ly, 0) : gx[nx] * gy[ny];
   R.vaoLivreMax = Math.max(...cintas.map(v => { let mx = 0, run = 0; v.def.sup.forEach((t, s) => { if (s > 0) run += v.def.spans[s - 1]; if (t === 'a' || s === v.def.sup.length - 1) { mx = Math.max(mx, run); run = 0 } }); return mx }));
   R.avisos = [];
   if (R.vaoLivreMax > tip.lim + 1e-9) { R.avisos.push({ st: 'out', t: `Vão livre de ${R.vaoLivreMax.toFixed(2)} m passa do limite de ${tip.lim.toFixed(1)} m para “${tip.nome}”. Acima disso pede viga protendida, metálica ou projeto específico.` }); if (R.status !== 'fail') R.status = 'out' }
+  if (isL) R.avisos.push({ st: 'ok', t: `Casa em L: ${R.area.toFixed(2).replace('.', ',')} m² de laje. Onde uma laje encosta só em parte da laje vizinha, a borda foi calculada como apoiada (sem engaste), que dá mais ferro embaixo e é a favor da segurança${lajes.some(L => L.parcial) ? '; ponha ali uma armadura negativa de ligação (construtiva) por cima, para não fissurar' : ''}.` });
   if (tip.id === 'gourmet') R.avisos.push({ st: 'pend', t: 'Churrasqueira, forno e coifa pesam muito num ponto só: confira a viga e a laje embaixo deles em “Calcular uma peça”, com carga concentrada.' });
   if (!E.fckOk(p.fck)) { R.avisos.push({ st: 'out', t: `C${p.fck} fora do Grupo I (C20 a C50).` }); R.status = 'out' }
   // explicação de cada nó em T (apoio em viga × pilar novo)

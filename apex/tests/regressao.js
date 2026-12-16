@@ -48,6 +48,10 @@ const CASOS = {
   'obra com marquise de 1,20 m na frente': () => M.obra(obra({ balancos: [{ lado: 0, b: 1.2, tipo: 'laje' }] })),
   'obra com varanda de piso e mureta nos fundos': () => M.obra(obra({ uso: 'res', balancos: [{ lado: 2, b: 1.2, tipo: 'laje', ponta: 2 }] })),
   'obra sem laje com laje em balanço (bloqueada)': () => M.obra(obra({ cob: 'fib', balancos: [{ lado: 0, b: 1, tipo: 'laje' }] })),
+  'obra em L (fundos mais curta, à esquerda) com beiral': () => M.obra(obra({ X: 7.5, Y: 6.5, cob: 'colL', gx: [0, 3, 4, 4.5, 7.5], gy: [0, 3.5, 6.5], bx: [[0, 4, 7.5], [0, 3, 4.5]], balancos: [0, 1, 2, 3].map(l => ({ lado: l, b: 0.5, tipo: 'beiral' })) })),
+  'obra em L (fundos à direita) com varanda': () => M.obra(obra({ X: 7.5, Y: 6.5, uso: 'res', gx: [0, 3, 4, 6, 7.5], gy: [0, 3.5, 6.5], bx: [[0, 4, 7.5], [3, 6, 7.5]], balancos: [{ lado: 2, b: 1.2, tipo: 'laje', ponta: 1 }] })),
+  'sapata sem sondagem, solo mole (50 kPa estimado)': () => M.sapata(sapata({ sigma: 0, sigmaEst: 50, soloNome: 'Mole' })),
+  'sapata sem sondagem, solo firme (150 kPa estimado)': () => M.sapata(sapata({ sigma: 0, sigmaEst: 150, soloNome: 'Firme' })),
   'testes internos do motor': () => M.testes(),
   'benchmarks normativos': () => M.benchmarks()
 };
