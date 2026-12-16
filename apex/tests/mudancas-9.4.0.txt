@@ -1,0 +1,26 @@
+APEX — motor 9.4.0 (alterações em relação ao 9.3.0)
+
+Regressão antes de regravar: 32 dos 33 casos IDÊNTICOS.
+O único que mudou foi "laje em balanço" (correção de norma, abaixo).
+
+1. CORREÇÃO DE NORMA — laje em balanço (NBR 6118:2023, 13.2.4.1, tabela 13.2)
+   Lajes em balanço com h < 19 cm têm os esforços de cálculo multiplicados por γn = 1,95 − 0,05h.
+   O motor não aplicava. Agora aplica no momento do engaste e no cortante.
+   Caso de referência (h = 10 cm): γn = 1,45; Md 5,04 → 7,31 kN·m/m; negativo Ø 5 c/ 11 → Ø 6,3 c/ 12.
+   Vale para a peça "Laje em balanço" e para os balanços da obra. A favor da segurança.
+
+2. Obra com beiral e laje em balanço (p.balancos = [{ lado, b, tipo: 'beiral' | 'laje', ponta }])
+   lado: 0 frente (y = 0), 1 direita, 2 fundos, 3 esquerda.
+   - Beiral (só com telhado aparente: colonial sobre laje, colonial ou fibrocimento sem laje):
+     peso do telhado × largura do beiral + manutenção × largura, somados à cinta da borda.
+   - Laje em balanço (marquise na laje de cobertura; varanda/sacada na laje de piso):
+     calculada como laje em balanço engastada na laje de dentro (h ≥ 10 cm, cresce até passar).
+     Varanda: q = maior entre o uso da laje e 2,5 kN/m² (valor adotado); peso na ponta (mureta/guarda-corpo)
+     e 1,0 kN/m horizontal a 1,1 m (guarda-corpo) levado como força equivalente na ponta.
+     A cinta da borda recebe a carga vertical; torção de compatibilidade desprezada (17.5.1.2).
+     Sem laje de concreto do lado de dentro: bloqueada (não há onde ancorar).
+
+3. Planta por cômodos (no app): linhas da frente para os fundos, cômodos lado a lado.
+   O app converte em paredes por faixa (p.bx) — mesmo motor da 9.3.0, sem conta nova.
+
+Casos novos no snapshot: obra por cômodos com beiral, marquise, varanda com mureta, balanço sem laje (bloqueado).

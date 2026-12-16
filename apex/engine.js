@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.3.0';
+E.VERSION = '9.4.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -672,9 +672,10 @@ E.laje = function (p) {
   C('Detalhamento', `Espessura ${h} cm ≥ ${minH} cm (13.2.4.1${p.balanco ? ', balanço' : uso.id === 'cob' ? ', cobertura' : ', piso'})`, h >= minH ? 'ok' : 'fail');
   let res;
   if (p.balanco) {
-    const L = p.lx, Md = qd * L * L / 2 + 1.4 * (p.Pponta || 0) * L, Mqp = qqp * L * L / 2 + (p.Pponta || 0) * L;
+    // NBR 6118:2023, 13.2.4.1 (tabela 13.2): lajes em balanço com h < 19 cm têm os esforços de cálculo multiplicados por γn = 1,95 − 0,05h
+    const L = p.lx, gnB = h < 19 ? 1.95 - 0.05 * h : 1, Md = gnB * (qd * L * L / 2 + 1.4 * (p.Pponta || 0) * L), Mqp = qqp * L * L / 2 + (p.Pponta || 0) * L; R.gn = gnB;
     res = { mxMax: 0, myMax: 0, neg: [0, 0, 0, -Md / 1.4], wMax: 0, bal: true, Md, Mqp, L };
-    R.memo.push(`Balanço (faixa de 1 m): Md = pd·L²/2 + 1,4·P·L = ${Md.toFixed(2)} kN·m/m`);
+    R.memo.push(`Balanço (faixa de 1 m): Md = γn·(pd·L²/2 + 1,4·P·L) = ${gnB.toFixed(2)} × ${(Md / gnB).toFixed(2)} = ${Md.toFixed(2)} kN·m/m (γn = 1,95 − 0,05h para h < 19 cm, NBR 6118 13.2.4.1)`);
   } else {
     res = E.placa(p.lx, p.ly, p.bord, 1, D, 0.2);
     if (!res) { R.err = 'Não foi possível resolver a placa.'; R.status = 'fail'; return R }
@@ -716,7 +717,7 @@ E.laje = function (p) {
   arm.neg.forEach((a, e) => { if (a) C('ELU', `Negativo na borda ${['de baixo', 'da direita', 'de cima', 'da esquerda'][e]}${p.balanco ? ' (engaste do balanço)' : ''}: Ø ${fmtPhi(a.phi)} c/ ${a.s} cm (${a.Aef.toFixed(2)} ≥ ${a.Areq.toFixed(2)} cm²/m)`, okA(a) ? 'ok' : 'fail') });
   C('Detalhamento', `Espaçamento máximo da armadura principal: ${smax} cm (2h e 20 cm); bitola ≤ h/8 = ${(h * 10 / 8).toFixed(1)} mm`, 'ok');
   // cisalhamento (laje sem armadura transversal, 19.4.1)
-  const reac = p.balanco ? [{ r: 0 }, { r: 0 }, { r: 0 }, { r: qd * p.lx + 1.4 * (p.Pponta || 0) }] : E.charneiras(p.lx, p.ly, p.bord, qd);
+  const reac = p.balanco ? [{ r: 0 }, { r: 0 }, { r: 0 }, { r: (R.gn || 1) * (qd * p.lx + 1.4 * (p.Pponta || 0)) }] : E.charneiras(p.lx, p.ly, p.bord, qd);
   R.reac = p.balanco ? null : E.charneiras(p.lx, p.ly, p.bord, 1);
   const Vsd = Math.max(...reac.map(r => r.r)), dmed = (dx + dy) / 2 / 100;
   const As1 = Math.min(arm.x ? arm.x.Aef : 0, arm.y ? arm.y.Aef : 99) || (arm.neg[3] ? arm.neg[3].Aef : 1);
@@ -970,6 +971,32 @@ E.obra = function (p, _depth = 0) {
     if (ok || semLaje || hL >= 18) break; hL += 1;
   }
   R.hLaje = hL; lajes.forEach(L => { L.res = kinds[key(L)] });
+  // balanços: beiral do telhado ou laje em balanço (marquise na cobertura, varanda/sacada em laje de piso)
+  // lado: 0 frente (y = 0), 1 direita (x = X), 2 fundos (y = Y), 3 esquerda (x = 0)
+  const fm = v => v.toFixed(2).replace('.', ','), LADO = ['frente', 'lado direito', 'fundos', 'lado esquerdo'];
+  const telhado = !!(cob && ['colL', 'col', 'fib'].includes(cob.id));
+  const bals = (Array.isArray(p.balancos) ? p.balancos : []).filter(o => o && [0, 1, 2, 3].includes(+o.lado) && +o.b > 0).map(o => {
+    const lado = +o.lado, b = Math.min(+o.b, 3), Lc = lado % 2 ? gy[ny] : gx[nx];
+    if (o.tipo === 'beiral' && telhado) {
+      const qb = uso.q, eg = gCob * b, eq = qb * b;
+      return { lado, b, Lc, tipo: 'beiral', nome: `Beiral ${LADO[lado]}`, eg, eq, res: { tipo: 'beiral', status: 'ok', inp: { b, Lc }, pieces: [], conc: 0, forma: 0,
+        checks: [{ g: 'Cargas', t: `Beiral de ${fm(b)} m (${LADO[lado]}): telhado ${fm(gCob)} kN/m² × ${fm(b)} m = ${fm(eg)} kN/m permanente e ${fm(qb)} × ${fm(b)} = ${fm(eq)} kN/m de manutenção somados à cinta da borda`, st: 'ok' }],
+        memo: [`O beiral é a aba do telhado (${cob.nome}) que sai ${fm(b)} m para fora da parede. O madeiramento leva esse peso até a cinta da borda, que foi calculada com ele.`, 'A estrutura do beiral (caibros, terças em balanço) e a ancoragem contra o vento são do projeto do telhado.'] } };
+    }
+    if (semLaje) return { lado, b, Lc, tipo: 'laje', nome: `Balanço ${LADO[lado]}`, eg: 0, eq: 0, res: { tipo: 'laje', status: 'fail', inp: { b, Lc }, pieces: [], conc: 0, forma: 0, memo: [], checks: [{ g: 'Detalhamento', t: `Laje em balanço de ${fm(b)} m (${LADO[lado]}) sem laje de concreto do lado de dentro: as barras de cima do balanço não têm onde ancorar`, st: 'fail' }] } };
+    // laje em balanço engastada na laje de dentro (barras de cima ancoradas nela); a cinta da borda recebe a carga vertical
+    const piso = uso.id !== 'cob', qv = piso ? Math.max(uso.q, 2.5) : uso.q, ponta = piso ? Math.max(0, +o.ponta || 0) : 0;
+    const Hgc = piso ? 1.0 * 1.1 / b : 0;   // guarda-corpo: 1,0 kN/m horizontal a 1,1 m, levado como força equivalente na ponta (mesmo momento no engaste)
+    let r = null, hb = Math.max(10, hL);
+    for (; hb <= 20; hb++) { r = E.laje({ lx: b, ly: Lc, h: hb, bord: ['l', 'l', 'l', 'e'], balanco: true, g: p.revest + gCob, q: qv, uso: p.uso, Pponta: ponta + Hgc, fck: p.fck, caa: p.caa }); if (r.status !== 'fail') break }
+    if (hb > 20) hb = 20;
+    r.memo.unshift(`${piso ? 'Varanda / sacada' : 'Marquise (laje em balanço na cobertura)'} de ${fm(b)} m × ${fm(Lc)} m (${LADO[lado]}), h = ${hb} cm. Carga variável ${fm(qv)} kN/m²${piso ? ' (valor adotado: no mínimo a do cômodo vizinho e não menos que 2,5 kN/m²)' : ' (só manutenção)'}${piso ? `; na ponta ${fm(ponta)} kN/m de guarda-corpo ou mureta, mais 1,0 kN/m horizontal a 1,1 m de altura (guarda-corpo), levado como ${fm(Hgc)} kN/m equivalente na ponta` : ''}.`);
+    r.memo.push('As barras de cima do balanço passam por cima da cinta e entram na laje de dentro (o comprimento da lista de ferro já inclui isso): concrete balanço, cinta e laje juntos. A torção na cinta é de compatibilidade e pode ser desprezada (NBR 6118, 17.5.1.2) porque a laje de dentro é contínua com o balanço.');
+    if (hb > hL) r.memo.push(`O balanço precisou de ${hb} cm, mais que os ${hL} cm da laje de dentro: engrosse a laje de dentro na faixa junto ao balanço ou faça o balanço rebaixado.`);
+    const eg = (25 * hb / 100 + p.revest + gCob) * b + ponta, eq = qv * b;
+    return { lado, b, Lc, h: hb, tipo: 'laje', piso, nome: `Balanço ${LADO[lado]}`, eg, eq, res: r };
+  });
+  R.balancos = bals;
   const qL = uso.q, bV = 14;
   const gLof = L => (semLaje ? 0 : 25 * hL / 100 + p.revest) + gCob + L.gC;
   const lajeAt = (i, j) => lajes.find(o => o.j === j && o.i0 <= i && i < o.i1);
@@ -1008,6 +1035,7 @@ E.obra = function (p, _depth = 0) {
   const crossLine = (lines, L, i, j) => L.dirX ? lines.find(o => !o.dirX && o.k === i && o.j0 < j && j < o.j1) : lines.find(o => o.dirX && o.k === j);
   const solveSet = (slab, wallG, hStart) => {
     const lines = []; for (let j = 0; j <= ny; j++) lines.push(xLine(j, slab)); lines.push(...yRuns(slab));
+    if (slab) bals.forEach(B => lines.forEach(L => { const on = B.lado === 0 ? L.dirX && L.k === 0 : B.lado === 2 ? L.dirX && L.k === ny : B.lado === 1 ? !L.dirX && L.k === nx : !L.dirX && L.k === 0; if (on) L.spans.forEach((_, s) => { L.g[s] += B.eg; L.q[s] += B.eq }) }));
     const hs = lines.map(() => hStart), bs = lines.map(() => bV), bAp = lines.map(L => L.dirX ? 14 : 30); let res, P = {};
     for (let tries = 0; tries < 26; tries++) {
       for (let it = 0; it < 4; it++) {
@@ -1071,17 +1099,19 @@ E.obra = function (p, _depth = 0) {
     P.Nf = N;
   });
   R.lajes = lajes; R.cintas = cintas; R.balds = balds; R.pilares = pil; R.bV = bV; R.pilSec = [Math.max(...pil.map(P => P.b)), Math.max(...pil.map(P => P.h))];
-  const all = [...lajes.map(L => L.res), ...cintas.map(v => v.res), ...balds.map(v => v.res), ...pil.map(P => P.res), ...pil.map(P => P.sap)];
+  const all = [...bals.map(B => B.res), ...lajes.map(L => L.res), ...cintas.map(v => v.res), ...balds.map(v => v.res), ...pil.map(P => P.res), ...pil.map(P => P.sap)];
   R.status = all.some(r => r.status === 'fail' || r.err) ? 'fail' : all.some(r => r.status === 'out') ? 'out' : all.some(r => r.status === 'pend') ? 'pend' : 'ok';
   const pcs = [];
   lajes.forEach((L, n) => (L.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `L${n + 1} · ${q.nm}` })));
   cintas.forEach(v => (v.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${v.nome} · ${q.nm}` })));
   balds.forEach(v => (v.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${v.nome} · ${q.nm}` })));
   pil.forEach(P => { (P.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${P.nome} · ${q.nm}` })); (P.sap.pieces || []).forEach(q => pcs.push({ ...q, nm: `S${P.nome.slice(1)} · ${q.nm}` })) });
+  bals.forEach(B => (B.res.pieces || []).forEach(q => pcs.push({ ...q, nm: `${B.nome} · ${q.nm}` })));
   R.pieces = pcs;
   R.conc = lajes.reduce((s, L) => s + L.lx * L.ly * hL / 100, 0) + [...cintas, ...balds].reduce((s, v) => s + (v.res.conc || 0), 0) + pil.reduce((s, P) => s + (P.res.conc || 0) + P.sap.conc, 0);
   R.forma = (semLaje ? 0 : p.X * p.Y) + [...cintas, ...balds].reduce((s, v) => s + (v.res.forma || 0), 0) + pil.reduce((s, P) => s + (P.res.forma || 0) + P.sap.forma, 0);
   R.magro = pil.reduce((s, P) => s + P.sap.magro, 0);
+  bals.forEach(B => { if (B.tipo === 'laje' && B.h) { R.conc += B.b * B.Lc * B.h / 100; R.forma += B.b * B.Lc } });
   R.tipologia = tip;
   R.vaoLivreMax = Math.max(...cintas.map(v => { let mx = 0, run = 0; v.def.sup.forEach((t, s) => { if (s > 0) run += v.def.spans[s - 1]; if (t === 'a' || s === v.def.sup.length - 1) { mx = Math.max(mx, run); run = 0 } }); return mx }));
   R.avisos = [];
@@ -1158,6 +1188,7 @@ const DICAS = [
   [/^Compressão: ν/, 'Força normal alta demais para a área de concreto.', 'Aumente a seção ou o fck.'],
   [/^As = .*entre mínimo/, 'Área de aço fora dos limites (0,4% a 4% da seção).', 'Ajuste o número de barras ou a bitola.'],
   [/^Barras longitudinais/, 'Bitola fora do intervalo permitido para pilares.', 'Use barras de 10 mm até 1/8 do menor lado.'],
+  [/sem laje de concreto do lado de dentro/, 'Sem laje de concreto do lado de dentro, a laje em balanço não tem onde prender as barras de cima: ela giraria em volta da cinta e cairia.', 'Escolha uma cobertura com laje (por exemplo “Laje com telhado colonial por cima”) ou troque a laje em balanço pelo beiral do telhado.'],
   [/^Menor lado/, 'Seção abaixo do mínimo da norma para pilares.', 'Use pelo menos 14 cm e 360 cm². Entre 14 e 19 cm as cargas são majoradas por γn.'],
   [/^Espessura/, 'Laje mais fina que o mínimo da norma para esse uso.', 'Aumente a espessura.'],
   [/^Positivo|^Negativo/, 'A armadura da laje não alcança a área necessária.', 'Aumente a espessura ou reduza o espaçamento das barras.'],

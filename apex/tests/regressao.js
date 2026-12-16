@@ -44,6 +44,10 @@ const CASOS = {
   'laje com bitola escolhida (Ø 8)': () => M.laje({ lx: 4, ly: 5, h: 10, bord: ['a', 'a', 'a', 'a'], g: 1, gExtra: 0, uso: 'res', fck: 25, caa: 2, phiSel: 8 }),
   'armaduras prontas da laje 4 × 5': () => M.lajeOpcoes({ lx: 4, ly: 5, h: 10, bord: ['a', 'e', 'a', 'a'], g: 1, gExtra: 0, uso: 'res', fck: 25, caa: 2 }),
   'armaduras prontas da sapata': () => M.sapataOpcoes({ a0: 19, b0: 30, Nk: 250, Mk: 0, sigma: 150, Df: 1, phiPilar: 10, fck: 25, caa: 2 }),
+  'obra por cômodos com beiral colonial nas laterais': () => M.obra(obra({ Y: 6, cob: 'col', bx: [[0, 5, 8], [0, 3, 4.8, 8]], balancos: [{ lado: 1, b: 0.6, tipo: 'beiral' }, { lado: 3, b: 0.6, tipo: 'beiral' }] })),
+  'obra com marquise de 1,20 m na frente': () => M.obra(obra({ balancos: [{ lado: 0, b: 1.2, tipo: 'laje' }] })),
+  'obra com varanda de piso e mureta nos fundos': () => M.obra(obra({ uso: 'res', balancos: [{ lado: 2, b: 1.2, tipo: 'laje', ponta: 2 }] })),
+  'obra sem laje com laje em balanço (bloqueada)': () => M.obra(obra({ cob: 'fib', balancos: [{ lado: 0, b: 1, tipo: 'laje' }] })),
   'testes internos do motor': () => M.testes(),
   'benchmarks normativos': () => M.benchmarks()
 };

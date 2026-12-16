@@ -28,7 +28,7 @@ const DEF = {
   pilar: { nome: 'Pilar P1', modo: 'dim', opPil: '', phitP: '', sP: '', b: 19, h: 30, L: 2.8, vinc: 'bi', Nk: 250, Mxa: '', Mxb: '', Mya: '', Myb: '', n: 4, phi: 10, fck: '', caa: '', c: '' },
   laje: { nome: 'Laje L1', tipo: 'apoiada', lx: 4, ly: 5, h: 10, b0: 'a', b1: 'a', b2: 'a', b3: 'a', uso: 'res', g: 1.0, gExtra: 0, Pponta: 0, fck: '', caa: '', c: '' },
   sapata: { nome: 'Sapata S1', a0: 19, b0: 30, Nk: 250, Mk: 0, sond: true, sigma: 200, Df: 1.0, phiPilar: 10, fck: '', caa: '', c: '' },
-  obra: { nome: 'Minha casa', tipologia: 'casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', cob: 'man', caixa: '0', caixaL: '', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0 }
+  obra: { nome: 'Minha casa', tipologia: 'casa', X: 8, Y: 6, vaoMax: 4.5, pd: 2.8, uso: 'cob', cob: 'man', caixa: '0', caixaL: '', revest: 1.0, parede: 1.8, sond: false, sigma: 150, Df: 1.0, beiral: '0', beiralLados: 'all', balLado: '', balB: '1,2', balPonta: '0' }
 };
 let S;
 try { S = JSON.parse(localStorage.getItem('apex7') || 'null') } catch (e) { S = null }
@@ -81,8 +81,10 @@ const F = {
     GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Vem do laudo de sondagem. 1 kgf/cm² ≈ 100 kPa.', { only: v => v.sond }), N('Df', 'Profundidade da base', 'm', 'Mínimo 1,5 m junto às divisas (NBR 6122).'),
     ...MAT]
 };
-const FO = [T('nome', 'Nome da obra', ''), SL('tipologia', 'Tipo de área', M.TIPOLOGIAS.map(t => [t.id, t.nome]), 'Ajusta cargas, paredes, distância entre pilares e o limite de vão livre. Você ainda pode mudar tudo.'), { t: 'tipdesc' }, GR('Medidas da construção'), N('X', 'Comprimento', 'm', 'Medida externa.'), N('Y', 'Largura', 'm', ''), N('vaoMax', 'Distância máxima entre pilares', 'm', 'De 3 a 5 m é o usual em casas.'), N('pd', 'Pé-direito', 'm', 'Do piso até a laje.'),
+const TELHADO = ['colL', 'col', 'fib'];
+const FO = [T('nome', 'Nome da obra', ''), SL('tipologia', 'Tipo de área', M.TIPOLOGIAS.map(t => [t.id, t.nome]), 'Ajusta cargas, paredes, distância entre pilares e o limite de vão livre. Você ainda pode mudar tudo.'), { t: 'tipdesc' }, GR('Medidas da construção'), N('X', 'Comprimento', 'm', 'Medida externa.', { only: v => !(v.com && v.com.on) }), N('Y', 'Largura', 'm', '', { only: v => !(v.com && v.com.on) }), N('vaoMax', 'Distância máxima entre pilares', 'm', 'De 3 a 5 m é o usual em casas.'), N('pd', 'Pé-direito', 'm', 'Do piso até a laje.'),
   GR('Uso e acabamento'), SL('uso', 'A laje vai ser', [['cob', 'Cobertura (só manutenção) · 1,0 kN/m²'], ['res', 'Piso de cômodos (andar em cima) · 1,5'], ['serv', 'Piso de área de serviço · 2,0'], ['esc', 'Piso de escritório · 2,5'], ['gar', 'Piso de garagem · 3,0'], ['loja', 'Piso de loja · 4,0'], ['salao', 'Piso de salão de festas · 5,0']], 'Carga variável da NBR 6120:2019.'), SL('cob', 'Cobertura / telhado', M.COBERTURAS.map(c => [c.id, `${c.nome} · +${String(c.g).replace('.', ',')} kN/m²`]), 'Peso do que fica em cima (telha, madeiramento, impermeabilização), em projeção horizontal. Sem laje: as cintas recebem o telhado.', { only: v => v.uso === 'cob' }), SL('caixa', "Caixa d'água", M.CAIXAS.map(L => [String(L), L ? `${L} litros · ${String(M.caixaPeso(L).toFixed(1)).replace('.', ',')} kN cheia` : 'Não tem caixa sobre a estrutura']), 'Água pesa 10 kN por m³: 1000 L ≈ 1 tonelada.'), N('caixaL', 'A caixa fica sobre o painel', 'nº', 'Número do painel na planta (L1, L2…). Vazio: o do meio da casa.', { only: v => num(v.caixa) > 0 }), N('revest', 'Revestimento da laje', 'kN/m²', 'Contrapiso e piso ou impermeabilização ≈ 1,0.'), N('parede', 'Peso da parede', 'kN/m²', 'Bloco cerâmico de 14 cm rebocado ≈ 1,8.'),
+  GR('Beiral e laje em balanço'), N('beiral', 'Beiral do telhado', 'm', 'Quanto o telhado sai para fora da parede. 0 = sem beiral. O usual é de 0,50 a 0,80 m.', { only: v => v.uso === 'cob' && TELHADO.includes(v.cob) }), SL('beiralLados', 'Beiral em quais lados', [['all', 'Nos 4 lados'], ['fb', 'Frente e fundos'], ['lat', 'Só nas laterais'], ['f', 'Só na frente']], '', { only: v => v.uso === 'cob' && TELHADO.includes(v.cob) && num(v.beiral) > 0 }), SL('balLado', 'Laje em balanço', [['', 'Não tem'], ['0', 'Na frente'], ['2', 'Nos fundos'], ['3', 'No lado esquerdo'], ['1', 'No lado direito']], 'Marquise (laje de cobertura) ou varanda/sacada (laje de piso): a laje sai para fora sem pilar na ponta e fica presa na laje de dentro.'), N('balB', 'Quanto a laje sai para fora', 'm', 'Até 1,50 m é o comum. Acima disso, confira com um engenheiro.', { only: v => !!v.balLado }), SL('balPonta', 'Na beira da varanda', [['0', 'Nada ou guarda-corpo leve'], ['0.5', 'Guarda-corpo metálico ou de vidro · 0,5 kN/m'], ['2', 'Mureta de bloco de 1 m · 2,0 kN/m']], 'Peso que fica na ponta do balanço. O empurrão de 1 kN/m no guarda-corpo já é considerado.', { only: v => !!v.balLado && v.uso !== 'cob' }),
   GR('Solo'), CK('sond', 'Tenho sondagem SPT do terreno'), N('sigma', 'Tensão admissível do solo', 'kPa', 'Do laudo de sondagem.', { only: v => v.sond }), N('Df', 'Profundidade das sapatas', 'm', ''),
   GR('Concreto e ambiente', 1), SL('fck', 'Resistência do concreto (fck)', FCK, ''), SL('caa', 'Agressividade do ambiente', CAAo, '')];
 
@@ -271,11 +273,16 @@ const sameBands = bx => bx.every(a => a.length === bx[0].length && a.every((v, i
 const remapX = (keys, gxOld, gxNew) => (keys || []).map(k => { const [i, j] = k.split(',').map(Number), n = gxNew.findIndex(v => Math.abs(v - gxOld[i]) < 1e-3); return n < 0 ? null : n + ',' + j }).filter(Boolean);
 const lajeRep = o => { const rk = { fail: 4, out: 3, pend: 2, ok: 1 }; return o.lajes.reduce((a, L) => !a ? L : (rk[L.res.status] || 0) > (rk[a.res.status] || 0) ? L : (rk[L.res.status] || 0) < (rk[a.res.status] || 0) ? a : (L.gC || 0) > (a.gC || 0) ? L : (L.gC || 0) < (a.gC || 0) ? a : L.lx * L.ly > a.lx * a.ly + 1e-9 ? L : a, null) };
 function planInner(o, G, hot) {
-  const g = o.grid, B0 = bandsOf(g), B = G.bx || B0, nx = g.nx, ny = g.ny, W = svgW, gy = G.gy, X = B[0][B[0].length - 1], Y = gy[ny], sc = Math.min((W - 70) / X, 240 / Y), x0 = 44, y0 = 36, w = X * sc, h = Y * sc;
+  const g = o.grid, B0 = bandsOf(g), B = G.bx || B0, nx = g.nx, ny = g.ny, W = svgW, gy = G.gy, X = B[0][B[0].length - 1], Y = gy[ny], ex = [0, 0, 0, 0];
+  (o.balancos || []).forEach(b => { ex[b.lado] = Math.max(ex[b.lado], b.b) });
+  const sc = Math.min((W - 70) / (X + ex[1] + ex[3]), 240 / (Y + ex[0] + ex[2])), x0 = 44 + ex[3] * sc, y0 = 36 + ex[2] * sc, yT = 36, w = X * sc, h = Y * sc;
   const px = x => x0 + x * sc, py = y => y0 + h - y * sc, band = !!g.bx || !!G.band;
   const nodeX = (i, k) => { const x = g.gx[i]; for (const j of [k, k - 1]) if (j >= 0 && j < ny) { const a = B0[j].findIndex(v => Math.abs(v - x) < 1e-3); if (a >= 0) return B[j][a] } return x };
   let s = '', n = 0;
-  for (let j = 0; j < ny; j++) for (let a = 0; a < B[j].length - 1; a++) { n++; const x = px(B[j][a]), y = py(gy[j + 1]), lw = (B[j][a + 1] - B[j][a]) * sc, lh = (gy[j + 1] - gy[j]) * sc, cx = (o.caixa && o.caixa.laje === n - 1); s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/><text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle" class="mut">L${n}${cx ? ' 💧' : ''}</text>` }
+  for (let j = 0; j < ny; j++) for (let a = 0; a < B[j].length - 1; a++) { n++; const x = px(B[j][a]), y = py(gy[j + 1]), lw = (B[j][a + 1] - B[j][a]) * sc, lh = (gy[j + 1] - gy[j]) * sc, cx = (o.caixa && o.caixa.laje === n - 1); s += `<rect x="${x}" y="${y}" width="${lw}" height="${lh}" fill="var(--conc)" stroke="var(--card)" stroke-width="2"/>`; const cn = comNome(o, j, a); s += cn ? `<text x="${x + lw / 2}" y="${y + lh / 2 + 1}" text-anchor="middle" style="font-size:12px;font-weight:600">${esc(cn)}</text><text x="${x + lw / 2}" y="${y + lh / 2 + 15}" text-anchor="middle" class="mut" style="font-size:10px">L${n}${cx ? ' 💧' : ''}</text>` : `<text x="${x + lw / 2}" y="${y + lh / 2 + 4}" text-anchor="middle" class="mut">L${n}${cx ? ' 💧' : ''}</text>` }
+  (o.balancos || []).forEach(b => { const d = b.b * sc, R = b.lado === 0 ? [x0, y0 + h, w, d] : b.lado === 2 ? [x0, y0 - d, w, d] : b.lado === 1 ? [x0 + w, y0, d, h] : [x0 - d, y0, d, h], lj = b.tipo === 'laje', cls = SVC[worstCls(b.res)] || 'var(--mut)';
+    s += `<rect x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" fill="${lj ? 'var(--conc)' : 'none'}" fill-opacity=".6" stroke="${lj ? cls : 'var(--mut)'}" stroke-width="${lj ? 2 : 1.2}" stroke-dasharray="${lj ? '6 3' : '2 3'}"/><rect x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" fill="transparent" class="pl-hit" data-el="${esc(b.nome)}"><title>${esc(b.nome)}: toque para ver</title></rect>`;
+    if (lj && d > 9) { const tx = R[0] + R[2] / 2, ty = R[1] + R[3] / 2 + 4, t = `${lj ? 'balanço' : 'beiral'} ${fmtF(b.b, 2)}`; s += b.lado % 2 ? `<text x="${tx}" y="${ty}" text-anchor="middle" class="mut" style="font-size:10px" transform="rotate(-90 ${tx} ${ty - 4})">${t}</text>` : `<text x="${tx}" y="${ty}" text-anchor="middle" class="mut" style="font-size:10px">${t}</text>` } });
   const hitT = (v, mov) => `<title>${v.nome}${mov ? ': arraste para mover só este trecho; toque para ver o diagnóstico' : ': toque para ver o diagnóstico'}</title>`;
   o.cintas.forEach(v => { const sw = v.h > 40 ? 8 : 5, wc = worstCls(v.res), col = SVC[wc] || 'var(--acc)';
     if (v.dirX) { const mov = v.k > 0 && v.k < ny, hc = hot && hot.ax === 'y' && hot.k === v.k ? ' hot' : '', L = `x1="${x0}" x2="${x0 + w}" y1="${py(gy[v.k])}" y2="${py(gy[v.k])}"`;
@@ -286,17 +293,17 @@ function planInner(o, G, hot) {
   (g.tBeam || []).forEach(k => { const [i, j] = k.split(',').map(Number), x = px(nodeX(i, j)), y = py(gy[j]), on = planSel === k; s += `<path d="M${x},${y - 7} l7,7 l-7,7 l-7,-7z" fill="${on ? '#2f6bff' : 'var(--card)'}" stroke="#2f6bff" stroke-width="2"/><circle cx="${x}" cy="${y}" r="16" fill="transparent" data-n="${k}" class="pl-hit"><title>Apoio na viga (sem pilar)</title></circle>` });
   o.pilares.forEach(P => { const k = P.i + ',' + P.j, x = px(nodeX(P.i, P.j)), y = py(gy[P.j]), on = planSel === k, pc = [worstCls(P.res), worstCls(P.sap)].includes('fail') ? 'fail' : [worstCls(P.res), worstCls(P.sap)].includes('warn') ? 'warn' : ''; s += `${pc ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" fill="none" stroke="${SVC[pc]}" stroke-width="3"/>` : ''}<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${on ? '#2f6bff' : 'var(--ink)'}"${on ? ' stroke="#2f6bff" stroke-width="6" stroke-opacity=".35"' : ''}/><text x="${x + 8}" y="${y - 8}" style="font-size:11px">${P.nome}</text><rect x="${x - 17}" y="${y - 17}" width="34" height="34" fill="transparent" data-n="${k}" class="pl-hit"><title>${P.nome}</title></rect>` });
   const pill = (cx, cy, t, attr, hc, rot) => { const tw = t.length * 6.6 + 10; return `<g ${attr} class="pl-cota${hc ? ' hot' : ''}"${rot ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}><rect x="${cx - tw / 2}" y="${cy - 9}" width="${tw}" height="18" rx="5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle">${t}</text></g>` };
-  if (!band) { const A = B[0]; for (let i = 0; i < A.length - 1; i++) { const a = px(A[i]), b = px(A[i + 1]), hc = hot && hot.ax === 'x' && (i === hot.a - 1 || i === hot.a); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/>` + pill((a + b) / 2, y0 - 24, fmtF(A[i + 1] - A[i], 2), `data-cx="${i}"`, hc) } }
-  else for (let j = 0; j < ny; j++) { const A = B[j], yy = j === ny - 1 ? y0 - 24 : py(gy[j + 1]) + 14; if (j === ny - 1) for (let i = 0; i < A.length - 1; i++) { const a = px(A[i]), b = px(A[i + 1]); s += `<path d="M${a},${y0 - 14} H${b} M${a},${y0 - 18} v8 M${b},${y0 - 18} v8" stroke="var(--mut)" fill="none"/>` }
+  if (!band) { const A = B[0]; for (let i = 0; i < A.length - 1; i++) { const a = px(A[i]), b = px(A[i + 1]), hc = hot && hot.ax === 'x' && (i === hot.a - 1 || i === hot.a); s += `<path d="M${a},${yT - 14} H${b} M${a},${yT - 18} v8 M${b},${yT - 18} v8" stroke="var(--mut)" fill="none"/>` + pill((a + b) / 2, yT - 24, fmtF(A[i + 1] - A[i], 2), `data-cx="${i}"`, hc) } }
+  else for (let j = 0; j < ny; j++) { const A = B[j], yy = j === ny - 1 ? yT - 24 : py(gy[j + 1]) + 14; if (j === ny - 1) for (let i = 0; i < A.length - 1; i++) { const a = px(A[i]), b = px(A[i + 1]); s += `<path d="M${a},${yT - 14} H${b} M${a},${yT - 18} v8 M${b},${yT - 18} v8" stroke="var(--mut)" fill="none"/>` }
     for (let i = 0; i < A.length - 1; i++) { const a = px(A[i]), b = px(A[i + 1]), hc = hot && hot.ax === 'x' && hot.j === j && (i === hot.a - 1 || i === hot.a); s += pill((a + b) / 2, yy, fmtF(A[i + 1] - A[i], 2), `data-cx="${j}:${i}"`, hc) } }
-  for (let j = 0; j < ny; j++) { const a = py(gy[j]), b = py(gy[j + 1]), xm = x0 - 14, hc = hot && hot.ax === 'y' && (j === hot.k - 1 || j === hot.k); s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/>` + pill(xm - 10, (a + b) / 2, fmtF(gy[j + 1] - gy[j], 2), `data-cy="${j}"`, hc, true) }
-  s += `<text x="${x0 + w / 2}" y="${y0 + h + 20}" text-anchor="middle">${fmtF(X, 2)} × ${fmtF(Y, 2)} m (eixo a eixo)</text>`;
-  return { s, vb: `0 0 ${W} ${h + y0 + 30}`, sc };
+  for (let j = 0; j < ny; j++) { const a = py(gy[j]), b = py(gy[j + 1]), xm = x0 - ex[3] * sc - 14, hc = hot && hot.ax === 'y' && (j === hot.k - 1 || j === hot.k); s += `<path d="M${xm},${a} V${b} M${xm - 4},${a} h8 M${xm - 4},${b} h8" stroke="var(--mut)" fill="none"/>` + pill(xm - 10, (a + b) / 2, fmtF(gy[j + 1] - gy[j], 2), `data-cy="${j}"`, hc, true) }
+  s += `<text x="${x0 + w / 2}" y="${y0 + h + ex[0] * sc + 20}" text-anchor="middle">${fmtF(X, 2)} × ${fmtF(Y, 2)} m (eixo a eixo) · frente embaixo</text>`;
+  return { s, vb: `0 0 ${W} ${h + y0 + ex[0] * sc + 30}`, sc };
 }
 function plantaObra(o) {
   const P = planInner(o, { gy: o.grid.gy }, null), ap = (o.apoios || []);
   const apH = ap.length ? `<div class="aps"><b>Encontros de parede sem pilar do outro lado</b>${ap.map(a => `<p class="${a.pil ? 'apil' : 'aviga'}"><i>${a.pil ? '■' : '◆'}</i>${esc(a.txt)}</p>`).join('')}</div>` : '';
-  return `<div class="fig plan"><h4>Planta de formas: pilares, vigas e lajes</h4><p class="muted" style="margin:0 0 6px">Arraste uma parede (viga) para mudar o vão. As paredes em y mexem <b>só na faixa que você tocou</b>: o outro lado da casa fica no lugar. Onde uma parede encontra outra sem pilar, o app decide: apoia na viga (◆) se ela aguenta e o vão cabe, ou cria pilar e sapata novos.</p><svg class="dg" id="plansvg" viewBox="${P.vb}" role="img" aria-label="Planta da obra editável">${P.s}</svg>${legendSV}<div class="muted" style="font-size:12px;margin-top:2px">■ pilar · ◆ apoio de viga sobre viga · ◯ vão livre</div><div id="plsel">${planSelHTML(o)}</div>${apH}${vaosHTML(o)}</div>`;
+  return `<div class="fig plan"><h4>Planta de formas: pilares, vigas e lajes</h4><p class="muted" style="margin:0 0 6px">Arraste uma parede (viga) para mudar o vão. As paredes em y mexem <b>só na faixa que você tocou</b>: o outro lado da casa fica no lugar. Onde uma parede encontra outra sem pilar, o app decide: apoia na viga (◆) se ela aguenta e o vão cabe, ou cria pilar e sapata novos.</p><svg class="dg" id="plansvg" viewBox="${P.vb}" role="img" aria-label="Planta da obra editável">${P.s}</svg>${legendSV}<div class="muted" style="font-size:12px;margin-top:2px">■ pilar · ◆ apoio de viga sobre viga · ◯ vão livre${(o.balancos || []).some(b => b.tipo === 'beiral') ? ' · ┈ beiral' : ''}${(o.balancos || []).some(b => b.tipo === 'laje') ? ' · ╌ laje em balanço' : ''}</div><div id="plsel">${planSelHTML(o)}</div>${apH}${vaosHTML(o)}</div>`;
 }
 function planSelHTML(o) {
   if (!planSel) return '';
@@ -443,6 +450,9 @@ function model(tipo, r) {      // tudo em metros: x comprimento, y altura, z lar
     o.cintas.forEach(v => beam(v, h => pd - h / 2, TINTO[worstCls(v.res)], .95));
     if (!o.semLaje) add([X / 2, pd + hl / 2, Y / 2], [X + .14, hl, Y + .14], 0xd8dcd8, .45);
     else add([X / 2, pd + .02, Y / 2], [X + .3, .02, Y + .3], 0xc0703f, .18);
+    (o.balancos || []).forEach(Bl => { const b = Bl.b, lj = Bl.tipo === 'laje', t = lj ? (Bl.h || 10) / 100 : .02, y = lj ? pd + t / 2 : pd + .03, col = lj ? (TINTO[worstCls(Bl.res)] || 0xd8dcd8) : 0xc0703f, op = lj ? .6 : .3;
+      const c = Bl.lado === 0 ? [[X / 2, y, -b / 2], [X, t, b]] : Bl.lado === 2 ? [[X / 2, y, Y + b / 2], [X, t, b]] : Bl.lado === 1 ? [[X + b / 2, y, Y / 2], [b, t, Y]] : [[-b / 2, y, Y / 2], [b, t, Y]];
+      add(c[0], c[1], col, op, null, { el: Bl.nome }) });
     dim([0, -Df, -0.6], [X, -Df, -0.6], `${mm(X)}`, [0, 0, -1]); dim([X + .6, -Df, 0], [X + .6, -Df, Y], `${mm(Y)}`, [1, 0, 0]); dim([-0.6, 0, -0.6], [-0.6, pd, -0.6], `pé-direito ${mm(pd)}`, [-1, 0, -1]);
   }
   return { B, R, D };
@@ -762,7 +772,7 @@ function sugApply(i) {
   x.apply(); toast('Sugestão aplicada');
 }
 /* obra: junta as verificações de todas as peças com o nome de cada uma */
-function obraEls(o) { return [[o.semLaje ? 'Cobertura' : 'Lajes', lajeRep(o).res], ...o.cintas.map(v => [v.nome, v.res]), ...o.balds.map(v => [v.nome, v.res]), ...o.pilares.map(P => [P.nome, P.res]), ...o.pilares.map(P => ['S' + P.nome.slice(1), P.sap])] }
+function obraEls(o) { return [...(o.balancos || []).map(B => [B.nome, B.res]), [o.semLaje ? 'Cobertura' : 'Lajes', lajeRep(o).res], ...o.cintas.map(v => [v.nome, v.res]), ...o.balds.map(v => [v.nome, v.res]), ...o.pilares.map(P => [P.nome, P.res]), ...o.pilares.map(P => ['S' + P.nome.slice(1), P.sap])] }
 function obraChecks(o) { const ch = []; obraEls(o).forEach(([n, r]) => (r.checks || []).forEach(c => ch.push(Object.assign({}, c, { el: n, g: c.g, t: c.t, key: n })))); (o.avisos || []).forEach(a => ch.push({ el: 'Obra', g: 'Escopo', t: a.t, st: a.st })); ch.forEach(c => { c._k = c.el + '|' + ckKey(c) }); return { checks: ch.map(c => Object.assign(c, { g: c.g })), status: o.status } }
 function sugObra(o) {
   sugList = [];
@@ -866,8 +876,8 @@ function memorialDoc(tipo, r, nome) {
     h += `<h2>3. Passo a passo</h2><ol class="memo">${r.memo.filter(Boolean).map(m => `<li>${esc(m)}</li>`).join('')}</ol>`;
     h += `<h2>4. Verificações</h2>` + chkTbl(r.checks);
   } else {
-    const els = [...[lajeRep(r)].map(L => [r.semLaje ? 'Cobertura sem laje' : 'Lajes (h = ' + r.hLaje + ' cm)', L.res]), ...r.cintas.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.balds.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.pilares.map(P => [`${P.nome} ${P.b}×${P.h} · Nk ${fmt(P.Nk, 1)} kN`, P.res]), ...r.pilares.map(P => [`S${P.nome.slice(1)} ${fmt(P.sap.dim.A * 100, 0)}×${fmt(P.sap.dim.B * 100, 0)}×${fmt(P.sap.dim.h * 100, 0)}`, P.sap])];
-    h += `<h2>2. Malha de pilares</h2>` + tbl([...(r.grid.bx ? r.grid.bx.map((a, j) => [`Paredes em x, faixa ${j + 1} (m)`, a.map(x => fmtF(x, 2)).join(' · ')]).reverse() : [['Filas em x (m)', r.grid.gx.map(x => fmtF(x, 2)).join(' · ')]]), ...(r.cob ? [['Cobertura', `${r.cob.nome} · +${fmtF(r.cob.g, 2)} kN/m²`]] : []), ...(r.caixa ? [["Caixa d'água", `${r.caixa.L} L (${fmtF(r.caixa.W, 1)} kN) sobre L${r.caixa.laje + 1}`]] : []), ['Filas em y (m)', r.grid.gy.map(x => fmtF(x, 2)).join(' · ')], ['Pilares retirados (vão livre)', r.grid.rem.length ? `${r.grid.rem.length} · maior vão livre ${fmtF(r.vaoLivreMax, 2)} m` : 'nenhum']]);
+    const els = [...(r.balancos || []).map(B => [B.nome + (B.h ? ` (h = ${B.h} cm)` : ''), B.res]), ...[lajeRep(r)].map(L => [r.semLaje ? 'Cobertura sem laje' : 'Lajes (h = ' + r.hLaje + ' cm)', L.res]), ...r.cintas.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.balds.map(v => [`${v.nome} ${v.b}×${v.h}`, v.res]), ...r.pilares.map(P => [`${P.nome} ${P.b}×${P.h} · Nk ${fmt(P.Nk, 1)} kN`, P.res]), ...r.pilares.map(P => [`S${P.nome.slice(1)} ${fmt(P.sap.dim.A * 100, 0)}×${fmt(P.sap.dim.B * 100, 0)}×${fmt(P.sap.dim.h * 100, 0)}`, P.sap])];
+    h += `<h2>2. Malha de pilares</h2>` + tbl([...(r.grid.bx ? r.grid.bx.map((a, j) => [`Paredes em x, faixa ${j + 1} (m)`, a.map(x => fmtF(x, 2)).join(' · ')]).reverse() : [['Filas em x (m)', r.grid.gx.map(x => fmtF(x, 2)).join(' · ')]]), ...(r.cob ? [['Cobertura', `${r.cob.nome} · +${fmtF(r.cob.g, 2)} kN/m²`]] : []), ...(r.caixa ? [["Caixa d'água", `${r.caixa.L} L (${fmtF(r.caixa.W, 1)} kN) sobre L${r.caixa.laje + 1}`]] : []), ...(r.balancos || []).map(B => [B.nome, B.tipo === 'beiral' ? `${fmtF(B.b, 2)} m · ${fmtF(B.eg, 2)} kN/m (g) + ${fmtF(B.eq, 2)} kN/m (q) na cinta da borda` : `${fmtF(B.b, 2)} × ${fmtF(B.Lc, 2)} m · ${fmtF(B.eg, 2)} kN/m (g) + ${fmtF(B.eq, 2)} kN/m (q) na cinta da borda`]), ...(S.f.obra.com && S.f.obra.com.on && r.inp.com ? S.f.obra.com.L.map((l, j) => [`Cômodos, linha ${j + 1}${j === 0 ? ' (frente)' : ''}`, l.c.map(c => `${c.n} ${String(c.w).replace('.', ',')} m`).join(' · ') + ` · profundidade ${String(l.p).replace('.', ',')} m`]) : []), ['Filas em y (m)', r.grid.gy.map(x => fmtF(x, 2)).join(' · ')], ['Pilares retirados (vão livre)', r.grid.rem.length ? `${r.grid.rem.length} · maior vão livre ${fmtF(r.vaoLivreMax, 2)} m` : 'nenhum']]);
     if (r.avisos && r.avisos.length) h += `<ul>${r.avisos.map(a => `<li><b>${STW[a.st]}:</b> ${esc(a.t)}</li>`).join('')}</ul>`;
     h += `<h2>3. Elementos</h2><table class="mt mck"><thead><tr><th>Elemento</th><th>Resultado</th><th>Pontos que não atendem</th></tr></thead><tbody>${els.map(([n, x]) => `<tr class="${x.status}"><td>${esc(n)}</td><td><b>${STW[x.status]}</b></td><td>${(x.checks || []).filter(c => c.st !== 'ok').map(c => esc(c.t) + (c.fazer ? ` — <i>${esc(c.fazer)}</i>` : '')).join('<br>') || '–'}</td></tr>`).join('')}</tbody></table>`;
     h += `<h2>4. Verificações detalhadas da cinta mais solicitada</h2>`; const vmax = r.cintas.reduce((a, v) => v.res.Md && (!a || v.res.Md.pos > a.res.Md.pos) ? v : a, null); if (vmax) h += `<p>${esc(vmax.nome)}</p>` + tbl(keyRows('viga', vmax.res)) + chkTbl(vmax.res.checks);
@@ -918,11 +928,12 @@ function pranchaDoc(tipo, r, nome) {
   const vHead = '<thead><tr><th>Viga</th><th>b × h (cm)</th><th>Vãos (m)</th><th>Embaixo</th><th>Em cima</th><th>Estribos (cm)</th></tr></thead>';
   const pil = `<table class="mt qf"><thead><tr><th>Pilar</th><th>b × h (cm)</th><th>Nk (kN)</th><th>Barras</th><th>Estribos (cm)</th><th>Sapata A × B × h (cm)</th><th>Malha A</th><th>Malha B</th></tr></thead><tbody>${o.pilares.map(Pp => { const a = Pp.res && Pp.res.arm, s = Pp.sap; return `<tr><td><b>${Pp.nome}</b></td><td class="n">${Pp.b} × ${Pp.h}</td><td class="n">${f(Pp.Nk, 1)}</td><td>${a ? `${a.n} Ø ${phiTxt(a.phi)}` : '–'}</td><td>${Pp.res && Pp.res.est ? `Ø ${phiTxt(Pp.res.est.phit)} c/ ${Pp.res.est.s}` : '–'}</td><td class="n">S${Pp.nome.slice(1)}: ${f(s.dim.A * 100, 0)} × ${f(s.dim.B * 100, 0)} × ${f(s.dim.h * 100, 0)}</td><td>${s.arm.ax.n} Ø ${phiTxt(s.arm.ax.phi)} c/ ${f(s.arm.ax.sPed || s.arm.ax.s, 1)}</td><td>${s.arm.by.n} Ø ${phiTxt(s.arm.by.phi)} c/ ${f(s.arm.by.sPed || s.arm.by.s, 1)}</td></tr>` }).join('')}</tbody></table>`;
   const laj = o.semLaje ? `<p>Cobertura sem laje: ${esc(o.cob ? o.cob.nome : '')}. Estrutura do telhado conforme projeto próprio.</p>` : `<table class="mt qf"><thead><tr><th>Laje</th><th>lx × ly (m)</th><th>h (cm)</th><th>Positivo x</th><th>Positivo y</th><th>Negativos</th></tr></thead><tbody>${o.lajes.map((L, n) => { const a = L.res && L.res.arm; if (!a) return ''; const ng = (a.neg || []).filter(Boolean); return `<tr><td><b>L${n + 1}</b></td><td class="n">${f(L.lx)} × ${f(L.ly)}</td><td class="n">${o.hLaje}</td><td>Ø ${phiTxt(a.x.phi)} c/ ${a.x.s}</td><td>Ø ${phiTxt(a.y.phi)} c/ ${a.y.s}</td><td>${ng.length ? [...new Set(ng.map(x => `Ø ${phiTxt(x.phi)} c/ ${x.s}`))].join(' · ') : '–'}</td></tr>` }).join('')}</tbody></table>`;
+  const bal = (o.balancos || []).filter(B => B.tipo === 'laje' && B.res.arm), balT = bal.length ? `<h3>Lajes em balanço</h3><table class="mt qf"><thead><tr><th>Balanço</th><th>sai × comprimento (m)</th><th>h (cm)</th><th>Em cima (engaste)</th><th>Distribuição</th></tr></thead><tbody>${bal.map(B => `<tr><td><b>${esc(B.nome)}</b></td><td class="n">${f(B.b)} × ${f(B.Lc)}</td><td class="n">${B.h}</td><td>Ø ${phiTxt(B.res.arm.neg[3].phi)} c/ ${B.res.arm.neg[3].s}</td><td>Ø ${phiTxt(B.res.arm.x.phi)} c/ ${B.res.arm.x.s}</td></tr>`).join('')}</tbody></table><p class="muted">As barras de cima atravessam a cinta e entram na laje de dentro: concretar tudo junto.</p>` : '';
   const dados = tbl([['Dimensões (eixo a eixo)', `${f(o.inp.X)} × ${f(o.inp.Y)} m · pé-direito ${f(o.inp.pd)} m`], ['Cintas / baldrames', `${o.bV} × ${o.hCinta} cm / ${o.bV} × ${o.hBald} cm`], ['Laje', o.semLaje ? 'sem laje (cobertura em telhado)' : `${o.hLaje} cm`], ...(o.cob ? [['Cobertura', o.cob.nome]] : []), ...(o.caixa ? [["Caixa d'água", `${o.caixa.L} L sobre L${o.caixa.laje + 1}`]] : []), ['Concreto estrutural', `${f(o.conc, 2)} m³`], ['Fôrma', `${f(o.forma, 1)} m²`]]);
   const nf = 4, nm = S.f.obra.nome || 'Obra';
   let h = `<section class="folha"><div class="pgrid"><div class="pfig"><div class="fig pla"><h4>Planta de formas (pilares, vigas e lajes)</h4><svg class="dg" viewBox="${P.vb}">${P.s}</svg><p class="muted">■ pilar · ◆ viga apoiada em viga · ◯ vão livre. Cotas em metros, eixo a eixo.</p></div></div><div class="pside"><h3>${esc(nm)}</h3>${dados}${notasGerais(o.inp, (o.apoios || []).length ? `<li>${(o.apoios || []).map(a => esc(a.txt)).join(' ')}</li>` : '')}</div></div>${carimbo('PLANTA DE FORMAS', nm, 1, nf)}</section>`;
   h += `<section class="folha longa"><h3>Vigas: cintas (respaldo)</h3><table class="mt qf">${vHead}<tbody>${o.cintas.map(vRow).join('')}</tbody></table><h3>Vigas: baldrames</h3><table class="mt qf">${vHead}<tbody>${o.balds.map(vRow).join('')}</tbody></table>${carimbo('QUADRO DE VIGAS', nm, 2, nf)}</section>`;
-  h += `<section class="folha longa"><h3>Pilares e sapatas</h3>${pil}<h3>Lajes</h3>${laj}${carimbo('QUADRO DE PILARES, SAPATAS E LAJES', nm, 3, nf)}</section>`;
+  h += `<section class="folha longa"><h3>Pilares e sapatas</h3>${pil}<h3>Lajes</h3>${laj}${balT}${carimbo('QUADRO DE PILARES, SAPATAS E LAJES', nm, 3, nf)}</section>`;
   h += `<section class="folha longa"><h3>Quadro de ferros da obra</h3>${quadroFerros(o.pieces)}${carimbo('QUADRO DE FERROS', nm, 4, nf)}</section>`;
   return h;
 }
@@ -1106,7 +1117,7 @@ function commitMalha(m, opt = {}) {
   const np = Object.assign({}, p, { X, Y, gx, gy, rem, fix, bx: bx || undefined }); delete np._fixAuto;
   const sig0 = gridSig(p, g0), sig1 = gridSig(np, { nx: gx.length - 1, ny: gy.length - 1 });
   if (opt.clearArm || sig0 !== sig1) { delete v.arm; delete np.arm } else if (v.arm) { np.arm = v.arm; v.armSig = sig1 }
-  v.malha = { key: `${X}|${Y}|${np.vaoMax}|${np.tipologia}`, gx, gy, rem, fix, bx: bx || undefined }; save();
+  v.malha = { key: `${X}|${Y}|${np.vaoMax}|${np.tipologia}`, gx, gy, rem, fix, bx: bx || undefined }; comodosSync(gy, bx || gy.slice(1).map(() => gx.slice())); save();
   if (opt.planSel !== undefined) planSel = opt.planSel;
   recalcObra(np, opt);
   toast(obraRes.status === 'fail' ? 'Recalculado: alguma peça não passou' : 'Obra recalculada');
@@ -1141,17 +1152,63 @@ function open3DObra(cam, sel) {
     cam, sel, onEl: nome => { S.armOpen = false; openOd(nome); $('odet').scrollIntoView({ block: 'start' }) }, edit: m => { const g = obraRes.grid, lineCount = m.gx.length !== g.gx.length || m.gy.length !== g.gy.length; commitMalha(Object.assign({ bx: g.bx ? bandsOf(g) : undefined, keysOk: !g.bx }, m), { sel: m.sel, planSel: m.sel, clearArm: lineCount }) }
   });
 }
+/* ---------- planta por cômodos: linhas da frente para os fundos, cômodos lado a lado ---------- */
+const COMODOS = ['Sala', 'Cozinha', 'Quarto', 'Suíte', 'Banheiro', 'Lavabo', 'Área de serviço', 'Corredor', 'Garagem', 'Escritório', 'Varanda coberta', 'Despensa', 'Escada', 'Outro'];
+const comDef = () => ({ on: true, L: [{ p: '3,5', c: [{ n: 'Sala', w: '4' }, { n: 'Cozinha', w: '4' }] }, { p: '3,5', c: [{ n: 'Quarto', w: '3' }, { n: 'Banheiro', w: '2' }, { n: 'Quarto', w: '3' }] }] });
+const comTot = l => l.c.reduce((s, c) => s + (num(c.w) || 0), 0);
+function comodosHTML() {
+  const v = S.f.obra, C = v.com, on = !!(C && C.on);
+  let h = `<div class="card com" id="comodos"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Planta por cômodos</h3><label class="chk" style="margin:0"><input type="checkbox" data-comop="on"${on ? ' checked' : ''}> Usar</label></div>`;
+  if (!on) return h + `<p class="muted" style="margin:6px 0 0">Ligue para montar a casa cômodo por cômodo (sala, quarto, banheiro…). Desligado, o app divide a casa sozinho pelas medidas totais.</p></div>`;
+  const tots = C.L.map(comTot), X = Math.max(...tots);
+  h += `<p class="muted" style="margin:6px 0 10px">Monte a casa em <b>linhas</b>, da frente para os fundos. Em cada linha os cômodos ficam lado a lado, da esquerda para a direita, e ocupam a profundidade da linha. Cada parede entre cômodos vira viga; onde ela encontra outra viga, o app decide se precisa de pilar.</p>`;
+  C.L.forEach((l, li) => {
+    const t = tots[li], bad = Math.abs(t - X) > 0.005;
+    h += `<div class="comL"><div class="comH"><b>Linha ${li + 1}${li === 0 ? ' · frente' : li === C.L.length - 1 ? ' · fundos' : ''}</b><label>profundidade <input inputmode="decimal" data-comp="${li}" value="${esc(l.p)}"> m</label>${C.L.length > 1 ? `<button class="btn sm" data-comop="dell:${li}" aria-label="Tirar a linha ${li + 1}">×</button>` : ''}</div>`;
+    l.c.forEach((c, ci) => { h += `<div class="comR"><select data-comf="${li}:${ci}:n">${[...new Set([...COMODOS, c.n])].map(o => `<option${o === c.n ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select><input inputmode="decimal" data-comf="${li}:${ci}:w" value="${esc(c.w)}" aria-label="Largura de ${esc(c.n)}"><span class="muted">m</span>${l.c.length > 1 ? `<button class="btn sm" data-comop="delc:${li}:${ci}" aria-label="Tirar ${esc(c.n)}">×</button>` : ''}</div>` });
+    h += `<div class="comF"><button class="btn sm" data-comop="addc:${li}">+ cômodo</button><span class="${bad ? 'c-fail' : 'muted'}">soma ${fmtF(t, 2)} m${bad ? ` · faltam ${fmtF(X - t, 2)} m para fechar ${fmtF(X, 2)} m` : ''}</span>${bad ? `<button class="btn sm" data-comop="fit:${li}">Completar o último cômodo</button>` : ''}</div></div>`;
+  });
+  h += `<div class="row" style="margin-top:8px"><button class="btn sm" data-comop="addl">+ linha nos fundos</button><span class="muted">Casa: ${fmtF(X, 2)} × ${fmtF(C.L.reduce((s, l) => s + (num(l.p) || 0), 0), 2)} m</span></div></div>`;
+  return h;
+}
+function comRefresh() { setTimeout(() => { const w = $('comodosw'); if (w) anchorKeep(w, () => { w.innerHTML = comodosHTML() }) }, 0) }
+function comodosGeo() {
+  const C = S.f.obra.com; if (!(C && C.on)) return null;
+  const tots = C.L.map(comTot), X = +Math.max(...tots).toFixed(3), errs = [];
+  C.L.forEach((l, li) => { if (!(num(l.p) >= 1)) errs.push(`Linha ${li + 1}: profundidade mínima de 1 m`); l.c.forEach(c => { if (!(num(c.w) >= 1)) errs.push(`${c.n} (linha ${li + 1}): largura mínima de 1 m`) }); if (Math.abs(tots[li] - X) > 0.005) errs.push(`A linha ${li + 1} soma ${fmtF(tots[li], 2)} m e a casa tem ${fmtF(X, 2)} m: todas as linhas precisam fechar no mesmo comprimento`) });
+  if (errs.length) return { errs };
+  const gy = [0]; C.L.forEach(l => gy.push(+(gy[gy.length - 1] + num(l.p)).toFixed(3)));
+  const bx = C.L.map(l => { const a = [0]; l.c.forEach(c => a.push(+(a[a.length - 1] + num(c.w)).toFixed(3))); a[a.length - 1] = X; return a });
+  return { X, Y: gy[gy.length - 1], gy, bx };
+}
+function comodosSync(gy, B) {   // a planta foi mexida: as medidas dos cômodos acompanham, os nomes ficam
+  const C = S.f.obra.com; if (!(C && C.on)) return;
+  C.L = B.map((A, j) => { const old = C.L[j] || C.L[C.L.length - 1] || { c: [] }; return { p: String(+(gy[j + 1] - gy[j]).toFixed(2)).replace('.', ','), c: A.slice(1).map((x, a) => ({ n: (old.c[a] || {}).n || 'Cômodo', w: String(+(x - A[a]).toFixed(2)).replace('.', ',') })) } });
+  comRefresh();
+}
+function comNome(o, j, a) { const C = S.f.obra.com; if (!(C && C.on && o.inp && o.inp.com)) return ''; const l = C.L[j]; return l && l.c[a] ? l.c[a].n : '' }
+function balancosDe(v) {
+  const out = [];
+  if (v.uso === 'cob' && TELHADO.includes(v.cob) && num(v.beiral) > 0) ({ all: [0, 1, 2, 3], fb: [0, 2], lat: [1, 3], f: [0] }[v.beiralLados] || [0, 1, 2, 3]).forEach(l => out.push({ lado: l, b: num(v.beiral), tipo: 'beiral' }));
+  if (v.balLado !== '' && v.balLado !== undefined && num(v.balB) > 0) out.push({ lado: +v.balLado, b: num(v.balB), tipo: 'laje', ponta: num(v.balPonta) || 0 });
+  return out;
+}
 function vObra() {
   $('ttl').textContent = 'Obra guiada';
-  return `<div class="card"><h2 style="margin-bottom:6px">Monte a sua obra</h2><p class="muted" style="margin:0 0 12px">Casa térrea com laje maciça. O app distribui os pilares, calcula a laje, as cintas, os pilares, os baldrames e as sapatas, levando a carga de uma peça para a outra.</p>${formHTML('obra', FO, S.f.obra)}
+  return `<div class="card"><h2 style="margin-bottom:6px">Monte a sua obra</h2><p class="muted" style="margin:0 0 12px">Casa térrea com laje maciça. O app distribui os pilares, calcula a laje, as cintas, os pilares, os baldrames e as sapatas, levando a carga de uma peça para a outra.</p><div id="comodosw">${comodosHTML()}</div><div id="fobra">${formHTML('obra', FO, S.f.obra)}</div>
   <div class="row" style="margin-top:14px"><button class="btn pri" data-calcobra="1">Calcular a obra</button><button class="btn sm" data-demo="1">Ver exemplo 8 × 6 m</button></div>${exNote}</div><div id="ores"></div>`;
 }
 function calcObra() {
-  const v = S.f.obra, bad = [];['X', 'Y', 'vaoMax', 'pd'].forEach(i => { if (!(num(v[i]) > 0)) bad.push(i) });
+  const v = S.f.obra, bad = [], geo = comodosGeo();
+  if (geo && geo.errs) { toast(geo.errs[0]); const el = $('comodos'); if (el) el.scrollIntoView({ block: 'start' }); return }
+  if (geo) { v.X = geo.X; v.Y = geo.Y }
+  ['X', 'Y', 'vaoMax', 'pd'].forEach(i => { if (!(num(v[i]) > 0)) bad.push(i) });
   document.querySelectorAll('#app .f').forEach(w => w.classList.remove('bad'));
   if (bad.length) { bad.forEach(i => $(`w-obra-${i}`)?.classList.add('bad')); toast('Confira os campos marcados'); return }
   const p = { tipologia: v.tipologia || 'casa', X: num(v.X), Y: num(v.Y), vaoMax: Math.max(2, num(v.vaoMax)), pd: num(v.pd), uso: v.uso, revest: num(v.revest) || 0, parede: num(v.parede) || 0, fck: +(v.fck || S.cfg.fck), caa: +(v.caa || S.cfg.caa), sigma: v.sond ? num(v.sigma) : 0, Df: num(v.Df) || 1 };
   if (v.uso === 'cob' && v.cob && v.cob !== 'man') p.cob = v.cob;
+  const bal = balancosDe(v); if (bal.length) p.balancos = bal;
+  if (geo) { p.com = 1; const gx = unionX(geo.bx), m = v.malha, same = m && JSON.stringify(m.gy) === JSON.stringify(geo.gy) && JSON.stringify(m.bx || null) === JSON.stringify(sameBands(geo.bx) ? null : geo.bx); v.malha = { key: `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`, gx, gy: geo.gy, rem: same ? m.rem : [], fix: same ? (m.fix || []) : [], bx: sameBands(geo.bx) ? undefined : geo.bx } }
   if (num(v.caixa) > 0) p.caixa = { L: num(v.caixa), laje: v.caixaL !== undefined && v.caixaL !== '' && num(v.caixaL) > 0 ? num(v.caixaL) - 1 : undefined };
   if (p.X > 30 || p.Y > 30) { toast('Use até 30 m de lado'); return }
   const gk = `${p.X}|${p.Y}|${p.vaoMax}|${p.tipologia}`;
@@ -1163,7 +1220,7 @@ function calcObra() {
 }
 function renderObra() {
   const o = obraRes; if (!o) return;
-  const nF = [...o.cintas.map(v => v.res), ...o.balds.map(v => v.res), ...o.pilares.map(P => P.res), ...o.pilares.map(P => P.sap), ...o.lajes.map(L => L.res)].filter(r => r.status !== 'ok').length;
+  const nF = [...(o.balancos || []).map(B => B.res), ...o.cintas.map(v => v.res), ...o.balds.map(v => v.res), ...o.pilares.map(P => P.res), ...o.pilares.map(P => P.sap), ...o.lajes.map(L => L.res)].filter(r => r.status !== 'ok').length;
   const sapG = {}; o.pilares.forEach(P => { const k = `${fmt(P.sap.dim.A * 100, 0)} × ${fmt(P.sap.dim.B * 100, 0)} × ${fmt(P.sap.dim.h * 100, 0)} cm · Ø ${fmt(P.sap.arm.ax.phi, 1)} c/ ${fmt(P.sap.arm.ax.s, 0)}`; (sapG[k] = sapG[k] || []).push(P.nome) });
   const pilG = {}; o.pilares.forEach(P => { const k = `${P.b} × ${P.h} cm · ${P.res.arm ? P.res.arm.n + ' Ø ' + fmt(P.res.arm.phi, 1) : '–'} · estribo Ø ${P.res.est ? fmt(P.res.est.phit, 1) + ' c/ ' + P.res.est.s : '–'}`; (pilG[k] = pilG[k] || []).push(P.nome) });
   const LR = lajeRep(o), L0 = LR.res, nL = o.lajes.indexOf(LR) + 1;
@@ -1179,6 +1236,7 @@ function renderObra() {
   h += plantaObra(o);
   h += `<div class="card"><div class="row" style="justify-content:space-between"><h3>Obra em 3D</h3><button class="btn sm" data-o3d="1">Abrir 3D</button></div><p class="muted" style="margin:4px 0 0">No 3D, toque num pilar para mudar a distância ou retirar o pilar e deixar um vão livre.</p><div id="o3d"></div></div>`;
   h += o.semLaje ? `<div class="card"><h3>Cobertura</h3><div class="list-i"><span class="dot ok">${ST.ok[0]}</span><div><strong>${esc(o.cob.nome)}</strong><div class="muted">${esc(o.cob.desc)} Sem laje de concreto: o telhado apoia nas cintas.</div></div></div></div>` : `<div class="card"><h3>Lajes</h3>${elRow('Lajes', L0, `${o.hLaje} cm · painel mais exigente L${nL} (${fmtF(LR.lx, 2)} × ${fmtF(LR.ly, 2)} m) · x: Ø ${fmt(L0.arm.x.phi, 1)} c/ ${L0.arm.x.s} · y: Ø ${fmt(L0.arm.y.phi, 1)} c/ ${L0.arm.y.s}`)}${o.cob ? `<p class="muted" style="margin:6px 0 0">Cobertura: ${esc(o.cob.nome)} (+${fmtF(o.cob.g, 2)} kN/m²).</p>` : ''}${o.caixa ? `<p class="muted" style="margin:4px 0 0">💧 Caixa d'água de ${o.caixa.L} L sobre L${o.caixa.laje + 1}.</p>` : ''}</div>`;
+  if ((o.balancos || []).length) h += `<div class="card"><h3>Beiral e balanços</h3>${o.balancos.map(B => elRow(B.nome, B.res, B.tipo === 'beiral' ? `${fmtF(B.b, 2)} m para fora · ${fmtF(B.eg, 2)} kN/m de telhado na cinta da borda` : B.res.arm ? `${fmtF(B.b, 2)} × ${fmtF(B.Lc, 2)} m · h = ${B.h} cm · em cima Ø ${fmt(B.res.arm.neg[3].phi, 1)} c/ ${B.res.arm.neg[3].s} · distribuição Ø ${fmt(B.res.arm.x.phi, 1)} c/ ${B.res.arm.x.s}` : 'sem laje de dentro para ancorar: não dá para fazer')).join('')}<p class="muted" style="margin:6px 0 0">A cinta da borda e os pilares já foram calculados com esse peso.</p></div>`;
   h += `<div class="card"><h3>Cintas (vigas de cima)</h3>${o.cintas.map(v => elRow(v.nome, v.res, `${v.b} × ${v.h} cm · ${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · ${v.res.sup.n} Ø ${fmt(v.res.sup.phi, 1)} em cima · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</div>`;
   h += `<div class="card"><h3>Pilares</h3>${Object.entries(pilG).map(([k, n]) => `<p style="margin:6px 0"><strong>${n.join(', ')}</strong><br><span class="muted">${esc(k)}</span></p>`).join('')}<details><summary>Ver cada pilar (${o.pilares.length})</summary>${o.pilares.map(P => elRow(P.nome, P.res, `carga ${fmt(P.Nk, 1)} kN`)).join('')}</details></div>`;
   h += `<div class="card"><h3>Baldrames</h3><details><summary>Ver cada baldrame (${o.balds.length})</summary>${o.balds.map(v => elRow(v.nome, v.res, `${v.res.inf.n} Ø ${fmt(v.res.inf.phi, 1)} embaixo · estribo Ø ${fmt(v.res.est.phit, 1)} c/ ${v.res.est.s}`)).join('')}</details></div>`;
@@ -1203,6 +1261,7 @@ function obraDetalhe(nome) {
   let key = null;
   if (nome === 'Lajes') { r = lajeRep(o).res; tipo = 'laje' }
   else if (nome === 'Cobertura') { r = lajeRep(o).res; tipo = 'forro' }
+  else if (/^(Balanço|Beiral)/.test(nome)) { const B = (o.balancos || []).find(x => x.nome === nome); r = B.res; tipo = B.tipo === 'laje' && r.arm ? 'laje' : 'forro' }
   else if (nome.startsWith('VC')) { const v = o.cintas.find(v => v.nome === nome); r = v.res; tipo = 'viga'; key = v.key }
   else if (nome.startsWith('VB')) { const v = o.balds.find(v => v.nome === nome); r = v.res; tipo = 'viga'; key = v.key }
   else if (nome.startsWith('P')) { const P = o.pilares.find(x => x.nome === nome); r = P.res; tipo = 'pilar'; r.inp = r.inp || { b: P.b, h: P.h }; key = P.key }
@@ -1330,7 +1389,11 @@ function exportSaaS() {
   return out;
 }
 function aplicaTip(id) { const t = M.TIPOLOGIAS.find(x => x.id === id); if (!t) return; const v = S.f.obra; v.tipologia = id; ['uso', 'revest', 'parede', 'vaoMax'].forEach(k => { if (t[k] !== undefined) v[k] = t[k] }); delete v.malha; save() }
-app.addEventListener('change', e => { const t = e.target; if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (t.dataset.f === 'tipologia') { aplicaTip(t.value); render() } else if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() }
+app.addEventListener('change', e => { const t = e.target;
+  if (t.dataset.comop === 'on') { const v = S.f.obra; if (t.checked) { if (!v.com || !v.com.L) { const m = v.malha; v.com = m && m.gy ? { on: true, L: m.gy.slice(1).map((y, j) => { const A = m.bx ? m.bx[j] : m.gx; return { p: String(+(y - m.gy[j]).toFixed(2)).replace('.', ','), c: A.slice(1).map((x, a) => ({ n: 'Cômodo', w: String(+(x - A[a]).toFixed(2)).replace('.', ',') })) } }) } : comDef() } v.com.on = true } else if (v.com) v.com.on = false; save(); comRefresh(); const fo = $('fobra'); if (fo) fo.innerHTML = formHTML('obra', FO, v); return }
+  if (t.dataset.comf || t.dataset.comp) { const C = S.f.obra.com; if (!C) return; if (t.dataset.comp) C.L[+t.dataset.comp].p = t.value; else { const [li, ci, f] = t.dataset.comf.split(':'); C.L[+li].c[+ci][f] = t.value } save(); const id = t.dataset.comf || ''; comRefresh(); return }
+  if (S.view === 'obra' && t.dataset.f && ['uso', 'cob', 'beiral', 'balLado', 'caixa'].includes(t.dataset.f)) { S.f.obra[t.dataset.f] = t.value; save(); const fo = $('fobra'); if (fo) anchorKeep(t.closest('.f') ? fo : fo, () => { fo.innerHTML = formHTML('obra', FO, S.f.obra) }); return }
+  if (t.dataset.cfg) { S.cfg[t.dataset.cfg] = +t.value; save(); toast('Padrão salvo') } if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox')) { const form = S.view === 'obra' ? 'obra' : S.peca; S.f[form][t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(); if (t.dataset.f === 'tipologia') { aplicaTip(t.value); render() } else if (['tipo', 'sond'].includes(t.dataset.f)) render(); else if (S.view === 'pecas') resultPeca() }
   if (t.dataset.arm) { armApply(false); return }
   if (t.dataset.vz) { const [ax, i] = t.dataset.vz.split(':'); malhaOp(ax, 'set', +i, t.value); return }
   if (t.dataset.cfgt) { S.cfg[t.dataset.cfgt] = t.value.trim(); save(); toast('Salvo') } });
@@ -1339,6 +1402,13 @@ app.addEventListener('click', async e => {
   const zz = e.target.closest('[data-dgo]'); if (zz && !e.target.closest('button,a')) { const g = document.querySelector(`#diag [data-dgk="${CSS.escape(zz.dataset.dgo)}"]`) || $('diag'); if (g) { g.scrollIntoView({ block: 'center' }); g.classList.add('flash'); setTimeout(() => g.classList.remove('flash'), 1200) } return }
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
   if (d.go) { go(d.go); return }
+  if (d.comop && d.comop !== 'on') { const C = S.f.obra.com, [op, a1, a2] = d.comop.split(':'), li = +a1, ci = +a2; if (!C) return;
+    if (op === 'addc') C.L[li].c.push({ n: 'Quarto', w: '3' });
+    if (op === 'delc') C.L[li].c.splice(ci, 1);
+    if (op === 'addl') { const X = Math.max(...C.L.map(comTot)); C.L.push({ p: '3', c: [{ n: 'Quarto', w: String(+X.toFixed(2)).replace('.', ',') }] }) }
+    if (op === 'dell') C.L.splice(li, 1);
+    if (op === 'fit') { const X = Math.max(...C.L.map(comTot)), l = C.L[li], c = l.c[l.c.length - 1]; c.w = String(+(num(c.w) + X - comTot(l)).toFixed(2)).replace('.', ',') }
+    save(); comRefresh(); return }
   if (d.peca) { S.peca = d.peca; S.armOpen = false; save(); if (S.view !== 'pecas') go('pecas'); else render(); return }
   if (d.modo) { S.f[S.peca].modo = d.modo; save(); render(); return }
   if (d.edge) { const v = S.f.laje; v[d.edge] = v[d.edge] === 'e' ? 'a' : 'e'; save(); const bb = b; bb.classList.toggle('e'); bb.textContent = v[d.edge] === 'e' ? 'Engastada' : 'Apoiada'; resultPeca(); return }
