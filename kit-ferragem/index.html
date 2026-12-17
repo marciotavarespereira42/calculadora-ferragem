@@ -189,6 +189,8 @@ summary{min-height:48px}
 .tools button:not([aria-selected=true]){color:#f1f3f4}
 @media(max-width:600px){.row .btn{flex:1 1 100%;min-width:0}.btn{min-height:54px;font-size:17px}.tools{gap:8px}.tools button{min-height:66px}}
 @media(max-width:600px){.row[role=group] .btn{flex:1 1 0;min-width:0}}
+.aj .ajx{background:var(--soft);border-radius:12px;padding:12px 14px;margin:10px 0 4px;font-size:15px;line-height:1.45}
+.aj summary{font-size:17px}
 body:not([data-view=comprar]) .mini{display:none!important}@media(max-width:900px){body:not([data-view=comprar]){padding-bottom:0}}
 </style>
 </head>
@@ -619,7 +621,7 @@ const TDEF={
  cobrimento:{caa:'2',peca:'viga',seco:false,rig:false,qtd:''},
  checklist:{obra:'',peca:'',tipo:'tudo',on:{}},
  bitolas:{d:'10',kg:'100',n:'10'},
- cinta:{L:'3,5',sup:'aa',b:'14',h:'30',par:'2,8',g:'0',q:'0',fck:'25',caa:'2',nInf:'2',phiInf:'10',nSup:'2',phiSup:'8',phit:'5',s:'15',vis:'2d'}
+ cinta:{L:'3,5',sup:'aa',b:'14',h:'30',par:'2,8',g:'0',q:'0',a_lt:'0',a_le:'12',a_lu:'res',a_lr:true,a_l1:'0',a_l2:'0',a_tt:'0',a_t1:'0',a_t2:'0',a_tb:'0',a_cx:'0',a_cn:'2',p_on:true,p_b:'14',p_h:'30',p_H:'2,8',p_n:'4',p_phi:'10',p_phit:'5',p_s:'12',p_nc:'2',p_solo:'',fck:'25',caa:'2',nInf:'2',phiInf:'10',nSup:'2',phiSup:'8',phit:'5',s:'15',vis:'2d'}
 };
 st.t=store.t||{};for(const k in TDEF){st.t[k]=Object.assign({},TDEF[k],st.t[k]||{});if(k==='checklist')st.t[k].on=Object.assign({},(store.t&&store.t[k]&&store.t[k].on)||{})}
 st.view=store.view||'inicio';
@@ -975,6 +977,82 @@ function vgSugestoes(o){
  if(has(/apoio de extremidade|chegam ao apoio/))S.push('<b>Ancoragem:</b> a barra de baixo não tem espaço para ancorar no apoio. Use gancho na ponta ou um apoio (pilar) mais largo.');
  return S;
 }
+// ---------- Ajudante de cargas (laje, telhado e caixa d'água → kN/m na cinta) ----------
+// Pesos por m²: valores do motor (NBR 6120:2019: E.USOS, E.COBERTURAS, E.caixaPeso). Laje treliçada: valores aproximados de catálogo.
+const AJ_TREL={tc:[[12,1.6],[16,1.9],[20,2.3],[25,2.9]],te:[[12,1.1],[16,1.3],[20,1.5],[25,1.9]]};
+const AJ_LT=[['0','Não tem laje em cima'],['mac','Laje maciça (só concreto)'],['tc','Laje treliçada com lajota cerâmica'],['te','Laje treliçada com isopor (EPS)']];
+const AJ_TT=[['0','Não tem telhado'],['col','Telha cerâmica (colonial, portuguesa, romana)'],['fib','Telha de fibrocimento ou metálica']];
+function ajCalc(v){
+ const M=window.Motor||{},x=k=>{const n=num(v[k]);return n>0?n:0},L=num(v.L),o={g:0,q:0,li:[]};
+ const uso=(M.USOS||[]).find(u=>u.id===v.a_lu)||{q:1.5},cob=id=>((M.COBERTURAS||[]).find(c=>c.id===id)||{g:0}).g,qCob=((M.USOS||[]).find(u=>u.id==='cob')||{q:1}).q;
+ const laje=v.a_lt!=='0',tel=v.a_tt!=='0';
+ if(laje){const fx=(x('a_l1')+x('a_l2'))/2;let pp,nm;
+  if(v.a_lt==='mac'){const e=x('a_le');pp=25*e/100;nm=`laje maciça de ${fmt(e,0)} cm: ${fmtF(pp,2)} kN/m²`}
+  else{const T=AJ_TREL[v.a_lt],e=x('a_le'),r=T.reduce((a,b)=>Math.abs(b[0]-e)<Math.abs(a[0]-e)?b:a);pp=r[1];nm=`laje treliçada de ${r[0]} cm (${v.a_lt==='tc'?'lajota cerâmica':'isopor'}): ${fmtF(pp,2)} kN/m²`}
+  const rv=v.a_lr?1.0:0,tl=tel?cob(v.a_tt==='col'?'colL':'emb'):0,qq=tel?qCob:uso.q;
+  o.g+=(pp+rv+tl)*fx;o.q+=qq*fx;
+  o.li.push(`Laje: faixa de ${fmt(fx,2)} m (metade de ${fmt(x('a_l1'),2)} m + metade de ${fmt(x('a_l2'),2)} m) × (${nm}${rv?' + piso e reboco 1,00':''}${tl?` + telhado em cima ${fmtF(tl,2)}`:''}) = <b>${fmtF((pp+rv+tl)*fx,2)} kN/m</b> fixa e ${fmtF(qq,2)} × ${fmt(fx,2)} = <b>${fmtF(qq*fx,2)} kN/m</b> de uso${tel?' (laje com telhado: só manutenção)':''}.`)}
+ else if(tel){const fx=(x('a_t1')+x('a_t2'))/2+x('a_tb'),gT=cob(v.a_tt);o.g+=gT*fx;o.q+=qCob*fx;
+  o.li.push(`Telhado: faixa de ${fmt(fx,2)} m (metade de ${fmt(x('a_t1'),2)} m + metade de ${fmt(x('a_t2'),2)} m${x('a_tb')?` + beiral de ${fmt(x('a_tb'),2)} m`:''}) × ${fmtF(gT,2)} kN/m² (telha, madeiramento e forro leve) = <b>${fmtF(gT*fx,2)} kN/m</b> fixa e ${fmtF(qCob,2)} × ${fmt(fx,2)} = <b>${fmtF(qCob*fx,2)} kN/m</b> de manutenção.`)}
+ const cx=num(v.a_cx);if(cx>0&&L>0){const W=(M.caixaPeso?M.caixaPeso(cx):10*cx/1000+.5),n=Math.max(1,Math.round(num(v.a_cn))||1),P=W/n,w=2*P/L;o.g+=w;
+  o.li.push(`Caixa d'água de ${fmt(cx,0)} L cheia: ${fmtF(W,2)} kN (≈ ${fmt(W*100,0)} kg) dividida por ${n} ${n>1?'cintas ou vigas':'cinta'} = ${fmtF(P,2)} kN nesta cinta. Considerada no pior lugar (meio do vão): equivale a <b>${fmtF(w,2)} kN/m</b>.`)}
+ o.g=Math.round(o.g*100)/100;o.q=Math.round(o.q*100)/100;return o;
+}
+function formAjuda(v){
+ const sel=(k,l,o,h)=>TF('cinta',k,l,'',h||'',{wide:1,sel:o});
+ return `<details class="adv aj" id="ajBox"${v.a_open?' open':''}><summary>🧮 Não sabe o peso? Calcule aqui: laje, telhado e caixa d’água</summary>
+ <div class="ajx"><b>Qual medida colocar?</b> Só a faixa que se apoia <b>nesta cinta</b>, nunca a casa toda. A laje ou o telhado se apoia nesta cinta e na parede ou viga do outro lado, e cada uma segura mais ou menos a metade.<br><br>
+ <b>Exemplo:</b> a cinta fica entre a sala e o quarto. A sala tem 4 m (desta cinta até a parede do outro lado) e o quarto tem 3 m. Coloque 4 e 3: o kit soma a metade de cada, 2 + 1,5 = <b>3,5 m</b> de laje em cima desta cinta. Se a cinta é de parede de fora, só tem cômodo de um lado: coloque 0 no outro.<br><br>
+ Meça sempre <b>atravessando o cômodo</b>, no sentido que cruza a cinta (não ao longo dela).</div>
+ <div class="fields">
+ ${sel('a_lt','Laje em cima da cinta',AJ_LT,'Laje treliçada só pesa nesta cinta se as vigotas (trilhos) se apoiam nela. Se as vigotas correm ao lado da cinta, escolha “Não tem laje”.')}
+ ${TF('cinta','a_le','Altura total da laje','cm','Treliçada: 12, 16, 20 ou 25 cm (o kit usa a mais próxima).')}
+ ${sel('a_lu','Para que serve a laje',[['res','Piso de casa: sala, quarto, cozinha, banheiro'],['serv','Área de serviço, lavanderia'],['cob','Laje de forro ou cobertura (só manutenção)']])}
+ ${TF('cinta','a_l1','Cômodo de um lado','m','Desta cinta até a próxima parede ou viga.')}${TF('cinta','a_l2','Cômodo do outro lado','m','0 se não tiver.')}
+ ${TF('cinta','a_lr','Tem contrapiso, piso e reboco por baixo (soma 1 kN/m²)','','',{chk:1})}
+ ${sel('a_tt','Telhado',AJ_TT,'Se tem laje, o telhado fica em cima dela e já entra na conta da laje.')}
+ ${TF('cinta','a_t1','Telhado de um lado','m','Sem laje: desta cinta até o próximo apoio do telhado.')}${TF('cinta','a_t2','Telhado do outro lado','m','0 se não tiver.')}
+ ${TF('cinta','a_tb','Beiral que sai para fora','m','A aba do telhado para fora da parede. 0 se não tiver.')}
+ ${sel('a_cx',"Caixa d’água em cima",[['0','Não tem'],...((window.Motor&&Motor.CAIXAS)||[0,310,500,750,1000,1500,2000,3000]).filter(x=>x>0).map(x=>[String(x),x+' litros'])])}
+ ${TF('cinta','a_cn','Quantas cintas ou vigas seguram a caixa','un','Normalmente 2.')}
+ </div><div id="ajRes"></div></details>`;
+}
+function ajRender(){
+ const el=$('ajRes');if(!el)return;const v=st.t.cinta,o=ajCalc(v);
+ if(!o.li.length){el.innerHTML='<p class="muted" style="margin:10px 0 0">Escolha a laje, o telhado ou a caixa d’água para ver o peso.</p>';return}
+ el.innerHTML=`<ul class="sug" style="margin-top:12px">${o.li.map(x=>`<li>${x}</li>`).join('')}</ul>
+ <div class="kv"><div>Outras cargas fixas</div><div>${fmtF(o.g,2)} kN/m (≈ ${fmt(o.g*100,0)} kgf/m)</div><div>Carga de uso</div><div>${fmtF(o.q,2)} kN/m (≈ ${fmt(o.q*100,0)} kgf/m)</div></div>
+ <button class="btn pri full" type="button" id="ajUse" style="margin-top:10px">Usar esses valores no cálculo</button>
+ <p class="muted" style="margin:8px 0 0">Substitui os campos “Outras cargas fixas” e “Carga de uso”. A parede continua no campo dela. Pesos de referência da NBR 6120:2019; laje treliçada com valores aproximados de catálogo. Se o projeto der as cargas, <b>vale o projeto</b>.</p>`;
+}
+// ---------- Pilar e sapata (motor NBR 6118 / NBR 6122, sem alterações) ----------
+const PSOLOS=[['','Não sei (o kit usa solo fraco: 50 kPa)',50,'fraco'],['mole','Fraco: argila mole, areia fofa, aterro, terreno que afunda o pé (50 kPa)',50,'fraco'],['medio','Médio: argila média, areia meio compacta (100 kPa)',100,'médio'],['firme','Firme: argila dura, areia compacta, difícil de cavar (150 kPa)',150,'firme']];
+function pilarRun(v,r){
+ const M=window.Motor;if(!M||!M.pilar||!r||!r.reac)return null;
+ const x={};['p_b','p_h','p_H','p_n','p_s','p_nc'].forEach(k=>x[k]=num(v[k]));const bad=[];
+ if(!(x.p_b>0))bad.push('p_b');if(!(x.p_h>0))bad.push('p_h');if(!(x.p_H>0))bad.push('p_H');if(!(x.p_n>=4))bad.push('p_n');if(!(x.p_s>0))bad.push('p_s');if(!(x.p_nc>=1))bad.push('p_nc');
+ if(bad.length)return {bad};
+ const sup=r.inp.sup,R=Math.max(0,...r.reac.filter((q,i)=>sup[i]!=='l').map(q=>q.Rk)),nc=Math.round(x.p_nc),Nk=R*nc;
+ const b=Math.min(x.p_b,x.p_h),h=Math.max(x.p_b,x.p_h);let pl,sp;
+ try{pl=M.pilar({b,h,le:x.p_H,Nk,Mxa:0,Mxb:0,Mya:0,Myb:0,fck:+v.fck,caa:+v.caa,modo:'ver',ver:{n:Math.round(x.p_n),phi:+v.p_phi,phit:+v.p_phit,s:x.p_s}})}catch(e){pl={err:'Não foi possível calcular o pilar com esses dados.'}}
+ const so=PSOLOS.find(o=>o[0]===(v.p_solo||''))||PSOLOS[0];
+ try{sp=M.sapata({a0:b,b0:h,Nk,Mk:0,sigmaEst:so[2],soloNome:so[3],Df:1,phiPilar:+v.p_phi,fck:+v.fck,caa:+v.caa})}catch(e){sp={err:'Não foi possível estimar a sapata.'}}
+ return {R,nc,Nk,pl,sp,so,b,h};
+}
+function pilarHtml(P){
+ if(!P)return '';
+ if(P.bad)return '<h3 style="margin-top:18px">Pilar e sapata</h3><p class="err">Confira os campos do pilar em vermelho (pilar com pelo menos 4 barras e números maiores que zero).</p>';
+ const pl=P.pl,ok=pl&&!pl.err&&pl.status==='ok',fails=pl&&pl.checks?pl.checks.filter(c=>c.st==='fail'):[];
+ let h=`<h3 style="margin-top:18px">Pilar que segura a cinta</h3><div class="vst ${ok?'g':'b'}"><b>${ok?'✓ Atende':'✗ Não atende'}</b><span>${pl.err?esc(pl.err):ok?`Pilar ${fmt(P.b,0)} × ${fmt(P.h,0)} cm com ${num(st.t.cinta.p_n)} Ø ${fmtF(+st.t.cinta.p_phi,1).replace(',0','')} mm aguenta a carga.`:`${fails.length} verificaç${fails.length>1?'ões não passaram':'ão não passou'}.`}</span></div>
+ <p class="muted" style="margin:8px 0 0">Carga no pilar: ${fmtF(P.R,1)} kN desta cinta × ${P.nc} cinta${P.nc>1?'s':''} = <b>${fmtF(P.Nk,1)} kN</b> (≈ ${fmt(P.Nk*100,0)} kg), mais o peso do próprio pilar.${P.nc>1?' Considerei as outras cintas com a mesma carga desta.':''}</p>`;
+ if(fails.length)h+=`<ul class="sug">${fails.map(c=>`<li>${esc(c.t)}${c.fazer?`<small style="display:block">${esc(c.fazer)}</small>`:''}</li>`).join('')}</ul><p class="muted" style="margin:6px 0 0">Para passar: aumente a seção do pilar, use mais barras ou bitola maior, ou suba o fck.</p>`;
+ const sp=P.sp;
+ if(sp&&!sp.err&&sp.status!=='out'&&sp.dim&&sp.dim.A>0){const A=Math.ceil(sp.dim.A*10-1e-9)*10,B=Math.ceil(sp.dim.B*10-1e-9)*10;
+  h+=`<h3 style="margin-top:16px">Sapata (orientação)</h3><div class="big"><b>${A} × ${B} cm</b><span>tamanho mínimo da sapata, com ${fmt(sp.dim.h*100,0)} cm de altura<small>Solo ${P.so[3]} (${P.so[2]} kPa)${P.so[0]===''?', usado porque você não informou o terreno':''} · a 1 m de profundidade</small></span></div>
+  <p class="note" style="margin:8px 0 0;font-size:15px"><b>É só orientação.</b> O tamanho da sapata depende do solo, e só a sondagem e o engenheiro confirmam. Nunca faça menor que isso.</p>`}
+ else h+=`<h3 style="margin-top:16px">Sapata (orientação)</h3><p class="err">${sp&&sp.err?esc(sp.err):'Com essa carga e esse solo, a sapata comum não resolve. Procure um engenheiro.'}</p>`;
+ return h;
+}
 function formViga(){
  const v=st.t.cinta;
  $('f-cinta').innerHTML=`<p class="note" style="margin:0 0 14px;font-size:15px"><b>Uso consultivo.</b> Simula e confere uma viga ou cinta de um vão, com os critérios da NBR 6118. <b>Não substitui o projeto estrutural</b> calculado e assinado por engenheiro (ART/RRT).</p>
@@ -985,18 +1063,28 @@ function formViga(){
  ${TF('cinta','par','Altura da parede em cima','m','Tijolo rebocado: '+fmt(PAREDE_KN*100,0)+' kg/m² × altura ('+fmt(PAREDE_KN,1)+' kN/m por metro de altura). Deixe 0 se não tiver.')}
  ${TF('cinta','g','Outras cargas fixas','kN/m','Laje, telhado, caixa d’água… 1 kN/m ≈ 100 kgf/m.')}
  ${TF('cinta','q','Carga de uso','kN/m','Pessoas e móveis que a peça recebe.')}
+ ${formAjuda(v)}
  ${TF('cinta','fck','Concreto (fck)','','',{sel:[20,25,30,35,40].map(x=>[x,'C'+x])})}
  ${TF('cinta','caa','Lugar da obra','','Define o cobrimento.',{wide:1,sel:CAA})}</div>
  <div class="grp">Armação que você quer conferir</div><div class="fields">
  ${TF('cinta','nInf','Barras de baixo','un')}${TF('cinta','phiInf','Bitola de baixo','','',{sel:BITSEL(25,1).filter(b=>b[0]>=6.3)})}
  ${TF('cinta','nSup','Barras de cima','un',v.sup==='bal'?'No balanço, as barras de cima são as principais.':'')}${TF('cinta','phiSup','Bitola de cima','','',{sel:BITSEL(25,1).filter(b=>b[0]>=6.3)})}
  ${TF('cinta','phit','Bitola do estribo','','',{sel:BITSEL(10,1).filter(b=>b[0]>=5)})}${TF('cinta','s','Estribo a cada','cm')}</div>
+ <div class="grp">Pilar que segura a cinta e sapata</div>
+ ${TF('cinta','p_on','Conferir também o pilar e o tamanho da sapata','','',{chk:1})}
+ <div class="fields">
+ ${TF('cinta','p_b','Pilar: largura','cm','Mínimo 14 cm.')}${TF('cinta','p_h','Pilar: outro lado','cm')}
+ ${TF('cinta','p_H','Altura do pilar','m','Do chão (ou da sapata) até a cinta.')}${TF('cinta','p_nc','Quantas cintas chegam no pilar','un','Pilar de canto: 2. No meio de uma parede com outra parede chegando: 3.')}
+ ${TF('cinta','p_n','Barras do pilar','un','Mínimo 4, uma em cada canto.')}${TF('cinta','p_phi','Bitola das barras','','',{sel:BITSEL(25,1).filter(b=>b[0]>=10)})}
+ ${TF('cinta','p_phit','Bitola do estribo','','',{sel:BITSEL(10,1).filter(b=>b[0]>=5)})}${TF('cinta','p_s','Estribo a cada','cm')}
+ ${TF('cinta','p_solo','Como é o terreno (para a sapata)','','Não sabe? Deixe “Não sei”: o kit usa o solo fraco, que dá a sapata maior e mais segura.',{wide:1,sel:PSOLOS.map(o=>[o[0],o[1]])})}
+ </div>
  <div class="row" style="margin-top:14px"><button class="btn" type="button" id="vgEx">Voltar ao exemplo</button></div>${guideViga()}`;
 }
 const guideViga=()=>'<div class="guide"><span aria-hidden="true">📘</span><div>Armadura positiva, negativa e estribos: capítulo <b>Vigas sem mistério</b> do Guia.</div></div>';
 let vgLast=null;
 function resViga(){
- const v=st.t.cinta,o=vgRun(v);badF('cinta',o.bad||[]);vgLast=o;
+ ajRender();const v=st.t.cinta,o=vgRun(v);badF('cinta',o.bad||[]);vgLast=o;
  if(o.bad){$('r-cinta').innerHTML=`<h2>Resultado</h2><p class="err" style="margin-top:12px">Confira os campos em vermelho. O vão precisa ter pelo menos 0,50 m e os outros números têm que ser maiores que zero.</p>`;return}
  if(o.err){$('r-cinta').innerHTML=`<h2>Resultado</h2><p class="err" style="margin-top:12px">${esc(o.err)}</p>`;return}
  const r=o.r,ok=r.status==='ok',fails=r.checks.filter(c=>c.st==='fail'),warn=r.checks.filter(c=>c.st!=='fail'&&c.st!=='ok');
@@ -1012,8 +1100,10 @@ function resViga(){
  ${(()=>{const bl=r.inp.sup.includes('l'),a=bl?r.sup:r.inf;return `<div><small>Aço ${bl?'de cima':'de baixo'}</small><strong>${fmtF(a.As,2)} cm²</strong><small>${a.n} Ø ${fmtF(a.phi,1).replace(',0','')} mm</small></div>`})()}</div>`;
  h+=dmf(r);
  h+=`<div class="row" style="margin:10px 0 0;gap:8px" role="group" aria-label="Visualização"><button class="btn${v.vis==='2d'?' pri':''}" type="button" data-vis="2d">Esquema 2D</button><button class="btn${v.vis==='3d'?' pri':''}" type="button" data-vis="3d">Ver em 3D</button></div><div id="vgVis">${v.vis==='3d'?'<div id="vg3d" class="v3d"><p class="muted" style="padding:16px">Carregando o 3D…</p></div><p class="muted" style="margin:4px 0 0">Arraste para girar · pinça ou roda do mouse para aproximar. Vermelho: região de maior momento. Laranja: perto dos apoios, onde o cortante é maior.</p><label class="chk" style="min-height:36px"><input type="checkbox" id="vgArm" checked> Mostrar armadura</label>':esquema(r)}</div>`;
+ const PL=v.p_on?pilarRun(v,r):null;badF('cinta',[...(o.bad||[]),...(PL&&PL.bad?PL.bad:[])]);
  const S=vgSugestoes(o);
  if(S.length)h+=`<h3 style="margin-top:16px">Sugestões para melhorar</h3><ul class="sug">${S.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+ h+=pilarHtml(PL);
  h+=`<details${ok?'':' open'}><summary>Todas as verificações (${r.checks.length})</summary><ul class="vck">${r.checks.map(c=>`<li class="${c.st}"><span class="st ${c.st==='ok'?'g':'w'}">${c.st==='ok'?'✓':'!'}</span><div>${esc(c.t)}${c.st!=='ok'&&c.fazer?`<small>${esc(c.fazer)}</small>`:''}</div></li>`).join('')}</ul></details>`;
  h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
  $('r-cinta').innerHTML=h;
@@ -1104,6 +1194,7 @@ MAIN.addEventListener('change',e=>{const t=e.target.dataset.t,k=e.target.dataset
  if((FORMCHG[t]||[]).includes(k)||(t==='cobrimento'&&k==='peca')){FORM[t]();const n=$(`t-${t}-${k}`);if(n)n.focus()}RES[t]()});
 MAIN.addEventListener('click',async e=>{const id=e.target.id;
  if(id==='vgEx'){st.t.cinta={...TDEF.cinta};save();formViga();resViga();return}
+ if(id==='ajUse'){const o=ajCalc(st.t.cinta);st.t.cinta.g=fmtF(o.g,2);st.t.cinta.q=fmtF(o.q,2);st.t.cinta.a_open=true;save();formViga();resViga();toast('Cargas colocadas no cálculo');$('t-cinta-g')?.scrollIntoView({block:'center'});return}
  if(e.target.dataset.vis){st.t.cinta.vis=e.target.dataset.vis;save();resViga();return}
  if(id==='pjEx'){st.t.projeto={...TDEF.projeto};save();formProjeto();resProjeto();return}
  if(id==='pjClr'){st.t.projeto.txt='';save();formProjeto();resProjeto();$('t-projeto-txt').focus();return}
@@ -1114,6 +1205,8 @@ MAIN.addEventListener('click',async e=>{const id=e.target.id;
 });
 async function copyText(txt){try{await navigator.clipboard.writeText(txt);return true}catch(err){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();return ok}}
 MAIN.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.dataset.t){e.preventDefault();const box=e.target.closest('.card');const all=[...box.querySelectorAll('input:not([type=checkbox]),select,textarea')].filter(n=>n.offsetParent);const i=all.indexOf(e.target);if(all[i+1])all[i+1].focus();else e.target.blur()}});
+
+document.addEventListener('toggle',e=>{if(e.target.id==='ajBox'){st.t.cinta.a_open=e.target.open;save()}},true);
 
 renderHome();const h0=location.hash.slice(1);
 if(ELS[h0]&&!ELS[h0].hide){st.tab=h0;setView('comprar',{keepHash:1})}else if(TOOLS.some(t=>t[0]===h0))setView(h0,{keepHash:1});else setView(st.view);

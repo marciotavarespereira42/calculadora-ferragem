@@ -68,3 +68,5 @@ summary{min-height:48px}
 .tools button:not([aria-selected=true]){color:#f1f3f4}
 @media(max-width:600px){.row .btn{flex:1 1 100%;min-width:0}.btn{min-height:54px;font-size:17px}.tools{gap:8px}.tools button{min-height:66px}}
 @media(max-width:600px){.row[role=group] .btn{flex:1 1 0;min-width:0}}
+.aj .ajx{background:var(--soft);border-radius:12px;padding:12px 14px;margin:10px 0 4px;font-size:15px;line-height:1.45}
+.aj summary{font-size:17px}
