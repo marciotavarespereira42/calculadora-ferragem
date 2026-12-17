@@ -8,7 +8,7 @@ def rep(s,a,b,cnt=1):
     assert s.count(a)==cnt,(a,s.count(a)); return s.replace(a,b)
 h=old
 h=rep(h,'<title>Calculadora de ferragem</title>','<title>Kit Ferragem na Obra</title>')
-h=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="Kit Ferragem na Obra, da APEX: app de celular que acompanha o Guia Completo de Ferragens. Calcula quantas barras de aço comprar com plano de corte, explica as linhas do quadro de ferros do projeto (N1 – 3 Ø 10,0 C=444), dá comprimento de emenda, ancoragem e gancho pela NBR 6118, medida e corte de estribo, cobrimento e espaçador, checklist antes de concretar com relatório no WhatsApp e tabela de bitolas. Visual limpo, letras grandes, destaque em laranja.">',h)
+h=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="Kit Ferragem na Obra: app de celular com ferramentas de ferragem para a sua obra. Calcula quantas barras de aço comprar com plano de corte, explica as linhas do quadro de ferros do projeto (N1 – 3 Ø 10,0 C=444), dá comprimento de emenda, ancoragem e gancho pela NBR 6118, medida e corte de estribo, cobrimento e espaçador, checklist antes de concretar com relatório no WhatsApp e tabela de bitolas. Visual limpo, letras grandes, destaque em laranja.">',h)
 h=re.sub(r'<meta name="description" content="[^"]*">','<meta name="description" content="Kit Ferragem na Obra: aço para comprar, leitura do projeto, emendas e ganchos, estribo, cobrimento e checklist antes de concretar.">',h)
 h=rep(h,'content="Ferragem">','content="Kit Ferragem">')
 h=rep(h,'</style>',css+'</style>')
@@ -35,5 +35,7 @@ h=rep(h,"localStorage.getItem('calcFerragem')","localStorage.getItem('kitFerrage
 h=rep(h,"localStorage.setItem('calcFerragem',","localStorage.setItem('kitFerragem',")
 h=rep(h,"<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>${anyP","${conc>0?`<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>`:''}${anyP")
 h=rep(h,'<script>\n{','<script src="engine.js"></script>\n<script>\n{')
+h=rep(h,'Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). *Arame:','Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). Margem aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar de ${fmt(st.marg,0)}%. *Arame:')
+h=rep(h,'A margem cobre erro de corte e barra torta.','A margem cobre erro de corte e barra torta. Ela é aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar da margem.')
 (B/'index.html').write_text(h)
 print(len(h))

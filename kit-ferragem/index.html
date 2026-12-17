@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kit Ferragem na Obra</title>
-<meta name="claude:search" content="Kit Ferragem na Obra, da APEX: app de celular que acompanha o Guia Completo de Ferragens. Calcula quantas barras de aço comprar com plano de corte, explica as linhas do quadro de ferros do projeto (N1 – 3 Ø 10,0 C=444), dá comprimento de emenda, ancoragem e gancho pela NBR 6118, medida e corte de estribo, cobrimento e espaçador, checklist antes de concretar com relatório no WhatsApp e tabela de bitolas. Visual limpo, letras grandes, destaque em laranja.">
+<meta name="claude:search" content="Kit Ferragem na Obra: app de celular com ferramentas de ferragem para a sua obra. Calcula quantas barras de aço comprar com plano de corte, explica as linhas do quadro de ferros do projeto (N1 – 3 Ø 10,0 C=444), dá comprimento de emenda, ancoragem e gancho pela NBR 6118, medida e corte de estribo, cobrimento e espaçador, checklist antes de concretar com relatório no WhatsApp e tabela de bitolas. Visual limpo, letras grandes, destaque em laranja.">
 <meta name="description" content="Kit Ferragem na Obra: aço para comprar, leitura do projeto, emendas e ganchos, estribo, cobrimento e checklist antes de concretar.">
 <meta name="theme-color" content="#22282c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -173,6 +173,22 @@ textarea:focus{border-color:var(--acc)}
 .vck{list-style:none;padding:0;margin:6px 0}.vck li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}.vck li small{display:block;color:var(--mut);font-size:13px}
 .vck li.fail .st{background:var(--err);color:#fff}
 .v3d{border-radius:12px;background:var(--bg);overflow:hidden;min-height:180px;margin-top:10px}.v3d canvas{display:block;width:100%!important;height:auto!important}
+/* 1.2 polimento: botões fáceis de tocar, espaçamento e contraste */
+.btn{min-height:52px;padding:12px 20px;border-radius:12px;font-size:16px;line-height:1.2;text-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri:hover,.btn.wa:hover{filter:brightness(1.06)}
+.btn.pri{color:#111;font-weight:800}
+.btn.full,.btn.pri.full{width:100%;margin-top:14px}
+.row{gap:12px}
+.row .btn{flex:1 1 auto;min-width:150px}
+.fields{gap:14px 14px}
+.grp{margin:22px 0 10px}
+summary{min-height:48px}
+.tools button,.ptabs button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.tools button:active,.ptabs button:active{filter:brightness(1.15)}
+.tools button:not([aria-selected=true]){color:#f1f3f4}
+@media(max-width:600px){.row .btn{flex:1 1 100%;min-width:0}.btn{min-height:54px;font-size:17px}.tools{gap:8px}.tools button{min-height:66px}}
+@media(max-width:600px){.row[role=group] .btn{flex:1 1 0;min-width:0}}
 body:not([data-view=comprar]) .mini{display:none!important}@media(max-width:900px){body:not([data-view=comprar]){padding-bottom:0}}
 </style>
 </head>
@@ -180,7 +196,7 @@ body:not([data-view=comprar]) .mini{display:none!important}@media(max-width:900p
 <header>
  <div class="wrap">
   <div>
-   <span class="tag">APEX · acompanha o Guia Completo de Ferragens</span>
+   <span class="tag">Ferramentas de ferragem para a sua obra</span>
    <h1>Kit Ferragem na Obra</h1>
    <p>As contas da armação na palma da mão: quanto aço comprar, o que quer dizer cada linha do projeto, emenda, gancho, estribo, cobrimento e o checklist antes de concretar.</p>
   </div>
@@ -264,7 +280,7 @@ body:not([data-view=comprar]) .mini{display:none!important}@media(max-width:900p
 
 </main>
 
-<footer><div class="wrap">Kit Ferragem na Obra · APEX Empreendimentos · @apexempreendimentosrj<br>Material de apoio ao Guia Completo de Ferragens. Não substitui o projeto estrutural nem o acompanhamento de profissional habilitado. Os dados ficam só no seu aparelho.</div></footer>
+<footer><div class="wrap">Kit Ferragem na Obra — ferramentas de ferragem para a sua obra.<br>Uso consultivo. Não substitui o projeto estrutural nem o acompanhamento de profissional habilitado. Os dados ficam só no seu aparelho.</div></footer>
 <div class="toast" id="toast" role="status"></div>
 <div class="mini no-print" id="mini"></div>
 
@@ -505,7 +521,7 @@ function renderRes(){
  <button class="btn pri full" id="add" type="button" style="margin-top:14px">+ Adicionar à lista de compras</button>
  <details><summary>Lista de peças cortadas</summary>${pieceTable(o.pc)}${lap?'<p class="muted">Peças maiores que 12 m levam emenda de 50 vezes a bitola, já somada.</p>':''}</details>
  <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
- <p class="muted" style="margin:12px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). *Arame: regra prática de 2% do peso do aço. Concreto sem perdas.</p>`;
+ <p class="muted" style="margin:12px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). Margem aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar de ${fmt(st.marg,0)}%. *Arame: regra prática de 2% do peso do aço. Concreto sem perdas.</p>`;
 }
 function itemLabel(el,v){const o=calc(el,v);const nm=String(v.nome||ELS[el].t).trim()||ELS[el].t;const x=k=>fmt(num(v[k]));
  const d={laje:`${x('A')} × ${x('B')} m`,viga:`${x('L')} m, ${x('b')}×${x('h')} cm`,pilar:`${x('H')} m, ${x('b')}×${x('h')} cm`,sapata:`${x('A')}×${x('B')} cm`,avulsa:'',linha:''}[el];
@@ -524,7 +540,7 @@ function renderList(){
  <h3 style="margin-top:18px">Comprar (barras de 12 m)</h3>
  <div class="buy">${rows}</div>
  <div class="tot" style="margin-top:14px"><div><small>Aço total</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,used*.02),1)} kg</strong></div>${conc>0?`<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>`:''}${anyP?`<div><small>Custo do aço</small><strong>R$ ${fmtF(total,2)}</strong></div>`:''}</div>
- <div class="row" style="margin:6px 0 14px"><div class="f" style="width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(st.marg).replace('.',','))}"><span>%</span></div></div><p class="muted" style="flex:1;min-width:200px;margin:18px 0 0">O plano de corte já reaproveita as sobras entre todas as peças. A margem cobre erro de corte e barra torta.</p></div>
+ <div class="row" style="margin:6px 0 14px"><div class="f" style="width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(st.marg).replace('.',','))}"><span>%</span></div></div><p class="muted" style="flex:1;min-width:200px;margin:18px 0 0">O plano de corte já reaproveita as sobras entre todas as peças. A margem cobre erro de corte e barra torta. Ela é aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar da margem.</p></div>
  <details><summary>Plano de corte da obra inteira (para o armador)</summary>${cutPlan(opt)}</details>
  <div class="row" style="margin-top:16px"><button class="btn pri" id="copy" type="button">Copiar lista</button><a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn" id="clear" type="button">${confirmClear?'Toque de novo para apagar':'Limpar lista'}</button></div>`;
  $('wa').href='https://wa.me/?text='+encodeURIComponent(listText());
@@ -673,7 +689,7 @@ function resProjeto(){
   <div class="tot"><div><small>Aço das barras</small><strong>${fmt(liq,1)} kg</strong></div><div><small>Comprando barras de 12 m</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,liq*.02),1)} kg</strong></div></div>
   <button class="btn pri full" id="pjAdd" type="button">+ Adicionar à lista de compras</button>
   <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
-  <p class="muted" style="margin:10px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras).</p>`}
+  <p class="muted" style="margin:10px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). Margem aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar de ${fmt(st.marg,0)}%.</p>`}
  $('r-projeto').innerHTML=h;
 }
 
@@ -915,11 +931,11 @@ function resBit(){
  $('convRes').innerHTML=h;
 }
 
-// ---------- 7. Verificar viga ou cinta (motor da Calculadora Estrutural APEX, sem alterações) ----------
+// ---------- 7. Verificar viga ou cinta (motor de cálculo NBR 6118, sem alterações) ----------
 const Mo=window.Motor||{};
 const SUPV={aa:['a','a'],ea:['e','a'],ee:['e','e'],bal:['e','l']};
 const SUPN={aa:'Apoiada nas duas pontas',ea:'Engastada numa ponta e apoiada na outra',ee:'Engastada nas duas pontas',bal:'Balanço (presa numa ponta, solta na outra)'};
-const PAREDE_KN=1.8; // kN/m por metro de altura de parede (mesmo valor da Calculadora APEX)
+const PAREDE_KN=1.8; // kN/m por metro de altura de parede (= 180 kgf/m² de parede)
 function vgInput(v){
  const x={};for(const k in v)x[k]=num(v[k]);const bad=[];
  if(!(x.L>=.5))bad.push('L');if(!(x.b>0))bad.push('b');if(!(x.h>0))bad.push('h');if(!(x.nInf>=1))bad.push('nInf');if(!(x.s>0))bad.push('s');
@@ -966,7 +982,7 @@ function formViga(){
  ${TF('cinta','L','Vão (comprimento entre apoios)','m')}${TF('cinta','sup','Como ela se apoia','','',{wide:1,sel:Object.entries(SUPN)})}
  ${TF('cinta','b','Largura','cm')}${TF('cinta','h','Altura','cm')}</div>
  <div class="grp">Cargas em cima da peça</div><div class="fields">
- ${TF('cinta','par','Altura da parede em cima','m','Tijolo rebocado: '+fmt(PAREDE_KN,1)+' kN/m por metro de altura. Deixe 0 se não tiver.')}
+ ${TF('cinta','par','Altura da parede em cima','m','Tijolo rebocado: '+fmt(PAREDE_KN*100,0)+' kg/m² × altura ('+fmt(PAREDE_KN,1)+' kN/m por metro de altura). Deixe 0 se não tiver.')}
  ${TF('cinta','g','Outras cargas fixas','kN/m','Laje, telhado, caixa d’água… 1 kN/m ≈ 100 kgf/m.')}
  ${TF('cinta','q','Carga de uso','kN/m','Pessoas e móveis que a peça recebe.')}
  ${TF('cinta','fck','Concreto (fck)','','',{sel:[20,25,30,35,40].map(x=>[x,'C'+x])})}
@@ -999,7 +1015,7 @@ function resViga(){
  const S=vgSugestoes(o);
  if(S.length)h+=`<h3 style="margin-top:16px">Sugestões para melhorar</h3><ul class="sug">${S.map(x=>`<li>${x}</li>`).join('')}</ul>`;
  h+=`<details${ok?'':' open'}><summary>Todas as verificações (${r.checks.length})</summary><ul class="vck">${r.checks.map(c=>`<li class="${c.st}"><span class="st ${c.st==='ok'?'g':'w'}">${c.st==='ok'?'✓':'!'}</span><div>${esc(c.t)}${c.st!=='ok'&&c.fazer?`<small>${esc(c.fazer)}</small>`:''}</div></li>`).join('')}</ul></details>`;
- h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023 com o mesmo motor da Calculadora Estrutural APEX. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
+ h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
  $('r-cinta').innerHTML=h;
  if(v.vis==='3d')vg3d(r);
 }

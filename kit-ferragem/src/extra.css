@@ -52,3 +52,19 @@ textarea:focus{border-color:var(--acc)}
 .vck{list-style:none;padding:0;margin:6px 0}.vck li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}.vck li small{display:block;color:var(--mut);font-size:13px}
 .vck li.fail .st{background:var(--err);color:#fff}
 .v3d{border-radius:12px;background:var(--bg);overflow:hidden;min-height:180px;margin-top:10px}.v3d canvas{display:block;width:100%!important;height:auto!important}
+/* 1.2 polimento: botões fáceis de tocar, espaçamento e contraste */
+.btn{min-height:52px;padding:12px 20px;border-radius:12px;font-size:16px;line-height:1.2;text-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri:hover,.btn.wa:hover{filter:brightness(1.06)}
+.btn.pri{color:#111;font-weight:800}
+.btn.full,.btn.pri.full{width:100%;margin-top:14px}
+.row{gap:12px}
+.row .btn{flex:1 1 auto;min-width:150px}
+.fields{gap:14px 14px}
+.grp{margin:22px 0 10px}
+summary{min-height:48px}
+.tools button,.ptabs button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.tools button:active,.ptabs button:active{filter:brightness(1.15)}
+.tools button:not([aria-selected=true]){color:#f1f3f4}
+@media(max-width:600px){.row .btn{flex:1 1 100%;min-width:0}.btn{min-height:54px;font-size:17px}.tools{gap:8px}.tools button{min-height:66px}}
+@media(max-width:600px){.row[role=group] .btn{flex:1 1 0;min-width:0}}

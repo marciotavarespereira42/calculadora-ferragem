@@ -108,7 +108,7 @@ function resProjeto(){
   <div class="tot"><div><small>Aço das barras</small><strong>${fmt(liq,1)} kg</strong></div><div><small>Comprando barras de 12 m</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,liq*.02),1)} kg</strong></div></div>
   <button class="btn pri full" id="pjAdd" type="button">+ Adicionar à lista de compras</button>
   <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
-  <p class="muted" style="margin:10px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras).</p>`}
+  <p class="muted" style="margin:10px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). Margem aplicada arredondando para barra inteira: em pedidos pequenos a sobra pode passar de ${fmt(st.marg,0)}%.</p>`}
  $('r-projeto').innerHTML=h;
 }
 
@@ -350,11 +350,11 @@ function resBit(){
  $('convRes').innerHTML=h;
 }
 
-// ---------- 7. Verificar viga ou cinta (motor da Calculadora Estrutural APEX, sem alterações) ----------
+// ---------- 7. Verificar viga ou cinta (motor de cálculo NBR 6118, sem alterações) ----------
 const Mo=window.Motor||{};
 const SUPV={aa:['a','a'],ea:['e','a'],ee:['e','e'],bal:['e','l']};
 const SUPN={aa:'Apoiada nas duas pontas',ea:'Engastada numa ponta e apoiada na outra',ee:'Engastada nas duas pontas',bal:'Balanço (presa numa ponta, solta na outra)'};
-const PAREDE_KN=1.8; // kN/m por metro de altura de parede (mesmo valor da Calculadora APEX)
+const PAREDE_KN=1.8; // kN/m por metro de altura de parede (= 180 kgf/m² de parede)
 function vgInput(v){
  const x={};for(const k in v)x[k]=num(v[k]);const bad=[];
  if(!(x.L>=.5))bad.push('L');if(!(x.b>0))bad.push('b');if(!(x.h>0))bad.push('h');if(!(x.nInf>=1))bad.push('nInf');if(!(x.s>0))bad.push('s');
@@ -401,7 +401,7 @@ function formViga(){
  ${TF('cinta','L','Vão (comprimento entre apoios)','m')}${TF('cinta','sup','Como ela se apoia','','',{wide:1,sel:Object.entries(SUPN)})}
  ${TF('cinta','b','Largura','cm')}${TF('cinta','h','Altura','cm')}</div>
  <div class="grp">Cargas em cima da peça</div><div class="fields">
- ${TF('cinta','par','Altura da parede em cima','m','Tijolo rebocado: '+fmt(PAREDE_KN,1)+' kN/m por metro de altura. Deixe 0 se não tiver.')}
+ ${TF('cinta','par','Altura da parede em cima','m','Tijolo rebocado: '+fmt(PAREDE_KN*100,0)+' kg/m² × altura ('+fmt(PAREDE_KN,1)+' kN/m por metro de altura). Deixe 0 se não tiver.')}
  ${TF('cinta','g','Outras cargas fixas','kN/m','Laje, telhado, caixa d’água… 1 kN/m ≈ 100 kgf/m.')}
  ${TF('cinta','q','Carga de uso','kN/m','Pessoas e móveis que a peça recebe.')}
  ${TF('cinta','fck','Concreto (fck)','','',{sel:[20,25,30,35,40].map(x=>[x,'C'+x])})}
@@ -434,7 +434,7 @@ function resViga(){
  const S=vgSugestoes(o);
  if(S.length)h+=`<h3 style="margin-top:16px">Sugestões para melhorar</h3><ul class="sug">${S.map(x=>`<li>${x}</li>`).join('')}</ul>`;
  h+=`<details${ok?'':' open'}><summary>Todas as verificações (${r.checks.length})</summary><ul class="vck">${r.checks.map(c=>`<li class="${c.st}"><span class="st ${c.st==='ok'?'g':'w'}">${c.st==='ok'?'✓':'!'}</span><div>${esc(c.t)}${c.st!=='ok'&&c.fazer?`<small>${esc(c.fazer)}</small>`:''}</div></li>`).join('')}</ul></details>`;
- h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023 com o mesmo motor da Calculadora Estrutural APEX. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
+ h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
  $('r-cinta').innerHTML=h;
  if(v.vis==='3d')vg3d(r);
 }

@@ -1,7 +1,7 @@
-// ---------- 7. Verificar viga ou cinta (motor da Calculadora Estrutural APEX, sem alterações) ----------
+// ---------- 7. Verificar viga ou cinta (motor de cálculo NBR 6118, sem alterações) ----------
 const SUPV={aa:['a','a'],ea:['e','a'],ee:['e','e'],bal:['e','l']};
 const SUPN={aa:'Apoiada nas duas pontas',ea:'Engastada numa ponta e apoiada na outra',ee:'Engastada nas duas pontas',bal:'Balanço (presa numa ponta, solta na outra)'};
-const PAREDE_KN=1.8; // kN/m por metro de altura de parede (mesmo valor da Calculadora APEX)
+const PAREDE_KN=1.8; // kN/m por metro de altura de parede (= 180 kgf/m² de parede)
 function vgInput(v){
  const x={};for(const k in v)x[k]=num(v[k]);const bad=[];
  if(!(x.L>=.5))bad.push('L');if(!(x.b>0))bad.push('b');if(!(x.h>0))bad.push('h');if(!(x.nInf>=1))bad.push('nInf');if(!(x.s>0))bad.push('s');
@@ -81,7 +81,7 @@ function resViga(){
  const S=vgSugestoes(o);
  if(S.length)h+=`<h3 style="margin-top:16px">Sugestões para melhorar</h3><ul class="sug">${S.map(x=>`<li>${x}</li>`).join('')}</ul>`;
  h+=`<details${ok?'':' open'}><summary>Todas as verificações (${r.checks.length})</summary><ul class="vck">${r.checks.map(c=>`<li class="${c.st}"><span class="st ${c.st==='ok'?'g':'w'}">${c.st==='ok'?'✓':'!'}</span><div>${esc(c.t)}${c.st!=='ok'&&c.fazer?`<small>${esc(c.fazer)}</small>`:''}</div></li>`).join('')}</ul></details>`;
- h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023 com o mesmo motor da Calculadora Estrutural APEX. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
+ h+=`<p class="muted" style="margin:12px 0 0">Cargas: peso próprio ${fmtF(r.Md.pp,2)} kN/m${o.g?` + fixas ${fmtF(o.g,2)} kN/m`:''}${o.q?` + uso ${fmtF(o.q,2)} kN/m`:''}. Estado limite último com γ = 1,4. Cálculo pela NBR 6118:2023. <b>Uso consultivo:</b> a liberação da obra é do engenheiro responsável.</p>`;
  $('r-viga').innerHTML=h;
  if(v.vis==='3d')vg3d(r);
 }
