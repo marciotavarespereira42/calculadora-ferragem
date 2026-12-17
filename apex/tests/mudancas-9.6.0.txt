@@ -1,0 +1,19 @@
+APEX 9.6.0 — mudanças (2026-12-17)
+
+Regressão: 41/41 casos idênticos ao snapshot (nenhum resultado existente mudou).
+Fuzz: 400 casas aleatórias, 0 exceções.
+
+Novo (só entra no cálculo quando a opção é marcada; casas antigas calculam igual):
+1. Platibanda (laje de cobertura com telhado embutido ou laje impermeabilizada):
+   altura em m; peso = parede (kN/m²) × altura (máx. 2 m) somado às cintas de borda.
+   Com laje em balanço na borda, a platibanda vai na ponta do balanço.
+   Aviso: amarrar com pilaretes a cada 2–3 m (vento não é calculado).
+2. Laje em balanço em vários lados: "todos os lados", "frente e fundos", "laterais".
+3. Cômodo dividido (ex.: banheiro + corredor): parede divisória sem viga em cima,
+   assentada no piso; não cria pilar nem viga.
+4. Casinha da caixa d'água: paredes de altura h sobre o painel escolhido, com cobertura
+   de fibrocimento ou cerâmica; peso das paredes + telhado somado às 4 cintas do painel.
+   A estrutura do telhado da casinha não é calculada.
+
+Visual: casinha na planta (tracejado azul) e no 3D; platibanda no 3D; legenda;
+memorial e prancha mostram casinha, platibanda e cômodos divididos.

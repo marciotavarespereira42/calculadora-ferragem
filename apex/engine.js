@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.5.1';
+E.VERSION = '9.6.0';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -977,7 +977,7 @@ E.obra = function (p, _depth = 0) {
   const cxL = p.caixa && p.caixa.L > 0 ? +p.caixa.L : 0, cxW = E.caixaPeso(cxL);
   if (cxL) {
     const X = gx[nx], Y = gy[ny];
-    let li = Number.isInteger(p.caixa.laje) && p.caixa.laje >= 0 && p.caixa.laje < lajes.length ? p.caixa.laje : lajes.findIndex(L => gx[L.i0] <= X / 2 + 1e-9 && X / 2 <= gx[L.i1] + 1e-9 && gy[L.j] <= Y / 2 + 1e-9 && Y / 2 <= gy[L.j + 1] + 1e-9);
+    let li = Number.isInteger(p.caixa.laje) && p.caixa.laje >= 0 && p.caixa.laje < lajes.length ? p.caixa.laje : p.casinha && Number.isInteger(p.casinha.laje) && p.casinha.laje >= 0 && p.casinha.laje < lajes.length ? p.casinha.laje : lajes.findIndex(L => gx[L.i0] <= X / 2 + 1e-9 && X / 2 <= gx[L.i1] + 1e-9 && gy[L.j] <= Y / 2 + 1e-9 && Y / 2 <= gy[L.j + 1] + 1e-9);
     if (li < 0) li = 0; const L = lajes[li]; L.gC = cxW / (L.lx * L.ly);
     R.caixa = { L: cxL, W: cxW, laje: li, g: L.gC };
   }
@@ -998,6 +998,7 @@ E.obra = function (p, _depth = 0) {
   // lado: 0 frente (y = 0), 1 direita (x = X), 2 fundos (y = Y), 3 esquerda (x = 0)
   const fm = v => v.toFixed(2).replace('.', ','), LADO = ['frente', 'lado direito', 'fundos', 'lado esquerdo'];
   const telhado = !!(cob && ['colL', 'col', 'fib'].includes(cob.id));
+  const wPlat = p.platibanda > 0 ? p.parede * Math.min(+p.platibanda, 2) : 0;   // platibanda de alvenaria: peso da parede (kN/m²) × altura
   const bals = (Array.isArray(p.balancos) ? p.balancos : []).filter(o => o && [0, 1, 2, 3].includes(+o.lado) && +o.b > 0).map(o => {
     const lado = +o.lado, b = Math.min(+o.b, 3), seg = ext.filter(e => e.lado === lado), out = seg.filter(e => lado === 0 ? e.at < 1e-6 : lado === 2 ? e.at > gy[ny] - 1e-6 : lado === 3 ? e.at < 1e-6 : e.at > gx[nx] - 1e-3);
     const Lc = !isL ? (lado % 2 ? gy[ny] : gx[nx]) : out.reduce((s, e) => s + e.b - e.a, 0);
@@ -1009,18 +1010,30 @@ E.obra = function (p, _depth = 0) {
     }
     if (semLaje) return { lado, b, Lc, seg: out, tipo: 'laje', nome: `Balanço ${LADO[lado]}`, eg: 0, eq: 0, res: { tipo: 'laje', status: 'fail', inp: { b, Lc }, pieces: [], conc: 0, forma: 0, memo: [], checks: [{ g: 'Detalhamento', t: `Laje em balanço de ${fm(b)} m (${LADO[lado]}) sem laje de concreto do lado de dentro: as barras de cima do balanço não têm onde ancorar`, st: 'fail' }] } };
     // laje em balanço engastada na laje de dentro (barras de cima ancoradas nela); a cinta da borda recebe a carga vertical
-    const piso = uso.id !== 'cob', qv = piso ? Math.max(uso.q, 2.5) : uso.q, ponta = piso ? Math.max(0, +o.ponta || 0) : 0;
+    const piso = uso.id !== 'cob', qv = piso ? Math.max(uso.q, 2.5) : uso.q, ponta = piso ? Math.max(0, +o.ponta || 0) : wPlat;
     const Hgc = piso ? 1.0 * 1.1 / b : 0;   // guarda-corpo: 1,0 kN/m horizontal a 1,1 m, levado como força equivalente na ponta (mesmo momento no engaste)
     let r = null, hb = Math.max(10, hL);
     for (; hb <= 20; hb++) { r = E.laje({ lx: b, ly: Lc, h: hb, bord: ['l', 'l', 'l', 'e'], balanco: true, g: p.revest + gCob, q: qv, uso: p.uso, Pponta: ponta + Hgc, fck: p.fck, caa: p.caa }); if (r.status !== 'fail') break }
     if (hb > 20) hb = 20;
     r.memo.unshift(`${piso ? 'Varanda / sacada' : 'Marquise (laje em balanço na cobertura)'} de ${fm(b)} m × ${fm(Lc)} m (${LADO[lado]}), h = ${hb} cm. Carga variável ${fm(qv)} kN/m²${piso ? ' (valor adotado: no mínimo a do cômodo vizinho e não menos que 2,5 kN/m²)' : ' (só manutenção)'}${piso ? `; na ponta ${fm(ponta)} kN/m de guarda-corpo ou mureta, mais 1,0 kN/m horizontal a 1,1 m de altura (guarda-corpo), levado como ${fm(Hgc)} kN/m equivalente na ponta` : ''}.`);
     r.memo.push('As barras de cima do balanço passam por cima da cinta e entram na laje de dentro (o comprimento da lista de ferro já inclui isso): concrete balanço, cinta e laje juntos. A torção na cinta é de compatibilidade e pode ser desprezada (NBR 6118, 17.5.1.2) porque a laje de dentro é contínua com o balanço.');
+    if (!piso && wPlat) r.memo.push(`Platibanda de ${fm(+p.platibanda)} m na ponta do balanço: ${fm(wPlat)} kN/m (parede ${fm(p.parede)} kN/m² × altura), levada como carga na ponta.`);
     if (hb > hL) r.memo.push(`O balanço precisou de ${hb} cm, mais que os ${hL} cm da laje de dentro: engrosse a laje de dentro na faixa junto ao balanço ou faça o balanço rebaixado.`);
     const eg = (25 * hb / 100 + p.revest + gCob) * b + ponta, eq = qv * b;
     return { lado, b, Lc, seg: out, h: hb, tipo: 'laje', piso, nome: `Balanço ${LADO[lado]}`, eg, eq, res: r };
   });
   R.balancos = bals;
+  let cas = null;
+  const casL = p.casinha ? (Number.isInteger(p.casinha.laje) && lajes[p.casinha.laje] ? p.casinha.laje : R.caixa ? R.caixa.laje : Math.max(0, lajes.findIndex(L => gx[L.i0] <= gx[nx] / 2 + 1e-9 && gx[nx] / 2 <= gx[L.i1] + 1e-9 && gy[L.j] <= gy[ny] / 2 + 1e-9 && gy[ny] / 2 <= gy[L.j + 1] + 1e-9))) : -1;
+  if (p.casinha && lajes[casL] && p.casinha.h > 0) {
+    p = { ...p, casinha: { ...p.casinha, laje: casL } };
+    const Lc = lajes[p.casinha.laje], hc = Math.min(+p.casinha.h, 3), tel = E.COBERTURAS.find(c => c.id === p.casinha.tel) || E.COBERTURAS.find(c => c.id === 'fib');
+    const A = Lc.lx * Lc.ly, Pm = 2 * (Lc.lx + Lc.ly), gT = tel.id === 'man' ? 25 * 0.08 + 1 : tel.g, qT = (E.USOS.find(u => u.id === 'cob') || E.USOS[0]).q, telN = { fib: 'telhas de fibrocimento', col: 'telhas cerâmicas', man: 'laje de 8 cm' }[tel.id] || tel.nome.toLowerCase();
+    cas = { laje: p.casinha.laje, i0: Lc.i0, i1: Lc.i1, j: Lc.j, h: hc, tel, eg: p.parede * hc + gT * A / Pm, eq: qT * A / Pm };
+    R.casinha = { ...cas, nome: "Casinha da caixa d'água", res: { tipo: 'casinha', status: 'ok', inp: { h: hc }, pieces: [], conc: 0, forma: 0,
+      checks: [{ g: 'Cargas', t: `Casinha da caixa d'água sobre L${p.casinha.laje + 1} (${Lc.lx.toFixed(2).replace('.', ',')} × ${Lc.ly.toFixed(2).replace('.', ',')} m): paredes de ${hc.toFixed(2).replace('.', ',')} m (${(p.parede * hc).toFixed(2).replace('.', ',')} kN/m) e cobertura de ${telN} (${(gT * A / Pm).toFixed(2).replace('.', ',')} kN/m permanente + ${(qT * A / Pm).toFixed(2).replace('.', ',')} kN/m de manutenção) somadas às 4 cintas em volta do painel`, st: 'ok' }],
+      memo: [`As paredes da casinha sobem ${hc.toFixed(2).replace('.', ',')} m em cima das cintas do painel L${p.casinha.laje + 1} e carregam a cobertura dela (${telN}). A caixa d'água fica na laje dentro da casinha.`, 'Faça uma cinta de amarração no alto das paredes da casinha (respaldo) e ancore a cobertura contra o vento. A estrutura da cobertura da casinha não é calculada aqui.'] } };
+  }
   const qL = uso.q, bV = 14;
   const gLof = L => (semLaje ? 0 : 25 * hL / 100 + p.revest) + gCob + L.gC;
   const lajeAt = (i, j) => lajes.find(o => o.j === j && o.i0 <= i && i < o.i1);
@@ -1033,7 +1046,7 @@ E.obra = function (p, _depth = 0) {
     for (let s = 0; s < nodes.length - 1; s++) {
       const ia = nodes[s][0], ib = nodes[s + 1][0]; spans.push(gx[ib] - gx[ia]);
       const cells = [];
-      for (let i = ia; i < ib; i++) { let wg = 0, wq = 0; if (slab) for (const [L, e] of [[k > 0 ? lajeAt(i, k - 1) : null, 2], [k < ny ? lajeAt(i, k) : null, 0]]) if (L) { const r = rOf(L, e); wg += r * gLof(L); wq += r * qL } cells.push({ x0: gx[i], x1: gx[i + 1], g: wg, q: wq }) }
+      for (let i = ia; i < ib; i++) { let wg = 0, wq = 0; if (slab) for (const [L, e] of [[k > 0 ? lajeAt(i, k - 1) : null, 2], [k < ny ? lajeAt(i, k) : null, 0]]) if (L) { const r = rOf(L, e); wg += r * gLof(L); wq += r * qL } if (slab && cas && (k === cas.j || k === cas.j + 1) && i >= cas.i0 && i < cas.i1) { wg += cas.eg; wq += cas.eq } cells.push({ x0: gx[i], x1: gx[i + 1], g: wg, q: wq }) }
       const same = cells.every(c => Math.abs(c.g - cells[0].g) < 1e-9 && Math.abs(c.q - cells[0].q) < 1e-9);
       if (same) { g.push(cells[0].g); q.push(cells[0].q) } else { g.push(0); q.push(0); cells.forEach(c => segs.push({ ...c, span: s })) }
     }
@@ -1049,7 +1062,7 @@ E.obra = function (p, _depth = 0) {
         const j0 = j; while (j < ny && seg(i, j)) j++; const j1 = j;
         const nodes = [], spans = [], g = [], q = [], sup = [];
         for (let kk = j0; kk <= j1; kk++) nodes.push([i, kk]);
-        for (let jj = j0; jj < j1; jj++) { spans.push(gy[jj + 1] - gy[jj]); let wg = 0, wq = 0; if (slab) for (const [L, e] of [[lajeEnd(i, jj), 1], [lajeBeg(i, jj), 3]]) if (L) { const r = rOf(L, e); wg += r * gLof(L); wq += r * qL } g.push(wg); q.push(wq) }
+        for (let jj = j0; jj < j1; jj++) { spans.push(gy[jj + 1] - gy[jj]); let wg = 0, wq = 0; if (slab) for (const [L, e] of [[lajeEnd(i, jj), 1], [lajeBeg(i, jj), 3]]) if (L) { const r = rOf(L, e); wg += r * gLof(L); wq += r * qL } if (slab && cas && (i === cas.i0 || i === cas.i1) && jj === cas.j) { wg += cas.eg; wq += cas.eq } g.push(wg); q.push(wq) }
         nodes.forEach(([a, b]) => { const kk = a + ',' + b; sup.push(has(a, b) ? 'a' : (princ[kk] === 'y' ? 'l' : 'a')) });
         out.push({ dirX: false, k: i, j0, j1, id: j0 === 0 && j1 === ny ? 'y' + i : `y${i}_${j0}`, nodes, spans, g, q, segs: [], sup, pos: nodes.map(([, b]) => gy[b] - gy[j0]), at: gx[i], from: gy[j0], to: gy[j1] });
       }
@@ -1063,6 +1076,8 @@ E.obra = function (p, _depth = 0) {
     const fora = (L, s) => { if (L.dirX) { const ia = L.nodes[s][0], ib = L.nodes[s + 1][0]; let up = false, dn = false; for (let i = ia; i < ib; i++) { if (!(L.k < ny && lajeAt(i, L.k))) up = true; if (!(L.k > 0 && lajeAt(i, L.k - 1))) dn = true } return [dn ? 0 : -1, up ? 2 : -1] } const jj = L.j0 + s; return [lajeBeg(L.k, jj) ? -1 : 1, lajeEnd(L.k, jj) ? -1 : 3] };
     const ponta = (L, lado) => lado === 0 ? L.dirX && L.k === 0 : lado === 2 ? L.dirX && L.k === ny : lado === 1 ? !L.dirX && L.k === nx : !L.dirX && L.k === 0;
     if (slab) bals.forEach(B => lines.forEach(L => L.spans.forEach((_, s) => { if (!fora(L, s).includes(B.lado) || (B.tipo === 'laje' && !ponta(L, B.lado))) return; L.g[s] += B.eg; L.q[s] += B.eq })));
+    // platibanda nas bordas de fora (onde há laje em balanço naquele lado, ela já foi para a ponta do balanço)
+    if (slab && wPlat) lines.forEach(L => L.spans.forEach((_, s) => fora(L, s).filter(l => l >= 0).forEach(lado => { if (bals.some(B => B.tipo === 'laje' && B.h && B.lado === lado && ponta(L, lado))) return; L.g[s] += wPlat })));
     const hs = lines.map(() => hStart), bs = lines.map(() => bV), bAp = lines.map(L => L.dirX ? 14 : 30); let res, P = {};
     for (let tries = 0; tries < 26; tries++) {
       for (let it = 0; it < 4; it++) {
@@ -1147,6 +1162,7 @@ E.obra = function (p, _depth = 0) {
   // paredes de faixas vizinhas quase alinhadas: o trecho de viga entre elas fica curto demais para o modelo de viga
   const curto = []; for (let i = 0; i < nx; i++) if (gx[i + 1] - gx[i] < 0.15 + 1e-6) curto.push([gx[i], gx[i + 1]]);
   if (curto.length) { R.avisos.push({ st: 'out', t: `Paredes quase alinhadas em x = ${curto.map(([a, b]) => `${a.toFixed(2).replace('.', ',')} e ${b.toFixed(2).replace('.', ',')} m`).join('; ')}: o trecho de viga entre elas tem 15 cm ou menos e o cálculo não vale (as cargas nos pilares saem distorcidas, até negativas). Alinhe essas paredes (mesma medida) ou afaste-as pelo menos 30 cm.` }); if (R.status !== 'fail') R.status = 'out' }
+  if (wPlat) R.avisos.push({ st: 'ok', t: `Platibanda de ${(+p.platibanda).toFixed(2).replace('.', ',')} m: ${wPlat.toFixed(2).replace('.', ',')} kN/m somados às cintas de borda${bals.some(B => B.tipo === 'laje' && B.h) ? ' e à ponta das lajes em balanço' : ''}. Amarre a platibanda com pilaretes a cada 2 a 3 m e cinta no alto, por causa do vento.` });
   if (isL) R.avisos.push({ st: 'ok', t: `Casa em L: ${R.area.toFixed(2).replace('.', ',')} m² de laje. Onde uma laje encosta só em parte da laje vizinha, a borda foi calculada como apoiada (sem engaste), que dá mais ferro embaixo e é a favor da segurança${lajes.some(L => L.parcial) ? '; ponha ali uma armadura negativa de ligação (construtiva) por cima, para não fissurar' : ''}.` });
   if (tip.id === 'gourmet') R.avisos.push({ st: 'pend', t: 'Churrasqueira, forno e coifa pesam muito num ponto só: confira a viga e a laje embaixo deles em “Calcular uma peça”, com carga concentrada.' });
   if (!E.fckOk(p.fck)) { R.avisos.push({ st: 'out', t: `C${p.fck} fora do Grupo I (C20 a C50).` }); R.status = 'out' }
