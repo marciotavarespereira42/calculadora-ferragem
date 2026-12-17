@@ -34,5 +34,6 @@ h=rep(h,"const h0=location.hash.slice(1);if(ELS[h0])st.tab=h0;\nrenderTabs();ren
 h=rep(h,"localStorage.getItem('calcFerragem')","localStorage.getItem('kitFerragem')")
 h=rep(h,"localStorage.setItem('calcFerragem',","localStorage.setItem('kitFerragem',")
 h=rep(h,"<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>${anyP","${conc>0?`<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>`:''}${anyP")
+h=rep(h,'<script>\n{','<script src="engine.js"></script>\n<script>\n{')
 (B/'index.html').write_text(h)
 print(len(h))
