@@ -3,7 +3,7 @@
 (function (G) {
 'use strict';
 const E = {};
-E.VERSION = '9.5.0';
+E.VERSION = '9.5.1';
 // Coeficientes de ponderação (NBR 6118:2023 tab. 12.1 e NBR 8681:2003)
 E.COEF = { gc: 1.4, gs: 1.15, gf: 1.4, gfFav: 1.0, gq: 1.4 };
 E.FCK_MIN = 20; E.FCK_MAX = 50;   // Grupo I com as regras simplificadas (bloco 0,8x e 0,85 fcd; x/d ≤ 0,45)
@@ -801,6 +801,10 @@ E.sapata = function (p) {
   /* p: {a0, b0 (cm, pilar), Nk (kN), Mk (kN·m, na direção de a0), sigma (kPa) | null, Df (m), phiPilar, fck, caa} */
   const R = { checks: [], memo: [], tipo: 'sapata' , inp: p };
   const C = (g, t, st, v) => R.checks.push({ g, t, st, v });
+  if (!(p.Nk > 0)) {   // pilar sem compressão (puxado para cima): sapata isolada comum não serve
+    C('Geotecnia', `Carga no pilar de ${(+p.Nk || 0).toFixed(1)} kN: o pilar está sendo puxado para cima (ou sem carga). Sapata isolada comum não resolve: reveja a malha de pilares ou procure um engenheiro (fundação à tração).`, 'out');
+    return Object.assign(R, { status: 'out', pieces: [], conc: 0, forma: 0, magro: 0, dim: { A: 0, B: 0, h: 0, h0: 0, sm: 0 }, arm: { ax: { phi: 0, s: 0 }, by: { phi: 0, s: 0 } } });
+  }
   const m = E.mat(p.fck), caa = E.CAA[p.caa], c = p.c ?? Math.max(caa.solo, 3);
   fckCheck(C, p.fck);
   const semSond = !(p.sigma > 0), est = semSond && p.sigmaEst > 0;
@@ -823,6 +827,10 @@ E.sapata = function (p) {
     const hF = Math.max(hn, hAnc);
     if (Math.abs(An - A) < 1e-9 && Math.abs(Bn - B) < 1e-9 && Math.abs(hF - hS) < 1e-9) break;
     A = An; B = Bn; hS = hF;
+  }
+  if (![A, B, hS, N].every(Number.isFinite)) {   // o peso da própria sapata cresce mais rápido que a área: não converge
+    C('Geotecnia', `Carga de ${p.Nk.toFixed(0)} kN em solo de ${sig} kPa: a sapata isolada não fecha (quanto maior ela fica, mais pesa). Precisa de outra fundação (sapata associada, radier ou estacas) ou de solo melhor: procure um engenheiro.`, 'out');
+    return Object.assign(R, { status: 'out', pieces: [], conc: 0, forma: 0, magro: 0, dim: { A: 0, B: 0, h: 0, h0: 0, N: p.Nk, e: 0, sm: 0, smax: 0 }, arm: { ax: { phi: 0, s: 0 }, by: { phi: 0, s: 0 } } });
   }
   R.dim = { A, B, h: hS, h0: Math.max(0.2, round5(hS / 3)), N, e, sm, smax };
   R.memo.push(`Carga total no solo (pilar + sapata + terra): ${N.toFixed(1)} kN; área = N/σ = ${(N / sig).toFixed(2)} m²`);
@@ -1136,6 +1144,9 @@ E.obra = function (p, _depth = 0) {
   R.vaoLivreMax = Math.max(...cintas.map(v => { let mx = 0, run = 0; v.def.sup.forEach((t, s) => { if (s > 0) run += v.def.spans[s - 1]; if (t === 'a' || s === v.def.sup.length - 1) { mx = Math.max(mx, run); run = 0 } }); return mx }));
   R.avisos = [];
   if (R.vaoLivreMax > tip.lim + 1e-9) { R.avisos.push({ st: 'out', t: `Vão livre de ${R.vaoLivreMax.toFixed(2)} m passa do limite de ${tip.lim.toFixed(1)} m para “${tip.nome}”. Acima disso pede viga protendida, metálica ou projeto específico.` }); if (R.status !== 'fail') R.status = 'out' }
+  // paredes de faixas vizinhas quase alinhadas: o trecho de viga entre elas fica curto demais para o modelo de viga
+  const curto = []; for (let i = 0; i < nx; i++) if (gx[i + 1] - gx[i] < 0.15 + 1e-6) curto.push([gx[i], gx[i + 1]]);
+  if (curto.length) { R.avisos.push({ st: 'out', t: `Paredes quase alinhadas em x = ${curto.map(([a, b]) => `${a.toFixed(2).replace('.', ',')} e ${b.toFixed(2).replace('.', ',')} m`).join('; ')}: o trecho de viga entre elas tem 15 cm ou menos e o cálculo não vale (as cargas nos pilares saem distorcidas, até negativas). Alinhe essas paredes (mesma medida) ou afaste-as pelo menos 30 cm.` }); if (R.status !== 'fail') R.status = 'out' }
   if (isL) R.avisos.push({ st: 'ok', t: `Casa em L: ${R.area.toFixed(2).replace('.', ',')} m² de laje. Onde uma laje encosta só em parte da laje vizinha, a borda foi calculada como apoiada (sem engaste), que dá mais ferro embaixo e é a favor da segurança${lajes.some(L => L.parcial) ? '; ponha ali uma armadura negativa de ligação (construtiva) por cima, para não fissurar' : ''}.` });
   if (tip.id === 'gourmet') R.avisos.push({ st: 'pend', t: 'Churrasqueira, forno e coifa pesam muito num ponto só: confira a viga e a laje embaixo deles em “Calcular uma peça”, com carga concentrada.' });
   if (!E.fckOk(p.fck)) { R.avisos.push({ st: 'out', t: `C${p.fck} fora do Grupo I (C20 a C50).` }); R.status = 'out' }
@@ -1227,7 +1238,7 @@ const DICAS = [
   [/^Espaçamento da malha/, 'Malha da sapata fora do espaçamento usual (10 a 20 cm).', 'Ajuste o espaçamento ou a bitola.'],
   [/^Sapata rígida/, 'Sapata flexível: o modelo de cálculo usado aqui vale só para sapata rígida.', 'Aumente a altura até h ≥ (A − a0)/3.']
 ];
-function addDicas(R) { (R.checks || []).forEach(c => { if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ').replace(/ entre (mínimo )?(-?[\d.,]+) e (máximo )?/, ' fora do intervalo de $1$2 a $3') }) }
+function addDicas(R) { (R.checks || []).forEach(c => { c.t = c.t.replace(/(\d)\.(\d+)(?=\s?(cm²|cm|mm|m²|m|kN·m|kN|kPa|MPa|%)(?![\w²]))/g, '$1,$2'); if (c.st === 'ok') return; const d = DICAS.find(x => x[0].test(c.t)); c.causa = d ? d[1] : 'Esta verificação não atende à norma.'; c.fazer = d ? d[2] : 'Revise os dados desta peça ou procure um engenheiro.'; if (c.st === 'pend' && !/^Sem sondagem/.test(c.t)) { c.causa = 'Valor calculado com a tensão do solo estimada, ainda não confirmada.'; c.fazer = 'Informe a tensão admissível da sondagem SPT para confirmar este item.' } if (c.st === 'fail') c.t = c.t.replace(' ≤ ', ' > ').replace(' ≥ ', ' < ').replace(/ entre (mínimo )?(-?[\d.,]+) e (máximo )?/, ' fora do intervalo de $1$2 a $3') }) }
 E.addDicas = addDicas;
 
 function statusOf(ch) { return ch.some(c => c.st === 'fail') ? 'fail' : ch.some(c => c.st === 'out') ? 'out' : ch.some(c => c.st === 'pend') ? 'pend' : 'ok' }

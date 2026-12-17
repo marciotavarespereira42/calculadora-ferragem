@@ -1,0 +1,13 @@
+APEX 9.5.1 — correções da revisão geral (nenhum resultado válido mudou: regressão 41/41 idêntica em números e status)
+
+1. Paredes quase alinhadas entre linhas (ex.: 4,03 e 4,06 m) criavam um trecho de viga de poucos cm:
+   cargas distorcidas, pilar "puxado para cima" e sapata com NaN. Agora:
+   - motor: trecho de 15 cm ou menos -> "Fora do escopo" com explicação (antes: conta errada);
+   - cômodos: diferença de até 15 cm é alinhada sozinha (com aviso); de 15 a 30 cm pede para ajustar;
+   - planta: arrastar uma parede gruda na parede vizinha a menos de 30 cm.
+2. Sapata com carga zero ou negativa: "Fora do escopo" (fundação à tração) em vez de NaN.
+3. Sapata que não fecha (solo fraco + carga alta, o peso cresce mais que a área): "Fora do escopo"
+   indicando sapata associada, radier ou estacas, em vez de NaN.
+4. Viga: vão menor que 0,50 m é recusado (antes aprovava vão de 10 cm).
+5. Textos das verificações com vírgula decimal (18,1 cm em vez de 18.1 cm).
+6. Página Escopo atualizada; capa no computador sem o desenho cobrindo o texto.
