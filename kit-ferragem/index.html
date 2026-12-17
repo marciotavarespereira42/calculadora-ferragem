@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit Ferragem na Obra</title>
+<meta name="claude:search" content="Kit Ferragem na Obra, da APEX: app de celular que acompanha o Guia Completo de Ferragens. Calcula quantas barras de aço comprar com plano de corte, explica as linhas do quadro de ferros do projeto (N1 – 3 Ø 10,0 C=444), dá comprimento de emenda, ancoragem e gancho pela NBR 6118, medida e corte de estribo, cobrimento e espaçador, checklist antes de concretar com relatório no WhatsApp e tabela de bitolas. Visual limpo, letras grandes, destaque em laranja.">
+<meta name="description" content="Kit Ferragem na Obra: aço para comprar, leitura do projeto, emendas e ganchos, estribo, cobrimento e checklist antes de concretar.">
+<meta name="theme-color" content="#22282c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kit Ferragem">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#111416);--card:light-dark(#fff,#1a1f22);--ink:light-dark(#1b1f22,#eceff1);--mut:light-dark(#5b646b,#a3adb4);
+--line:light-dark(#dcdcd8,#2d3539);--band:#22282c;--acc:#ff6a13;--acc2:light-dark(#c94a00,#ff8a45);--soft:light-dark(#fff1e8,#2a1e16);
+--conc:light-dark(#d8d8d2,#3a4044);--steel:light-dark(#7a4a2c,#d08a5a);--ok:light-dark(#1d6b45,#5fd39a);--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,38px)}h3{font-size:22px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--band);color:#f4f4f2;padding:22px 0 0}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.tag{display:inline-block;background:var(--acc);color:#1b1f22;font-weight:700;padding:2px 10px;border-radius:4px;font-size:14px;margin-bottom:8px}
+header h1{font-size:clamp(34px,5.5vw,52px)}
+header p{margin:6px 0 0;color:#c9cfd3;max-width:60ch}
+@media(max-width:600px){header{padding-top:14px}header p{font-size:15px}.tag{font-size:13px}.card{padding:16px;border-radius:12px}main{padding-top:14px}.wrap{padding:0 12px}h2{font-size:28px}}
+input,select{-webkit-tap-highlight-color:transparent}
+button,a,label{touch-action:manipulation}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-top:18px;scrollbar-width:none}
+.tabs button{flex:none;display:flex;align-items:center;gap:8px;border:0;background:#323a3f;color:#e8ebed;padding:12px 16px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600;min-height:52px}
+.tabs button svg{width:26px;height:26px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs button[aria-selected=true] svg{color:var(--acc)}
+main{padding:22px 0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.grp{margin:18px 0 8px;font-weight:700;color:var(--acc2);font-size:15px}
+.grp:first-child{margin-top:0}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.f label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.f small{display:block;color:var(--mut);font-size:13px;margin-top:3px;line-height:1.3}
+.in{display:flex;align-items:stretch;border:2px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+.in:focus-within{border-color:var(--acc)}
+.in input,.in select{flex:1;border:0;background:transparent;padding:10px 12px;font-size:18px;min-height:48px;width:100%;outline:none}
+.in span{display:flex;align-items:center;padding:0 12px;background:var(--bg);color:var(--mut);font-weight:600;font-size:15px}
+.f.bad .in{border-color:var(--err)}
+.f.wide{grid-column:1/-1}
+.chk{grid-column:1/-1;display:flex;gap:12px;align-items:center;font-weight:600;cursor:pointer;min-height:44px}
+.chk input{width:26px;height:26px;accent-color:var(--acc)}
+.res{position:sticky;top:12px}
+.buy{display:grid;gap:10px;margin:14px 0}
+.bi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px}
+.bi b{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.bi .t{font-weight:600;line-height:1.25}.bi .t small{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.bi .k{font-weight:700;text-align:end;white-space:nowrap}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.tot div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tot small{display:block;color:var(--mut);font-size:13px;line-height:1.2}
+.tot strong{font:700 24px/1.2 "Barlow Condensed",sans-serif}
+.err{color:var(--err);font-weight:600;background:light-dark(#fdecea,#3a1c1a);padding:12px 14px;border-radius:10px}
+svg.dg{width:100%;height:auto;display:block;background:var(--bg);border-radius:12px;margin-top:4px}
+.dg text{font:600 13px Barlow,sans-serif;fill:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1b1f22}
+.btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.full{width:100%}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:end;white-space:nowrap}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
+.cut{display:flex;height:26px;border-radius:5px;overflow:hidden;background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px);margin:4px 0 2px}
+.cut i{display:block;background:var(--steel);border-right:2px solid var(--card);color:#fff;font:600 12px/26px Barlow,sans-serif;font-style:normal;text-align:center;overflow:hidden;white-space:nowrap}
+.cp{margin:10px 0 14px}.cp p{margin:0;font-size:15px}
+.muted{color:var(--mut);font-size:15px}
+section{margin-top:26px}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list{list-style:none;padding:0;margin:10px 0}
+.list .x{border:0;background:transparent;color:var(--err);font-weight:700;cursor:pointer;min-height:44px;min-width:44px;font-size:15px}
+.bi.shop .pr{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--mut);font-weight:600}
+.price{width:150px;flex:none}
+.price input{font-size:18px;padding:8px 10px;min-height:44px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:s}
+.steps div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.steps b{display:inline-flex;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#1b1f22;align-items:center;justify-content:center;font-size:18px;margin-bottom:6px}
+.note{border-inline-start:5px solid var(--acc);background:var(--card);padding:14px 16px;border-radius:0 12px 12px 0}
+footer{margin-top:30px;background:var(--band);color:#c9cfd3;padding:22px 0;font-size:15px}
+.nbr{border:2px solid var(--line);border-radius:12px;padding:4px 14px 8px;margin:4px 0 12px}
+.nbr summary{gap:10px}
+.nbr ul{list-style:none;padding:0;margin:6px 0}
+.nbr li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35}
+.nbr li small{display:block;color:var(--mut);font-size:13px}
+.st{display:inline-flex;flex:none;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
+.st.g{background:var(--ok);color:var(--card)}.st.w{background:var(--acc);color:#1b1f22}
+details.adv{grid-column:1/-1;margin:16px 0 0;border:2px dashed var(--line);border-radius:12px;padding:2px 14px 12px}
+details.adv summary{color:var(--acc2)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:static}.steps{grid-template-columns:minmax(0,1fr)}}
+.mini{display:none}
+@media(max-width:900px){.mini{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:10px;align-items:center;justify-content:space-between;background:var(--band);color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0004}.mini b{font:700 22px/1.1 "Barlow Condensed",sans-serif}.mini small{display:block;color:#c9cfd3;font-size:13px}.mini a{background:var(--acc);color:#1b1f22;font-weight:700;border-radius:10px;padding:10px 14px;text-decoration:none;min-height:44px;display:flex;align-items:center}body{padding-bottom:80px}}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:12px}.tabs button{border-radius:10px;flex-direction:column;gap:2px;padding:8px 4px;font-size:15px;min-height:62px}.tabs button[aria-selected=true]{background:var(--acc);color:#1b1f22}.tabs button[aria-selected=true] svg{color:#1b1f22}}
+@media(max-width:360px){.fields{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.tot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bi b{font-size:34px}.tabs button span{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{header .tabs,.no-print,footer{display:none}body{background:#fff;color:#000}.card{border:0}}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding-top:18px}
+.tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:#323a3f;color:#e8ebed;padding:10px 4px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600;font-size:15px;line-height:1.15;min-height:66px;text-align:center}
+.tools button svg{width:26px;height:26px}
+.tools button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tools button[aria-selected=true] svg{color:var(--acc)}
+.view{display:none}.view.on{display:block}
+.vh{margin:0 0 6px}.vh+p{margin:0 0 16px;color:var(--mut);max-width:70ch}
+.ptabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.ptabs button{display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:600;min-height:48px}
+.ptabs button svg{width:24px;height:24px;color:var(--acc2)}
+.ptabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#1b1f22}
+.ptabs button[aria-selected=true] svg{color:#1b1f22}
+textarea{font:inherit;color:inherit;width:100%;min-height:150px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:17px;resize:vertical;outline:none}
+textarea:focus{border-color:var(--acc)}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:14px 16px;margin:12px 0}
+.big b{font:700 56px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.big span{font-weight:600;line-height:1.3}.big small{display:block;color:var(--mut);font-weight:500;font-size:14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:8px 0}
+.kv div{padding:8px 0;border-bottom:1px solid var(--line)}
+.kv div:nth-child(even){text-align:end;font-weight:700;white-space:nowrap}
+.pl{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.pl h3{font-size:21px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pl h3 em{font-style:normal;background:var(--acc);color:#1b1f22;border-radius:6px;padding:0 8px;font-size:18px}
+.pl ul{margin:6px 0 0;padding-left:20px}.pl li{margin:3px 0}
+.pl.bad{border-color:var(--err)}
+.ck-g{margin:16px 0 4px;font-weight:700;color:var(--acc2)}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;line-height:1.35}
+.ck input{width:26px;height:26px;flex:none;accent-color:var(--ok);margin:0}
+.ck small{display:block;color:var(--mut);font-size:14px}
+.ck.on>span{color:var(--mut)}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .2s}
+.guide{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:15px;line-height:1.4}
+.guide b{color:var(--acc2)}
+.hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.hgrid button{text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}
+.hgrid button svg{width:34px;height:34px;color:var(--acc2);grid-row:span 2}
+.hgrid button b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.hgrid button span{color:var(--mut);font-size:15px;line-height:1.35}
+@media(max-width:900px){.tools{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:12px}.tools button{border-radius:10px}.tools button[aria-selected=true]{background:var(--acc);color:#1b1f22}.tools button[aria-selected=true] svg{color:#1b1f22}.hgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:400px){.tools button{font-size:13px;min-height:60px}.tools button svg{width:22px;height:22px}.big b{font-size:46px}}
+@media print{.tools,.ptabs,.mini{display:none!important}}
+.chk input{flex:none}
+@media(max-width:600px){body:not([data-view=inicio]) header p{display:none}body:not([data-view=inicio]) header h1{font-size:30px}.kv{grid-template-columns:minmax(0,1fr) minmax(0,auto)}.kv div:nth-child(even){white-space:normal}}
+body:not([data-view=comprar]) .mini{display:none!important}@media(max-width:900px){body:not([data-view=comprar]){padding-bottom:0}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div>
+   <span class="tag">APEX · acompanha o Guia Completo de Ferragens</span>
+   <h1>Kit Ferragem na Obra</h1>
+   <p>As contas da armação na palma da mão: quanto aço comprar, o que quer dizer cada linha do projeto, emenda, gancho, estribo, cobrimento e o checklist antes de concretar.</p>
+  </div>
+ </div>
+ <div class="wrap"><nav class="tools" id="tools" role="tablist" aria-label="Ferramentas"></nav></div>
+</header>
+
+<main class="wrap">
+
+<section class="view" id="v-inicio" role="tabpanel">
+ <h2 class="vh">O que você quer fazer agora?</h2>
+ <p>Escolha uma ferramenta. Tudo funciona no celular, até sem internet depois da primeira vez, e os dados ficam só no seu aparelho.</p>
+ <div class="hgrid" id="homeGrid"></div>
+ <div class="note" style="margin-top:22px">
+  <h3>Importante</h3>
+  <p style="margin:6px 0 0">O kit ajuda a <strong>conferir, comprar e executar</strong> a armação que está no projeto. Ele <strong>não dimensiona a estrutura</strong>: a bitola, a quantidade de barras e o espaçamento vêm do projeto estrutural, feito por engenheiro. Se o projeto disser uma coisa e o kit outra, <strong>vale o projeto</strong>. Na dúvida, pergunte ao engenheiro.</p>
+ </div>
+</section>
+
+<section class="view" id="v-comprar" role="tabpanel">
+ <h2 class="vh">Quanto aço comprar</h2>
+ <p>Digite as medidas da peça e a armação do projeto. O kit diz quantas barras de 12 m comprar, quanto pesam e como cortar com o menor desperdício.</p>
+ <nav class="ptabs" id="tabs" role="tablist" aria-label="Tipo de peça"></nav>
+ <div class="grid">
+  <div class="card" id="form" role="tabpanel"></div>
+  <div class="card res" id="res" aria-live="polite"></div>
+ </div>
+ <section id="lista">
+  <h2>Lista de compras da obra</h2>
+  <p class="muted">Junte todas as peças da obra aqui, inclusive as linhas lidas do projeto. O kit junta os cortes de todas elas para aproveitar as sobras e gastar menos barras.</p>
+  <div class="card" id="listCard"></div>
+ </section>
+</section>
+
+<section class="view" id="v-projeto" role="tabpanel">
+ <h2 class="vh">Ler a linha do projeto</h2>
+ <p>Copie as linhas do quadro de ferros do projeto, do jeito que estão escritas, como <strong>N1 – 3 Ø 10,0 C=444</strong>. O kit explica cada uma em português de obra e soma o aço.</p>
+ <div class="grid"><div class="card" id="f-projeto"></div><div class="card res" id="r-projeto" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-emenda" role="tabpanel">
+ <h2 class="vh">Emenda, ancoragem e gancho</h2>
+ <p>Quanto uma barra tem que passar por cima da outra na emenda, quanto ela entra no apoio e como dobrar a ponta.</p>
+ <div class="grid"><div class="card" id="f-emenda"></div><div class="card res" id="r-emenda" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-estribo" role="tabpanel">
+ <h2 class="vh">Estribo: medida, corte e dobra</h2>
+ <p>A partir do tamanho da peça e do cobrimento, o kit dá a medida do estribo pronto, o comprimento de corte, o pino da dobra e quantos estribos fazer.</p>
+ <div class="grid"><div class="card" id="f-estribo"></div><div class="card res" id="r-estribo" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-cobrimento" role="tabpanel">
+ <h2 class="vh">Cobrimento e espaçador</h2>
+ <p>Quanto de concreto tem que ficar entre o aço e a forma, de acordo com o lugar da obra e o tipo de peça, e qual espaçador comprar.</p>
+ <div class="grid"><div class="card" id="f-cobrimento"></div><div class="card res" id="r-cobrimento" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-checklist" role="tabpanel">
+ <h2 class="vh">Checklist antes de concretar</h2>
+ <p>Confira peça por peça, marque o que está certo e mande o relatório no WhatsApp para o engenheiro, o dono da obra ou a equipe.</p>
+ <div class="grid"><div class="card" id="f-checklist"></div><div class="card res" id="r-checklist" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-bitolas" role="tabpanel">
+ <h2 class="vh">Tabela de bitolas</h2>
+ <p>Peso do vergalhão por metro e por barra de 12 m, área de aço e equivalência em polegadas (valores nominais da NBR 7480).</p>
+ <div class="card scroll"><table id="bitTable"></table></div>
+ <div class="card" style="margin-top:16px">
+  <h3>Converter peso em barras (e o contrário)</h3>
+  <div class="fields" style="margin-top:12px" id="conv"></div>
+  <div id="convRes" aria-live="polite"></div>
+ </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">Kit Ferragem na Obra · APEX Empreendimentos · @apexempreendimentosrj<br>Material de apoio ao Guia Completo de Ferragens. Não substitui o projeto estrutural nem o acompanhamento de profissional habilitado. Os dados ficam só no seu aparelho.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<div class="mini no-print" id="mini"></div>
+
+<script>
+{
+const BAR=12, BARCM=1200;
+const BIT=[[4.2,.109,'CA-60',''],[5,.154,'CA-60',''],[6.3,.245,'CA-50','1/4"'],[8,.395,'CA-50','5/16"'],[10,.617,'CA-50','3/8"'],[12.5,.963,'CA-50','1/2"'],[16,1.578,'CA-50','5/8"'],[20,2.466,'CA-50','3/4"'],[25,3.853,'CA-50','1"'],[32,6.313,'CA-50','1 1/4"']];
+const bit=d=>BIT.find(b=>b[0]==d)||[+d,.006165*d*d,d<6.3?'CA-60':'CA-50',''];
+const kgm=d=>bit(d)[1];
+const fmt=(n,dec=2)=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:dec,minimumFractionDigits:0});
+const fmtF=(n,dec=2)=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:dec,minimumFractionDigits:dec});
+const nomeD=d=>{const b=bit(d);return fmt(b[0],1)+' mm'+(b[3]?' ('+b[3]+')':'')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const G=(t,adv)=>({g:t,adv}), N=(id,l,u,v,h)=>({id,l,u,v,h,t:'n'}), S=(id,l,v,h)=>({id,l,v,h,t:'s'}), C=(id,l,v)=>({id,l,v,t:'c'}), T=(id,l,v)=>({id,l,v,t:'t'});
+
+const IC={
+laje:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l13-6 13 6-13 6z"/><path d="M3 12v4l13 6 13-6v-4"/></svg>',
+viga:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="11" width="28" height="10" rx="1"/><path d="M6 11v10M11 11v10M16 11v10M21 11v10M26 11v10"/></svg>',
+pilar:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="11" y="2" width="10" height="28" rx="1"/><path d="M11 8h10M11 14h10M11 20h10M11 26h10"/></svg>',
+sapata:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="13" y="3" width="6" height="15"/><path d="M3 24l6-6h14l6 6v4H3z"/></svg>',
+avulsa:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 22L22 3M10 29L29 10"/><path d="M6 19l3 3M10 15l3 3M14 11l3 3M13 26l3 3M17 22l3 3M21 18l3 3"/></svg>'
+};
+
+const ELS={
+laje:{t:'Laje',full:'Laje maciça',f:[T('nome','Nome da peça (opcional)','Laje'),G('Medidas da laje'),N('A','Comprimento','m',5),N('B','Largura','m',4),N('t','Espessura','cm',10),N('q','Lajes iguais','un',1),
+ G('Armação do projeto'),S('d1','Bitola das barras no comprimento',6.3),N('e1','Espaçamento','cm',15,'De centro a centro das barras'),S('d2','Bitola das barras na largura',6.3),N('e2','Espaçamento','cm',15),C('dupla','Malha dupla (uma em cima e outra embaixo)',false),
+ G('Ajustes avançados (cobrimento e dobras)',1),N('c','Cobrimento','cm',2.5,'Distância do aço até a borda'),N('g','Dobra em cada ponta','cm',10)]},
+viga:{t:'Viga / baldrame',full:'Viga, baldrame ou cinta',f:[T('nome','Nome da peça (opcional)','Viga'),G('Medidas da viga'),N('L','Comprimento','m',6),N('q','Vigas iguais','un',1),N('b','Largura','cm',15),N('h','Altura','cm',30),
+ G('Armação do projeto'),N('ni','Barras de baixo','un',3),S('di','Bitola de baixo',10),N('ns','Barras de cima','un',2),S('ds','Bitola de cima',8),S('de','Bitola do estribo',5),N('ee','Espaçamento do estribo','cm',15),
+ G('Ajustes avançados (cobrimento, pele, ancoragem)',1),N('c','Cobrimento','cm',3),N('nm','Barras do meio (pele)','un',0,'Para vigas com mais de 60 cm de altura'),S('dm','Bitola do meio',6.3),N('a','Ancoragem em cada ponta','cm',20,'Dobra ou espera nas pontas')]},
+pilar:{t:'Pilar',full:'Pilar ou coluna',f:[T('nome','Nome da peça (opcional)','Pilar'),G('Medidas do pilar'),N('H','Altura','m',2.8),N('q','Pilares iguais','un',4),N('b','Largura','cm',20),N('h','Profundidade','cm',20),
+ G('Armação do projeto'),N('n','Barras verticais','un',4,'Mínimo 4, uma em cada canto'),S('d','Bitola das barras',10),S('de','Bitola do estribo',5),N('ee','Espaçamento do estribo','cm',12),
+ G('Ajustes avançados (cobrimento e espera)',1),N('c','Cobrimento','cm',3),N('esp','Espera / transpasse','cm',50,'Sobra para emendar na fundação ou no andar de cima')]},
+sapata:{t:'Sapata',full:'Sapata ou bloco',f:[T('nome','Nome da peça (opcional)','Sapata'),G('Medidas da sapata'),N('A','Comprimento','cm',80),N('B','Largura','cm',80),N('alt','Altura','cm',30),N('q','Sapatas iguais','un',4),
+ G('Armação do projeto'),S('d1','Bitola no comprimento',10),N('e1','Espaçamento','cm',15),S('d2','Bitola na largura',10),N('e2','Espaçamento','cm',15),
+ G('Ajustes avançados (cobrimento e dobras)',1),N('c','Cobrimento','cm',5),N('g','Dobra para cima em cada ponta','cm',15)]},
+avulsa:{t:'Barra avulsa',full:'Barras ou estribos avulsos',f:[T('nome','Nome da peça (opcional)','Peças avulsas'),G('Barras retas'),N('qb','Quantidade de barras','un',10),N('Lb','Comprimento de cada uma','m',3.5),S('db','Bitola',8),
+ G('Estribos'),N('qe','Quantidade de estribos','un',0,'Deixe 0 se não precisar'),N('be','Largura do estribo','cm',10,'Medida externa do estribo pronto'),N('he','Altura do estribo','cm',25),S('de','Bitola do estribo',5)]},
+linha:{t:'Linha do projeto',full:'Linhas do projeto',hide:1,f:[T('nome','Nome','Linhas do projeto')]}
+};
+
+// ---------- state ----------
+let store={};try{store=JSON.parse(localStorage.getItem('kitFerragem')||'{}')}catch(e){}
+const st={tab:store.tab||'viga',vals:store.vals||{},list:store.list||[],prices:store.prices||{},marg:store.marg??5};
+const save=()=>{try{localStorage.setItem('kitFerragem',JSON.stringify(st))}catch(e){}};
+for(const k in ELS){st.vals[k]=st.vals[k]||{};for(const f of ELS[k].f)if(f.id&&st.vals[k][f.id]===undefined)st.vals[k][f.id]=f.v}
+
+const num=v=>{if(typeof v==='number')return v;const s=String(v).trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');return s===''?NaN:Number(s)};
+
+// ---------- calculations ----------
+const hook=(d)=>Math.max(5,d); // gancho do estribo em cm: maior entre 5 cm e 10 diâmetros
+const estribo=(b,h,c,d)=>(2*(b-2*c)+2*(h-2*c)+2*hook(d))/100;
+function calc(el,v){
+ const o={pc:[],conc:0,err:[]};const P=(nm,d,len,qty)=>{if(qty>0&&len>0)o.pc.push({nm,d:+d,len,qty:Math.round(qty)})};
+ const need=(ids,min=0)=>{for(const i of ids){if(!(num(v[i])>min))o.err.push(i)}};
+ const x={};for(const k in v)x[k]=num(v[k]);
+ if(el==='linha'){const r=projetoPieces(v.txt,multOf(v.mult));r.pcs.forEach(p=>o.pc.push(p));if(!o.pc.length)o.err.push('txt');return o}
+ if(el==='laje'){need(['A','B','t','q','e1','e2','g'].filter(Boolean));need(['c'],-1);if(o.err.length)return o;
+  const m=(v.dupla?2:1)*x.q, c=x.c;
+  const nA=Math.floor((x.B*100-2*c)/x.e1)+1, lA=(x.A*100-2*c+2*x.g)/100;
+  const nB=Math.floor((x.A*100-2*c)/x.e2)+1, lB=(x.B*100-2*c+2*x.g)/100;
+  if(nA<1||nB<1||lA<=0||lB<=0){o.err.push('c');return o}
+  P('Barras no comprimento'+(v.dupla?' (2 malhas)':''),v.d1,lA,nA*m);P('Barras na largura'+(v.dupla?' (2 malhas)':''),v.d2,lB,nB*m);
+  o.conc=x.A*x.B*x.t/100*x.q;o.dg={t:'malha',A:x.A,B:x.B,nA,nB};}
+ if(el==='viga'){need(['L','q','b','h','ee','ni']);need(['c','a','ns','nm'],-1);if(o.err.length)return o;
+  const c=x.c, ll=(x.L*100-2*c+2*x.a)/100, ne=Math.floor((x.L*100-2*c)/x.ee)+1, le=estribo(x.b,x.h,c,+v.de);
+  if(x.b-2*c<=0||x.h-2*c<=0){o.err.push('c');return o}
+  P('Barras de baixo',v.di,ll,x.ni*x.q);P('Barras de cima',v.ds,ll,x.ns*x.q);P('Barras do meio',v.dm,ll,x.nm*x.q);
+  P('Estribos '+fmt(x.b-2*c,1)+' × '+fmt(x.h-2*c,1)+' cm',v.de,le,ne*x.q);
+  o.conc=x.L*x.b*x.h/1e4*x.q;o.dg={t:'viga',b:x.b,h:x.h,c,ni:x.ni,ns:x.ns,nm:x.nm,ne};}
+ if(el==='pilar'){need(['H','q','b','h','ee']);need(['c','esp'],-1);if(!(x.n>=4))o.err.push('n');if(o.err.length)return o;
+  const c=x.c, ll=(x.H*100+x.esp)/100, ne=Math.floor(x.H*100/x.ee)+1, le=estribo(x.b,x.h,c,+v.de);
+  if(x.b-2*c<=0||x.h-2*c<=0){o.err.push('c');return o}
+  P('Barras verticais',v.d,ll,x.n*x.q);P('Estribos '+fmt(x.b-2*c,1)+' × '+fmt(x.h-2*c,1)+' cm',v.de,le,ne*x.q);
+  o.conc=x.H*x.b*x.h/1e4*x.q;o.dg={t:'pilar',b:x.b,h:x.h,c,n:Math.round(x.n),ne};}
+ if(el==='sapata'){need(['A','B','alt','q','e1','e2']);need(['c','g'],-1);if(o.err.length)return o;
+  const c=x.c, nA=Math.floor((x.B-2*c)/x.e1)+1, lA=(x.A-2*c+2*x.g)/100, nB=Math.floor((x.A-2*c)/x.e2)+1, lB=(x.B-2*c+2*x.g)/100;
+  if(nA<1||nB<1||x.A-2*c<=0||x.B-2*c<=0){o.err.push('c');return o}
+  P('Barras no comprimento',v.d1,lA,nA*x.q);P('Barras na largura',v.d2,lB,nB*x.q);
+  o.conc=x.A*x.B*x.alt/1e6*x.q;o.dg={t:'malha',A:x.A/100,B:x.B/100,nA,nB};}
+ if(el==='avulsa'){need(['qb','Lb','qe','be','he'],-1);if(o.err.length)return o;
+  if(x.qb>0&&!(x.Lb>0))o.err.push('Lb');if(x.qe>0&&!(x.be>0&&x.he>0))o.err.push('be');if(o.err.length)return o;
+  P('Barras retas',v.db,x.Lb,x.qb);P('Estribos '+fmt(x.be,1)+' × '+fmt(x.he,1)+' cm',v.de,x.corte>0?x.corte:(2*x.be+2*x.he+2*hook(+v.de))/100,x.qe);
+  o.dg={t:'avulsa',qb:x.qb,Lb:x.Lb,qe:x.qe};}
+ return o;
+}
+
+// Plano de corte: junta todas as peças da mesma bitola e corta as barras de 12 m pelo método "maior primeiro" (FFD)
+function optimize(pcs){
+ const by={};
+ for(const p of pcs){
+  const d=p.d, g=by[d]||(by[d]={d,cuts:[],used:0,lapM:0});
+  const cm=Math.ceil(p.len*100-1e-6);let parts=[cm];
+  if(cm>BARCM){const lap=Math.ceil(50*d/10);parts=[];let rem=cm;while(rem>BARCM){parts.push(BARCM);rem=rem-BARCM+lap;g.lapM+=lap/100*p.qty}parts.push(rem)}
+  for(let i=0;i<p.qty;i++)for(const c of parts){g.cuts.push(c);g.used+=c}
+ }
+ const out=[];
+ for(const d of Object.keys(by).map(Number).sort((a,b)=>a-b)){
+  const g=by[d];g.cuts.sort((a,b)=>b-a);const bars=[];
+  for(const c of g.cuts){let b=null;for(const x of bars)if(x.r>=c){b=x;break}if(!b){b={r:BARCM,c:[]};bars.push(b)}b.r-=c;b.c.push(c)}
+  const pat={};for(const b of bars){const k=b.c.join('+');(pat[k]||(pat[k]={c:b.c,r:b.r,n:0})).n++}
+  out.push({d,bars:bars.length,used:g.used/100,lap:g.lapM,sobra:bars.reduce((s,b)=>s+b.r,0)/100,pat:Object.values(pat).sort((a,b)=>b.n-a.n)});
+ }
+ return out;
+}
+const withMarg=n=>n+Math.ceil(n*Math.max(0,st.marg)/100);
+
+
+// Conferência das regras mínimas de detalhamento (NBR 6118 e NBR 6122). Não substitui o cálculo estrutural.
+const area=(d,n=1)=>n*Math.PI*(d/10)**2/4; // cm²
+function checks(el,v){
+ const x={};for(const k in v)x[k]=num(v[k]);const out=[];const C=(ok,t,dica)=>out.push({ok,t,dica});
+ const cob=(min,urb,el2)=>C(x.c>=urb,`Cobrimento de ${fmt(x.c,1)} cm`+(x.c>=urb?'':x.c>=min?` serve só em local seco ou rural. Em cidade use ${fmt(urb,1)} cm.`:` está abaixo do mínimo (${fmt(min,1)} cm).`),x.c>=urb?`Mínimo ${fmt(urb,1)} cm para ${el2} em área urbana`:'');
+ if(el==='viga'){
+  const dl=+v.di,dt=+v.de,d=x.h-x.c-dt/10-dl/20,smax=Math.min(.6*d,30),bh=x.b*x.h,As=area(dl,x.ni),Ast=As+area(+v.ds,x.ns)+area(+v.dm,x.nm);
+  C(x.b>=12,`Largura de ${fmt(x.b,1)} cm`+(x.b>=12?' (mínimo 12 cm)':' está abaixo do mínimo de 12 cm'));
+  const gap=Math.max(2,dl/10,2.3),need=x.ni*dl/10+(x.ni-1)*gap,avail=x.b-2*x.c-2*dt/10;
+  C(need<=avail,need<=avail?`As ${fmt(x.ni,0)} barras de baixo cabem numa camada`:`As ${fmt(x.ni,0)} barras de baixo não cabem numa camada. Precisam de ${fmt(need,1)} cm e só há ${fmt(avail,1)} cm.`);
+  C(As>=.0015*bh,`Aço de baixo: ${fmt(As,2)} cm²`+(As>=.0015*bh?` (mínimo ${fmt(.0015*bh,2)} cm²)`:` está abaixo do mínimo de ${fmt(.0015*bh,2)} cm²`));
+  C(Ast<=.04*bh,Ast<=.04*bh?'Total de aço abaixo do máximo de 4% da seção':'Aço demais: passou de 4% da seção');
+  C(dt>=5&&dt<=x.b,`Estribo de ${fmt(dt,1)} mm`+(dt>=5&&dt<=x.b?' (entre 5 mm e 1/10 da largura)':' fora do limite (mín. 5 mm, máx. 1/10 da largura)'));
+  C(x.ee<=smax,`Estribo a cada ${fmt(x.ee,1)} cm`+(x.ee<=smax?` (máximo ${fmt(smax,1)} cm)`:` está espaçado demais. O máximo é ${fmt(smax,1)} cm.`),'Máximo de 0,6·d e 30 cm, para esforço cortante comum');
+  if(x.h>60)C(x.nm>=2,x.nm>=2?'Armadura de pele presente (viga com mais de 60 cm)':'Viga com mais de 60 cm de altura precisa de armadura de pele. Coloque as barras do meio em “Ajustes avançados”.');
+  cob(2.5,3,'vigas');
+ }
+ if(el==='pilar'){
+  const dl=+v.d,dt=+v.de,mn=Math.min(x.b,x.h),mx=Math.max(x.b,x.h),Ac=x.b*x.h,As=area(dl,x.n),smax=Math.min(20,mn,12*dl/10);
+  C(mn>=19,`Menor lado de ${fmt(mn,1)} cm`+(mn>=19?' (mínimo 19 cm)':mn>=14?' só é permitido com coeficiente adicional de segurança. Confirme com o engenheiro.':' está abaixo do mínimo de 14 cm'));
+  C(x.n>=4,`${fmt(x.n,0)} barras verticais (mínimo 4, uma em cada canto)`);
+  C(dl>=10&&dl<=mn*10/8,`Barra de ${fmt(dl,1)} mm`+(dl>=10&&dl<=mn*10/8?' (entre 10 mm e 1/8 do menor lado)':dl<10?' é fina demais. O mínimo no pilar é 10 mm.':' é grossa demais para o tamanho do pilar.'));
+  C(As>=.004*Ac,`Aço: ${fmt(As,2)} cm²`+(As>=.004*Ac?` (mínimo 0,4% = ${fmt(.004*Ac,2)} cm²)`:` está abaixo do mínimo de 0,4% (${fmt(.004*Ac,2)} cm²)`));
+  C(As<=.04*Ac,As<=.04*Ac?'Aço abaixo do máximo de 4% da seção':'Aço acima de 4% da seção: as emendas não vão caber');
+  const ex=Math.round(x.n)-4,k=Math.ceil(ex/2),sp=(mx-2*x.c)/(k+1);
+  C(sp<=40,sp<=40?`Distância entre barras verticais até ${fmt(sp,1)} cm (máximo 40 cm)`:`Barras verticais muito afastadas (${fmt(sp,1)} cm). O máximo é 40 cm: aumente o número de barras.`);
+  C(dt>=5&&dt>=dl/4,`Estribo de ${fmt(dt,1)} mm`+(dt>=5&&dt>=dl/4?' (mínimo 5 mm e 1/4 da barra)':` é fino demais. O mínimo é ${fmt(Math.max(5,dl/4),1)} mm.`));
+  C(x.ee<=smax,`Estribo a cada ${fmt(x.ee,1)} cm`+(x.ee<=smax?` (máximo ${fmt(smax,1)} cm)`:` está espaçado demais. O máximo é ${fmt(smax,1)} cm.`),'Menor entre 20 cm, o menor lado e 12 vezes a barra (CA-50)');
+  cob(2.5,3,'pilares');
+ }
+ if(el==='laje'){
+  const shortW=x.B<=x.A; // barras paralelas ao vão menor são as principais
+  const [dp,ep,ds,es]=shortW?[+v.d2,x.e2,+v.d1,x.e1]:[+v.d1,x.e1,+v.d2,x.e2];
+  const Asp=area(dp)*100/ep,Ass=area(ds)*100/es,minp=.1*x.t;
+  C(x.t>=8,`Espessura de ${fmt(x.t,1)} cm`+(x.t>=8?' (mínimo 8 cm para piso)':x.t>=7?' só serve para cobertura sem balanço. Piso precisa de 8 cm.':' está abaixo do mínimo'));
+  C(Math.max(dp,ds)<=x.t*10/8,Math.max(dp,ds)<=x.t*10/8?'Bitola dentro do máximo (1/8 da espessura)':'Bitola grossa demais para a espessura da laje');
+  C(ep<=Math.min(20,2*x.t),`Barras principais (no vão menor) a cada ${fmt(ep,1)} cm`+(ep<=Math.min(20,2*x.t)?` (máximo ${fmt(Math.min(20,2*x.t),1)} cm)`:` estão espaçadas demais. O máximo é ${fmt(Math.min(20,2*x.t),1)} cm.`));
+  C(es<=33,`Barras secundárias a cada ${fmt(es,1)} cm`+(es<=33?' (máximo 33 cm)':' estão espaçadas demais. O máximo é 33 cm.'));
+  C(Asp>=minp,`Aço principal: ${fmt(Asp,2)} cm²/m`+(Asp>=minp?` (mínimo ${fmt(minp,2)})`:` está abaixo do mínimo de ${fmt(minp,2)} cm²/m`));
+  const mins=Math.max(.2*Asp,.9,.075*x.t);C(Ass>=mins,`Aço secundário: ${fmt(Ass,2)} cm²/m`+(Ass>=mins?` (mínimo ${fmt(mins,2)})`:` está abaixo do mínimo de ${fmt(mins,2)} cm²/m`));
+  cob(2,2.5,'lajes');
+ }
+ if(el==='sapata'){
+  C(Math.min(x.A,x.B)>=60,`Menor lado de ${fmt(Math.min(x.A,x.B),1)} cm`+(Math.min(x.A,x.B)>=60?' (mínimo 60 cm pela NBR 6122)':' está abaixo do mínimo de 60 cm (NBR 6122)'));
+  C(x.c>=3,`Cobrimento de ${fmt(x.c,1)} cm`+(x.c>=3?' (mínimo 3 cm em contato com o solo, use lastro de concreto magro)':' está abaixo do mínimo de 3 cm para peça em contato com o solo'));
+  C(Math.max(x.e1,x.e2)<=20,Math.max(x.e1,x.e2)<=20?'Espaçamento da malha até 20 cm (prática recomendada)':'Malha com mais de 20 cm entre barras. Prática recomendada: até 20 cm.');
+ }
+ return out;
+}
+function renderChecks(el,v){
+ const c=checks(el,v);if(!c.length)return '';const bad=c.filter(i=>!i.ok).length;
+ return `<details class="nbr"${bad?' open':''}><summary><span class="st ${bad?'w':'g'}">${bad?'!':'✓'}</span>${bad?`${bad} ponto${bad>1?'s':''} para conferir na NBR 6118`:'Dentro das regras mínimas da NBR 6118'}</summary>
+ <ul>${c.map(i=>`<li class="${i.ok?'g':'w'}"><span class="st ${i.ok?'g':'w'}">${i.ok?'✓':'!'}</span><div>${i.t}${i.dica?`<small>${i.dica}</small>`:''}</div></li>`).join('')}</ul>
+ <p class="muted">Confere as regras de detalhamento da norma, considerando concreto C20 a C30 e aço CA-50. Não confere cargas e vãos: isso é o cálculo do engenheiro. ${bad?'<strong>Se aparecer alerta, mostre ao engenheiro antes de comprar.</strong>':''}</p></details>`;
+}
+// ---------- drawing ----------
+function draw(dg){
+ if(!dg)return '';
+ const W=360,H=230;const S='var(--steel)',K='var(--conc)';let s='';
+ if(dg.t==='malha'){
+  const sc=Math.min((W-90)/dg.A,(H-60)/dg.B),w=dg.A*sc,h=dg.B*sc,x=(W-w)/2+10,y=(H-h)/2-4;
+  s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${K}" rx="3"/>`;
+  const lines=(n,hor)=>{const m=Math.min(n,28);for(let i=0;i<m;i++){const t=m>1?i/(m-1):.5;if(hor){const yy=y+6+t*(h-12);s+=`<line x1="${x+4}" x2="${x+w-4}" y1="${yy}" y2="${yy}" stroke="${S}" stroke-width="2"/>`}else{const xx=x+6+t*(w-12);s+=`<line y1="${y+4}" y2="${y+h-4}" x1="${xx}" x2="${xx}" stroke="${S}" stroke-width="2" opacity=".75"/>`}}};
+  lines(dg.nA,true);lines(dg.nB,false);
+  s+=`<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle">${fmt(dg.A)} m · ${dg.nB} barras</text><text x="${x-8}" y="${y+h/2}" text-anchor="middle" transform="rotate(-90 ${x-8} ${y+h/2})">${fmt(dg.B)} m · ${dg.nA} barras</text>`;
+ } else if(dg.t==='viga'||dg.t==='pilar'){
+  const sc=Math.min((W-140)/dg.b,(H-50)/dg.h),w=dg.b*sc,h=dg.h*sc,x=(W-w)/2-30,y=(H-h)/2,c=Math.max(dg.c*sc,7);
+  s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${K}" rx="2"/><rect x="${x+c}" y="${y+c}" width="${w-2*c}" height="${h-2*c}" fill="none" stroke="${S}" stroke-width="3" rx="4"/>`;
+  const r=Math.max(3.5,Math.min(7,w/16)),x0=x+c+r+1,x1=x+w-c-r-1,y0=y+c+r+1,y1=y+h-c-r-1;const dot=(a,b)=>s+=`<circle cx="${a}" cy="${b}" r="${r}" fill="${S}"/>`;
+  const row=(n,yy)=>{for(let i=0;i<n;i++)dot(n>1?x0+i*(x1-x0)/(n-1):(x0+x1)/2,yy)};
+  if(dg.t==='viga'){row(Math.min(dg.ni,12),y1);row(Math.min(dg.ns,12),y0);const m=Math.min(dg.nm,10);for(let i=0;i<m;i++){const yy=y0+(i+1)*(y1-y0)/(Math.ceil(m/2)+1);if(i%2==0)dot(x0,yy);else dot(x1,y0+i*(y1-y0)/(Math.ceil(m/2)+1))}}
+  else{const n=Math.min(dg.n,24),ex=n-4,horiz=dg.b>=dg.h,k1=Math.ceil(ex/2),k2=ex-k1;dot(x0,y0);dot(x1,y0);dot(x0,y1);dot(x1,y1);
+   const side=(k,a)=>{for(let i=1;i<=k;i++){const t=i/(k+1);if(horiz)dot(x0+t*(x1-x0),a?y0:y1);else dot(a?x0:x1,y0+t*(y1-y0))}};side(k1,1);side(k2,0)}
+  s+=`<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle">${fmt(dg.b,1)} cm</text><text x="${x-8}" y="${y+h/2}" text-anchor="middle" transform="rotate(-90 ${x-8} ${y+h/2})">${fmt(dg.h,1)} cm</text>`;
+  s+=`<text x="${x+w+18}" y="${y+18}">Corte da peça</text><text x="${x+w+18}" y="${y+40}" style="fill:var(--mut)">${dg.ne} estribos</text><text x="${x+w+18}" y="${y+60}" style="fill:var(--mut)">em cada peça</text>`;
+ } else {
+  s+=`<text x="20" y="40">Barras retas: ${fmt(dg.qb,0)} × ${fmt(dg.Lb)} m</text>`;
+  for(let i=0;i<Math.min(dg.qb,6);i++)s+=`<line x1="20" x2="${20+Math.min(320,dg.Lb/12*320)}" y1="${60+i*10}" y2="${60+i*10}" stroke="${S}" stroke-width="4" stroke-linecap="round"/>`;
+  s+=`<text x="20" y="150">Estribos: ${fmt(dg.qe,0)}</text><rect x="20" y="162" width="34" height="50" rx="4" fill="none" stroke="${S}" stroke-width="4"/><rect x="62" y="162" width="34" height="50" rx="4" fill="none" stroke="${S}" stroke-width="4" opacity=".6"/>`;
+ }
+ return `<svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Desenho da peça">${s}</svg>`;
+}
+
+// ---------- render ----------
+const selOpts=v=>BIT.map(b=>`<option value="${b[0]}"${b[0]==v?' selected':''}>${nomeD(b[0])} · ${b[2]}</option>`).join('');
+function renderTabs(){$('tabs').innerHTML=Object.keys(ELS).filter(k=>!ELS[k].hide).map(k=>`<button role="tab" id="tab-${k}" aria-selected="${k===st.tab}" data-k="${k}">${IC[k]}<span>${ELS[k].t}</span></button>`).join('')}
+function renderForm(){
+ const el=st.tab,E=ELS[el],v=st.vals[el];let h=`<h2 style="margin-bottom:14px">${E.full}</h2>`,open=false;
+ for(const f of E.f){
+  if(f.g){if(open)h+=open==2?'</div></details>':'</div>';h+=f.adv?`<details class="adv"><summary>${f.g}</summary><div class="fields">`:`<div class="grp">${f.g}</div><div class="fields">`;open=f.adv?2:1;continue}
+  if(!open){h+='<div class="fields">';open=true}
+  const id=`${el}-${f.id}`,val=v[f.id];
+  if(f.t==='c')h+=`<label class="chk"><input type="checkbox" id="${id}" data-f="${f.id}"${val?' checked':''}> ${f.l}</label>`;
+  else h+=`<div class="f${f.t==='t'?' wide':''}" id="w-${id}"><label for="${id}">${f.l}</label><div class="in">${f.t==='s'?`<select id="${id}" data-f="${f.id}">${selOpts(val)}</select>`:`<input id="${id}" data-f="${f.id}" ${f.t==='n'?'inputmode="decimal" enterkeyhint="next" autocomplete="off"':'maxlength="40" enterkeyhint="next"'} value="${esc(f.t==='n'?String(val).replace('.',','):val)}">${f.u?`<span>${f.u}</span>`:''}`}</div>${f.h?`<small>${f.h}</small>`:''}</div>`;
+ }
+ if(open)h+=open==2?'</div></details>':'</div>';
+ h+=`<div class="row" style="margin-top:16px"><button class="btn" id="reset" type="button">Voltar aos valores de exemplo</button></div>`;
+ $('form').innerHTML=h;$('form').setAttribute('aria-labelledby','tab-'+el);
+}
+function buyRows(opt){
+ return opt.map(g=>{const n=withMarg(g.bars),kg=n*BAR*kgm(g.d);return `<div class="bi"><b>${n}</b><div class="t">barra${n>1?'s':''} de ${nomeD(g.d)}<small>${bit(g.d)[2]} · barras de 12 m</small></div><div class="k">${fmt(kg,1)} kg</div></div>`}).join('');
+}
+function cutPlan(opt){
+ return opt.map(g=>`<div class="cp"><h3 style="font-size:19px;margin-bottom:4px">${nomeD(g.d)} · ${g.bars} barra${g.bars>1?'s':''}</h3>`+g.pat.map(p=>{
+  const groups={};p.c.forEach(c=>groups[c]=(groups[c]||0)+1);const desc=Object.entries(groups).sort((a,b)=>b[0]-a[0]).map(([c,k])=>`${k} × ${fmt(c/100)} m`).join(' + ');
+  return `<p><strong>${p.n} barra${p.n>1?'s':''}:</strong> corte ${desc}${p.r>0?` <span class="muted">(sobra ${fmt(p.r/100)} m)</span>`:''}</p><div class="cut" aria-hidden="true">${p.c.map(c=>`<i style="width:${c/12}%">${c>=120?fmt(c/100):''}</i>`).join('')}</div>`}).join('')+`</div>`).join('');
+}
+function pieceTable(pc){
+ return `<div class="scroll"><table><thead><tr><th>Peça</th><th>Bitola</th><th class="n">Qtd.</th><th class="n">Cada</th></tr></thead><tbody>${pc.map(p=>`<tr><td>${esc(p.nm)}</td><td>${fmt(p.d,1)} mm</td><td class="n">${fmt(p.qty,0)}</td><td class="n">${fmt(p.len)} m</td></tr>`).join('')}</tbody></table></div>`;
+}
+const LAB={};for(const k in ELS)for(const f of ELS[k].f)if(f.id)LAB[k+f.id]=f.l;
+function renderRes(){
+ const el=st.tab,o=calc(el,st.vals[el]);
+ document.querySelectorAll('#form .f').forEach(w=>w.classList.remove('bad'));
+ if(o.err.length){o.err.forEach(i=>$(`w-${el}-${i}`)?.classList.add('bad'));
+  $('mini').innerHTML='<div><b>Confira os campos</b><small>Algum número está errado</small></div><a href="#res">Ver</a>';
+  $('res').innerHTML=`<h2>Resultado</h2><p class="err" style="margin-top:12px">Confira ${o.err.length>1?'os campos':'o campo'}: ${[...new Set(o.err)].map(i=>LAB[el+i]||i).join(', ')}. ${o.err.includes('c')?'O cobrimento não pode ser maior que a peça.':'Use números maiores que zero.'}</p>`;return}
+ if(!o.pc.length){$('mini').innerHTML='';$('res').innerHTML=`<h2>Resultado</h2><p class="muted">Digite as quantidades para ver o resultado.</p>`;return}
+ const opt=optimize(o.pc),kg=opt.reduce((s,g)=>s+withMarg(g.bars)*BAR*kgm(g.d),0),used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ const lap=opt.some(g=>g.lap>0),nb=opt.reduce((s,g)=>s+withMarg(g.bars),0);
+ $('mini').innerHTML=`<div><b>${nb} barra${nb>1?'s':''} · ${fmt(kg,1)} kg</b><small>${opt.map(g=>withMarg(g.bars)+' de '+fmt(g.d,1)+' mm').join(' · ')}</small></div><a href="#res">Ver resultado</a>`;
+ $('res').innerHTML=`<h2>Você precisa comprar</h2>
+ <div class="buy">${buyRows(opt)}</div>
+ <div class="tot"><div><small>Aço total</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido*</small><strong>${fmt(Math.max(.5,used*.02),1)} kg</strong></div>${o.conc?`<div><small>Concreto</small><strong>${fmtF(o.conc,2)} m³</strong></div>`:`<div><small>Aproveitamento</small><strong>${fmt(100*opt.reduce((s,g)=>s+g.used,0)/opt.reduce((s,g)=>s+g.bars*BAR,0),0)}%</strong></div>`}</div>
+ ${renderChecks(el,st.vals[el])}
+ ${draw(o.dg)}
+ <button class="btn pri full" id="add" type="button" style="margin-top:14px">+ Adicionar à lista de compras</button>
+ <details><summary>Lista de peças cortadas</summary>${pieceTable(o.pc)}${lap?'<p class="muted">Peças maiores que 12 m levam emenda de 50 vezes a bitola, já somada.</p>':''}</details>
+ <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
+ <p class="muted" style="margin:12px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras). *Arame: regra prática de 2% do peso do aço. Concreto sem perdas.</p>`;
+}
+function itemLabel(el,v){const o=calc(el,v);const nm=String(v.nome||ELS[el].t).trim()||ELS[el].t;const x=k=>fmt(num(v[k]));
+ const d={laje:`${x('A')} × ${x('B')} m`,viga:`${x('L')} m, ${x('b')}×${x('h')} cm`,pilar:`${x('H')} m, ${x('b')}×${x('h')} cm`,sapata:`${x('A')}×${x('B')} cm`,avulsa:'',linha:''}[el];
+ const q=el==='linha'?multOf(v.mult):num(v.q);return {nm,det:d+(q>1?` · ${fmt(q,0)} iguais`:''),o}}
+let confirmClear=false;
+function renderList(){
+ const L=st.list;
+ if(!L.length){$('listCard').innerHTML=`<p class="muted" style="margin:0">A lista está vazia. Calcule uma peça acima e toque em “Adicionar à lista de compras”.</p>`;return}
+ const pcs=[],items=[];let conc=0;
+ for(const it of L){const r=itemLabel(it.el,it.v);if(r.o.err.length)continue;pcs.push(...r.o.pc);conc+=r.o.conc||0;items.push({it,r})}
+ const opt=optimize(pcs);let total=0,kg=0,anyP=false;const used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ const rows=opt.map(g=>{const n=withMarg(g.bars),w=n*BAR*kgm(g.d),p=num(st.prices[g.d]);kg+=w;if(p>0){total+=p*n;anyP=true}
+  return `<div class="bi shop"><b>${n}</b><div class="t">barra${n>1?'s':''} de ${nomeD(g.d)}<small>${bit(g.d)[2]} · ${fmt(w,1)} kg</small></div><div class="k">${p>0?'R$ '+fmtF(p*n,2):''}</div><label class="pr"><span>Preço de cada barra</span><span class="in price"><span>R$</span><input inputmode="decimal" enterkeyhint="done" data-p="${g.d}" placeholder="0,00" value="${st.prices[g.d]?esc(String(st.prices[g.d])):''}"></span></label></div>`}).join('');
+ $('listCard').innerHTML=`<h3>Peças da obra (${items.length})</h3>
+ <ul class="list">${items.map(({it,r})=>`<li><div><strong>${esc(r.nm)}</strong> <span class="muted">· ${ELS[it.el].t}${r.det?' · '+esc(r.det):''}</span></div><button class="x" data-del="${it.id}" type="button" aria-label="Remover ${esc(r.nm)}">Remover</button></li>`).join('')}</ul>
+ <h3 style="margin-top:18px">Comprar (barras de 12 m)</h3>
+ <div class="buy">${rows}</div>
+ <div class="tot" style="margin-top:14px"><div><small>Aço total</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,used*.02),1)} kg</strong></div>${conc>0?`<div><small>Concreto</small><strong>${fmtF(conc,2)} m³</strong></div>`:''}${anyP?`<div><small>Custo do aço</small><strong>R$ ${fmtF(total,2)}</strong></div>`:''}</div>
+ <div class="row" style="margin:6px 0 14px"><div class="f" style="width:220px"><label for="marg">Margem para perdas</label><div class="in"><input id="marg" inputmode="decimal" value="${esc(String(st.marg).replace('.',','))}"><span>%</span></div></div><p class="muted" style="flex:1;min-width:200px;margin:18px 0 0">O plano de corte já reaproveita as sobras entre todas as peças. A margem cobre erro de corte e barra torta.</p></div>
+ <details><summary>Plano de corte da obra inteira (para o armador)</summary>${cutPlan(opt)}</details>
+ <div class="row" style="margin-top:16px"><button class="btn pri" id="copy" type="button">Copiar lista</button><a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn" id="clear" type="button">${confirmClear?'Toque de novo para apagar':'Limpar lista'}</button></div>`;
+ $('wa').href='https://wa.me/?text='+encodeURIComponent(listText());
+}
+function listText(){
+ const pcs=[];let conc=0;const lines=['*LISTA DE FERRAGEM*',''];
+ for(const it of st.list){const r=itemLabel(it.el,it.v);if(r.o.err.length)continue;pcs.push(...r.o.pc);conc+=r.o.conc||0;lines.push(`• ${r.nm} (${ELS[it.el].t}${r.det?', '+r.det:''})`)}
+ const opt=optimize(pcs);let kg=0,total=0;lines.push('','*Comprar (barras de 12 m):*');
+ for(const g of opt){const n=withMarg(g.bars),w=n*BAR*kgm(g.d),p=num(st.prices[g.d]);kg+=w;if(p>0)total+=p*n;lines.push(`- ${n} barra${n>1?'s':''} de ${nomeD(g.d)} ${bit(g.d)[2]}: ${fmt(w,1)} kg${p>0?` (R$ ${fmtF(p*n,2)})`:''}`)}
+ const used=opt.reduce((s,g)=>s+g.used*kgm(g.d),0);
+ lines.push('',`Aço total: ${fmt(kg,1)} kg`,`Arame recozido: ${fmt(Math.max(.5,used*.02),1)} kg`);if(conc)lines.push(`Concreto: ${fmtF(conc,2)} m³`);if(total)lines.push(`Custo do aço: R$ ${fmtF(total,2)}`);
+ lines.push('','*Plano de corte:*');
+ for(const g of opt){lines.push(`${nomeD(g.d)}:`);for(const p of g.pat){const gr={};p.c.forEach(c=>gr[c]=(gr[c]||0)+1);lines.push(`  ${p.n}x barra: `+Object.entries(gr).sort((a,b)=>b[0]-a[0]).map(([c,k])=>`${k} × ${fmt(c/100)} m`).join(' + '))}}
+ if(/^https?:/.test(location.href))lines.push('','Calculado em: '+location.href.split('#')[0]);
+ return lines.join('\n');
+}
+function renderBit(){$('bitTable').innerHTML=`<thead><tr><th>Bitola</th><th>Polegada</th><th class="n">kg/m</th><th class="n">kg por barra</th><th class="n">Área (cm²)</th><th class="n">Barras por 100 kg</th></tr></thead><tbody>${BIT.map(b=>`<tr><td><strong>${fmt(b[0],1)} mm</strong> <span class="muted">${b[2]}</span></td><td>${b[3]||'–'}</td><td class="n">${fmtF(b[1],3)}</td><td class="n">${fmtF(b[1]*12,2)}</td><td class="n">${fmtF(area(b[0]),2)}</td><td class="n">${fmt(100/(b[1]*12),1)}</td></tr>`).join('')}</tbody>`}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function setTab(k,focus){if(!ELS[k]||ELS[k].hide)return;st.tab=k;save();renderTabs();renderForm();renderRes();if(focus)$('tab-'+k).focus();if(location.hash!=='#'+k)history.replaceState(null,'','#'+k)}
+
+// ---------- events ----------
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.k)});
+$('tabs').addEventListener('keydown',e=>{const ks=Object.keys(ELS).filter(k=>!ELS[k].hide),i=ks.indexOf(st.tab);if(e.key==='ArrowRight')setTab(ks[(i+1)%ks.length],1);if(e.key==='ArrowLeft')setTab(ks[(i+ks.length-1)%ks.length],1)});
+$('form').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;st.vals[st.tab][f]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();renderRes()});
+$('form').addEventListener('change',e=>{if(e.target.type==='checkbox'||e.target.tagName==='SELECT'){st.vals[st.tab][e.target.dataset.f]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();renderRes()}});
+$('form').addEventListener('click',e=>{if(e.target.id==='reset'){const v={};for(const f of ELS[st.tab].f)if(f.id)v[f.id]=f.v;st.vals[st.tab]=v;save();renderForm();renderRes();toast('Valores de exemplo restaurados')}});
+$('res').addEventListener('click',e=>{if(e.target.id==='add'){const v=JSON.parse(JSON.stringify(st.vals[st.tab]));st.list.push({id:Date.now()+''+Math.random().toString(36).slice(2,6),el:st.tab,v});save();renderList();toast('Adicionado à lista de compras')}});
+$('listCard').addEventListener('click',async e=>{
+ const del=e.target.dataset.del;if(del){st.list=st.list.filter(i=>i.id!==del);save();renderList();return}
+ if(e.target.id==='clear'){if(!confirmClear){confirmClear=true;renderList();setTimeout(()=>{confirmClear=false;if($('clear'))$('clear').textContent='Limpar lista'},4000);return}confirmClear=false;st.list=[];save();renderList();toast('Lista apagada');return}
+ if(e.target.id==='copy'){const txt=listText();let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(err){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(x){}ta.remove()}toast(ok?'Lista copiada. É só colar onde quiser.':'Não deu para copiar. Use o botão do WhatsApp.')}
+});
+let lt;$('listCard').addEventListener('input',e=>{const p=e.target.dataset.p;if(p!==undefined)st.prices[p]=e.target.value;else if(e.target.id==='marg'){const m=num(e.target.value);st.marg=m>=0&&m<=100?m:0}else return;save();clearTimeout(lt);lt=setTimeout(()=>{const id=e.target.id||'',dp=p,pos=e.target.selectionStart;renderList();renderRes();const n=id?$(id):document.querySelector(`[data-p="${dp}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},500)});
+$('mini').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefault();$('res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(ELS[k]&&!ELS[k].hide){if(st.view!=='comprar')setView('comprar',{keepHash:1});if(k!==st.tab)setTab(k)}else if(TOOLS.some(t=>t[0]===k)&&k!==st.view)setView(k,{keepHash:1})});
+
+$('form').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const all=[...$('form').querySelectorAll('input:not([type=checkbox]),select')].filter(n=>n.offsetParent);const i=all.indexOf(e.target);if(all[i+1])all[i+1].focus();else{e.target.blur();$('res').scrollIntoView()}}});
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+// ================= KIT: ferramentas extras =================
+const TI={
+inicio:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><path d="M13 27v-8h6v8"/></svg>',
+comprar:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h4l3 15h15l3-10H9"/><circle cx="12" cy="26" r="2"/><circle cx="23" cy="26" r="2"/></svg>',
+projeto:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="22" height="26" rx="2"/><path d="M10 10h12M10 15h12M10 20h7"/></svg>',
+emenda:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 13h17M12 19h17"/><path d="M12 9v14M20 9v14" stroke-width="1.4" stroke-dasharray="2 2"/></svg>',
+estribo:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="8" y="4" width="16" height="24" rx="2"/><path d="M8 9l5 5M13 4l-3 3"/></svg>',
+cobrimento:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="24" height="20" rx="1"/><rect x="9" y="11" width="14" height="10" rx="1" stroke-dasharray="3 2"/><path d="M4 16h5"/></svg>',
+checklist:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8h15M13 16h15M13 24h15"/><path d="m3 8 2 2 4-4M3 16l2 2 4-4M3 24l2 2 4-4"/></svg>',
+bitolas:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="16" r="3"/><circle cx="17" cy="16" r="4.5"/><circle cx="26" cy="16" r="2"/></svg>'
+};
+const TOOLS=[
+ ['inicio','Início',''],
+ ['comprar','Comprar aço','Quantas barras de 12 m comprar, peso, plano de corte e lista pronta para o WhatsApp.'],
+ ['projeto','Ler projeto','Explica linhas como “N1 – 3 Ø 10,0 C=444” e soma o aço do quadro de ferros.'],
+ ['emenda','Emendas','Traspasse, ancoragem, gancho e pino de dobra para cada bitola.'],
+ ['estribo','Estribo','Medida do estribo, comprimento de corte, dobra e quantidade.'],
+ ['cobrimento','Cobrimento','Cobrimento certo para o lugar da obra e o espaçador que você deve comprar.'],
+ ['checklist','Checklist','Conferência antes de concretar, com relatório para o WhatsApp.'],
+ ['bitolas','Bitolas','Peso por metro e por barra, área de aço e conversão de kg em barras.']
+];
+const GUIA={
+ comprar:'Na hora de comprar, confira a bitola e o tipo de aço (CA-50 ou CA-60): veja <b>Tipos de aço</b> no Guia.',
+ projeto:'Para entender a prancha inteira, use o bônus <b>Como Ler um Projeto Estrutural</b>.',
+ emenda:'Por que a emenda tem esse tamanho e como conferir na obra: <b>Emendas, ganchos e ancoragens</b> no Guia.',
+ estribo:'Como o estribo trabalha em pilares e vigas: capítulos <b>Pilares passo a passo</b> e <b>Vigas sem mistério</b> do Guia.',
+ cobrimento:'Por que o cobrimento protege o aço e como garantir isso: <b>Cobrimento e espaçadores</b> no Guia.',
+ checklist:'Cada item explicado, com os <b>12 erros mais comuns em 3D</b>, está no Guia.'
+};
+const guide=t=>GUIA[t]?`<div class="guide"><span aria-hidden="true">📘</span><div>${GUIA[t]}</div></div>`:'';
+
+const TDEF={
+ projeto:{txt:'N1 – 3 Ø 10,0 C=444\n2 N2 Ø 8,0 C=420\n24 N3 Ø 5,0 c/15 C=86',mult:'1',nome:'Viga V1'},
+ emenda:{tipo:'tr',d:'10',aco:'auto',fck:'25',pos:'baixo',h:'30',pct:'50',gancho:false},
+ estribo:{b:'15',h:'30',c:'3',d:'5',g:'135',L:'4',s:'15',q:'1'},
+ cobrimento:{caa:'2',peca:'viga',seco:false,rig:false,qtd:''},
+ checklist:{obra:'',peca:'',tipo:'tudo',on:{}},
+ bitolas:{d:'10',kg:'100',n:'10'}
+};
+st.t=store.t||{};for(const k in TDEF){st.t[k]=Object.assign({},TDEF[k],st.t[k]||{});if(k==='checklist')st.t[k].on=Object.assign({},(store.t&&store.t[k]&&store.t[k].on)||{})}
+st.view=store.view||'inicio';
+
+const tval=(t,k)=>st.t[t][k];
+function TF(t,k,l,u,h,o={}){
+ const id=`t-${t}-${k}`,v=tval(t,k);
+ if(o.chk)return `<label class="chk"><input type="checkbox" id="${id}" data-t="${t}" data-k="${k}"${v?' checked':''}> ${l}</label>`;
+ const inner=o.sel?`<select id="${id}" data-t="${t}" data-k="${k}">${o.sel.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select>`
+  :`<input id="${id}" data-t="${t}" data-k="${k}" ${o.text?'maxlength="40"':'inputmode="decimal" autocomplete="off"'} enterkeyhint="next" value="${esc(String(v).replace(o.text?'':'.',o.text?'':','))}"${o.ph?` placeholder="${esc(o.ph)}"`:''}>`;
+ return `<div class="f${o.wide?' wide':''}" id="w-${id}"><label for="${id}">${l}</label><div class="in">${inner}${u?`<span>${u}</span>`:''}</div>${h?`<small>${h}</small>`:''}</div>`;
+}
+const BITSEL=(max,short)=>BIT.filter(b=>!max||b[0]<=max).map(b=>[b[0],short?nomeD(b[0]):`${nomeD(b[0])} · ${b[2]}`]);
+const ceilCm=mm=>Math.ceil(mm/10-1e-9);
+const badF=(t,ks)=>{document.querySelectorAll(`#f-${t} .f`).forEach(w=>w.classList.remove('bad'));ks.forEach(k=>$(`w-t-${t}-${k}`)?.classList.add('bad'))};
+
+// ---------- 1. Ler a linha do projeto ----------
+function parseLinha(line){
+ let s=' '+line.replace(/[øØΦφ⌀ϕ]/g,'Ø').replace(/\bphi\b/ig,'Ø')+' ';const o={raw:line.trim(),notes:[]};let m;
+ m=s.match(/C\s*=\s*(\d+(?:[.,]\d+)?)/i);
+ if(m){const v=num(m[1]);if(/[.,]/.test(m[1])&&v<20){o.C=v*100;o.notes.push('O comprimento parece estar em metros: considerei '+fmt(v)+' m.')}else o.C=v;s=s.replace(m[0],' ')}
+ else if(/C\s*=\s*VAR|CORR/i.test(s)){o.vari=true;s=s.replace(/C\s*=\s*VAR\w*\.?|CORR\w*\.?/i,' ')}
+ m=s.match(/c\s*\/\s*(\d+(?:[.,]\d+)?)/i);if(m){o.s=num(m[1]);s=s.replace(m[0],' ')}
+ m=s.match(/Ø\s*(\d+(?:[.,]\d+)?)/);if(m){o.d=num(m[1]);s=s.replace(m[0],' ')}
+ m=s.match(/N\s*[º°]?\s*(\d+)/i);if(m){o.N=m[1];s=s.replace(m[0],' ')}
+ if(o.d===undefined&&o.N!==undefined){const t=s.match(/^\s*[–—\-:]?\s*(\d+(?:[.,]\d+)?)\s+(\d+)\s+(\d+(?:[.,]\d+)?)/);
+  if(t){o.d=num(t[1]);o.q=+t[2];if(o.C===undefined)o.C=num(t[3]);o.tab=true;s=''}}
+ if(o.q===undefined){m=s.match(/(\d+)\s*[xX×]?/);if(m){o.q=+m[1];s=s.replace(m[0],' ')}}
+ return o;
+}
+const isCA60=d=>d<6.3;
+function linhaInfo(o,mult){
+ const out={li:[],err:'',pc:null};
+ if(o.d===undefined||!(o.d>0)){out.err='Não achei a bitola. Ela vem depois do símbolo Ø, como em Ø 10,0.';return out}
+ const known=BIT.find(b=>Math.abs(b[0]-o.d)<.05);const d=known?known[0]:o.d;
+ if(o.N!==undefined)out.li.push(`<b>N${esc(o.N)}</b> é o nome (a posição) desta barra no projeto. Toda barra N${esc(o.N)} é igual: mesma bitola, mesmo comprimento, mesmo formato.`);
+ if(o.q)out.li.push(`<b>${o.q}</b> é a quantidade: são ${o.q} barra${o.q>1?'s':''} iguais em cada peça.`);
+ else out.li.push(o.s?'A quantidade não apareceu. Ela costuma vir antes do N (ex.: 15 N2). Sem ela, conte pelo espaçamento no desenho.':'A quantidade não apareceu na linha. Confira no desenho ou no quadro de ferros.');
+ out.li.push(`<b>Ø ${fmtF(d,1)}</b> é a bitola: barra de ${nomeD(d)}, aço ${d===6.3?'CA-50 (ou CA-60, confira no projeto)':isCA60(d)?'CA-60':'CA-50'}.${known?'':' Essa bitola não é comum: confira se não é erro de digitação.'}`);
+ if(o.s)out.li.push(`<b>c/${fmt(o.s,1)}</b> é o espaçamento: uma barra a cada ${fmt(o.s,1)} cm, medido de centro a centro. Em estribo, é a distância entre um estribo e o outro.`);
+ if(o.C){out.li.push(`<b>C=${fmt(o.C,1)}</b> é o comprimento de corte de cada barra: ${fmtF(o.C/100,2)} m, já contando as dobras e os ganchos.`);
+  if(o.C>BARCM)out.li.push('<b>Atenção:</b> é maior que a barra de 12 m. Vai precisar de emenda: confira no projeto onde ela pode ser feita e use a ferramenta Emendas.')}
+ else if(o.vari)out.li.push('<b>C variável</b> (ou corrido): cada barra tem um comprimento diferente. Veja as medidas no desenho do projeto.');
+ else out.li.push('O comprimento (C=) não apareceu. Sem ele não dá para somar o aço desta linha.');
+ o.notes.forEach(n=>out.li.push(n));
+ if(o.q&&o.C){const q=o.q*mult,tm=q*o.C/100,kg=tm*kgm(d);const per=o.C<=BARCM?Math.floor(BARCM/Math.ceil(o.C)):0;
+  out.tot=`${fmt(q,0)} barra${q>1?'s':''} × ${fmtF(o.C/100,2)} m = <b>${fmt(tm,2)} m</b> · <b>${fmt(kg,1)} kg</b>`+(per?` · cabem ${per} por barra de 12 m (sobra ${fmt((BARCM-per*Math.ceil(o.C))/100,2)} m)`:'');
+  out.pc={nm:(o.N!==undefined?'N'+o.N:'Linha')+(o.s?' c/'+fmt(o.s,1):''),d,len:o.C/100,qty:q}}
+ return out;
+}
+function projetoPieces(txt,mult){const pcs=[],rows=[];for(const line of String(txt||'').split(/\n/)){if(!/\d/.test(line))continue;const o=parseLinha(line),info=linhaInfo(o,mult);rows.push({o,info});if(info.pc)pcs.push(info.pc)}return {pcs,rows}}
+const multOf=v=>{const m=num(v);return m>=1?Math.round(m):1};
+function formProjeto(){
+ $('f-projeto').innerHTML=`<div class="fields">${TF('projeto','nome','Nome da peça','', '',{text:1,wide:1})}
+ <div class="f wide"><label for="t-projeto-txt">Linhas do projeto (uma por linha)</label><textarea id="t-projeto-txt" data-t="projeto" data-k="txt" spellcheck="false" autocapitalize="characters">${esc(tval('projeto','txt'))}</textarea>
+ <small>Pode escrever do seu jeito: N1 3Ø10 C=444, 3 N1 ø 10.0 C = 444… Também aceita a tabela do quadro de ferros: N1 10,0 3 444 (posição, bitola, quantidade e comprimento em cm).</small></div>
+ ${TF('projeto','mult','Quantas peças iguais a esta?','un','Ex.: o projeto mostra uma viga, mas são 4 vigas iguais.')}</div>
+ <div class="row" style="margin-top:14px"><button class="btn" type="button" id="pjEx">Ver exemplo</button><button class="btn" type="button" id="pjClr">Apagar</button></div>${guide('projeto')}`;
+}
+function resProjeto(){
+ const mult=multOf(tval('projeto','mult')),{pcs,rows}=projetoPieces(tval('projeto','txt'),mult);
+ if(!rows.length){$('r-projeto').innerHTML='<h2>O que quer dizer</h2><p class="muted">Digite ou cole as linhas do projeto ao lado.</p>';return}
+ let h='<h2>O que quer dizer</h2>';
+ for(const {o,info} of rows)h+=`<div class="pl${info.err?' bad':''}"><h3>${o.N!==undefined?`<em>N${esc(o.N)}</em>`:''}<span style="font-size:17px;font-family:Barlow,sans-serif;font-weight:600">${esc(o.raw)}</span></h3>${info.err?`<p class="err" style="margin:8px 0 0">${info.err}</p>`:`<ul>${info.li.map(x=>`<li>${x}</li>`).join('')}</ul>${info.tot?`<p style="margin:8px 0 0">${info.tot}</p>`:''}`}</div>`;
+ if(pcs.length){const opt=optimize(pcs),kg=opt.reduce((s,g)=>s+withMarg(g.bars)*BAR*kgm(g.d),0),liq=pcs.reduce((s,p)=>s+p.len*p.qty*kgm(p.d),0);
+  h+=`<h3 style="margin-top:16px">Para comprar${mult>1?` (${mult} peças iguais)`:''}</h3><div class="buy">${buyRows(opt)}</div>
+  <div class="tot"><div><small>Aço das barras</small><strong>${fmt(liq,1)} kg</strong></div><div><small>Comprando barras de 12 m</small><strong>${fmt(kg,1)} kg</strong></div><div><small>Arame recozido</small><strong>${fmt(Math.max(.5,liq*.02),1)} kg</strong></div></div>
+  <button class="btn pri full" id="pjAdd" type="button">+ Adicionar à lista de compras</button>
+  <details><summary>Plano de corte das barras de 12 m</summary>${cutPlan(opt)}</details>
+  <p class="muted" style="margin:10px 0 0">Inclui ${fmt(st.marg,0)}% de margem para perdas (ajuste na lista de compras).</p>`}
+ $('r-projeto').innerHTML=h;
+}
+
+// ---------- 2. Emenda, ancoragem e gancho (NBR 6118:2023, 9.3 a 9.5) ----------
+const A0T=[['20','até 20% (1 em cada 5)',1.2],['25','25% (1 em cada 4)',1.4],['33','33% (1 em cada 3)',1.6],['50','50% (metade)',1.8],['100','mais da metade',2.0]];
+function acoDe(v){const d=num(v.d);return v.aco==='auto'?(isCA60(d)?'60':'50'):v.aco}
+function ancor(v){
+ const d=num(v.d),fck=num(v.fck),aco=acoDe(v),ca60=aco==='60';
+ const eta1=ca60?1.4:2.25,fyd=(ca60?600:500)/1.15;
+ const h=num(v.h),boa=v.pos!=='cima'||(h-4<=30);
+ const eta2=boa?1:.7,eta3=d<32?1:(132-d)/100,fctd=.7*.3*Math.pow(fck,2/3)/1.4,fbd=eta1*eta2*eta3*fctd;
+ const lb=Math.max(d/4*fyd/fbd,25*d);
+ return {d,fck,aco,boa,fbd,lb};
+}
+function emendaRes(v,a){
+ const {d,lb}=a;
+ if(v.tipo==='tr'){const r=A0T.find(x=>x[0]===String(v.pct))||A0T[3],a0=r[2];return {mm:Math.max(a0*lb,.3*a0*lb,15*d,200),a0,lab:'Emenda por traspasse (barra tracionada)'}}
+ if(v.tipo==='co')return {mm:Math.max(lb,.6*lb,15*d,200),lab:'Emenda por traspasse (barra comprimida)'};
+ const al=v.gancho?.7:1;return {mm:Math.max(al*lb,.3*lb,10*d,100),al,lab:'Ancoragem'+(v.gancho?' com gancho':' reta')};
+}
+function dobras(d,aco){
+ const pino=d<20?(aco==='60'?6:5):8;const D=pino*d;
+ const o={pino,D,p90:8*d,perna90:8*d+D/2+d,p45:4*d,p180:2*d};
+ if(d<=12.5){o.ep=d<=10?3:4;o.eD=o.ep*d;o.e135=Math.max(5*d,50);o.e90=Math.max(10*d,70)}
+ return o;
+}
+function formEmenda(){
+ const v=st.t.emenda;
+ $('f-emenda').innerHTML=`<div class="fields">
+ ${TF('emenda','tipo','O que você vai fazer','','',{wide:1,sel:[['tr','Emendar barras de viga ou laje'],['co','Emendar barras de pilar'],['an','Ancorar a ponta no apoio']]})}
+ ${TF('emenda','d','Bitola','','',{sel:BITSEL(25,1)})}
+ ${TF('emenda','fck','Concreto (fck)','','Está no projeto e na nota do concreto.',{sel:[20,25,30,35,40,45,50].map(x=>[x,'C'+x])})}
+ ${TF('emenda','pos','Onde fica a barra','','',{wide:1,sel:[['baixo','Embaixo (viga, laje, sapata)'],['cima','Em cima (negativo)'],['pilar','Em pé (pilar)']]})}
+ ${v.pos==='cima'?TF('emenda','h','Altura da peça','cm','A barra de cima pega menos no concreto quando fica a mais de 30 cm do fundo.'):''}
+ ${v.tipo==='tr'?TF('emenda','pct','Barras emendadas no mesmo lugar','','Quanto mais emendas juntas, maior tem que ser cada uma.',{wide:1,sel:A0T.map(x=>[x[0],x[1]])}):''}
+ ${v.tipo==='an'?TF('emenda','gancho','A ponta tem gancho (dobra)','','',{chk:1}):''}
+ ${TF('emenda','aco','Tipo de aço','','Até 6 mm costuma ser CA-60. Acima disso, CA-50.',{sel:[['auto','Pela bitola'],['50','CA-50 (nervurado)'],['60','CA-60 (entalhado)']],wide:1})}
+ </div>${guide('emenda')}`;
+}
+function resEmenda(){
+ const v=st.t.emenda,a=ancor(v),r=emendaRes(v,a),cm=ceilCm(r.mm),dob=dobras(a.d,a.aco);
+ const kgm2=kgm(a.d);
+ let h=`<h2>${r.lab}</h2><div class="big"><b>${cm} cm</b><span>${v.tipo==='an'?'de ancoragem, medidos a partir da face do apoio':'de barra passando uma por cima da outra'}<small>≈ ${fmt(cm*10/a.d,0)} vezes a bitola · Ø ${fmtF(a.d,1)} mm · C${a.fck} · aço CA-${a.aco}</small></span></div>`;
+ h+=draw2(v,cm);
+ h+='<ul style="padding-left:20px;margin:10px 0">';
+ h+=`<li>Aderência ${a.boa?'<b>boa</b>':'<b>ruim</b> (barra de cima a mais de 30 cm do fundo): o comprimento fica maior'}.</li>`;
+ if(v.tipo==='tr')h+=`<li><b>Desencontre as emendas.</b> A norma considera no mesmo lugar as emendas que se cruzam ou cujas pontas ficam a menos de ${ceilCm(.2*r.mm)} cm uma da outra (20% da emenda).</li><li>As barras emendadas ficam encostadas ou com no máximo ${fmt(4*a.d/10,1)} cm entre elas (4 vezes a bitola).</li>`;
+ if(v.tipo==='co')h+=`<li>Em pilar, prenda as barras emendadas com estribos em toda a emenda.</li><li>Se o projeto disser que o pilar tem tração, ou der outro valor de espera, <b>vale o projeto</b>.</li>`;
+ if(v.tipo==='an')h+=v.gancho?`<li>Gancho só vale para reduzir se o concreto em volta do gancho tiver pelo menos ${fmt(3*a.d/10,1)} cm (3 vezes a bitola).</li>`:`<li>Com gancho na ponta, esse comprimento pode cair para ${ceilCm(Math.max(.7*a.lb,.3*a.lb,10*a.d,100))} cm.</li>`;
+ h+=`<li>Peso: cada emenda de ${cm} cm gasta ${fmt(cm/100*kgm2,2)} kg a mais de aço.</li></ul>`;
+ h+=`<h3>Dobras desta bitola</h3><div class="kv">
+ <div>Pino de dobra (diâmetro do pino)</div><div>${fmt(dob.D/10,1)} cm · ${dob.pino}Ø</div>
+ <div>Gancho em ângulo reto (90°): ponta reta</div><div>${fmt(dob.p90/10,1)} cm</div>
+ <div>Perna do gancho de 90°, medida por fora</div><div>${ceilCm(dob.perna90)} cm</div>
+ <div>Gancho de 135° (45° por dentro): ponta reta</div><div>${fmt(dob.p45/10,1)} cm</div>
+ <div>Gancho de 180° (meia-volta): ponta reta</div><div>${fmt(dob.p180/10,1)} cm</div></div>`;
+ if(dob.ep)h+=`<p class="muted">Se esta bitola for usada como estribo: pino de ${fmt(dob.eD/10,1)} cm (${dob.ep}Ø), ponta de ${fmt(dob.e135/10,1)} cm no gancho de 135° e ${fmt(dob.e90/10,1)} cm no de 90°.</p>`;
+ h+=`<details><summary>Tabela rápida: todas as bitolas (C${a.fck})</summary><div class="scroll"><table><thead><tr><th>Bitola</th><th class="n">Emenda tração</th><th class="n">Emenda pilar</th><th class="n">Ancoragem reta</th></tr></thead><tbody>${BIT.filter(b=>b[0]<=25).map(b=>{const vv={...v,d:b[0],aco:'auto'},aa=ancor(vv);const tr=emendaRes({...vv,tipo:'tr'},aa),co=emendaRes({...vv,tipo:'co'},aa),an=emendaRes({...vv,tipo:'an',gancho:false},aa);return `<tr><td>${nomeD(b[0])}</td><td class="n">${ceilCm(tr.mm)} cm</td><td class="n">${ceilCm(co.mm)} cm</td><td class="n">${ceilCm(an.mm)} cm</td></tr>`}).join('')}</tbody></table></div>
+ <p class="muted">Emenda de tração com ${(A0T.find(x=>x[0]===String(v.pct))||A0T[3])[1]} das barras emendadas no mesmo lugar, aderência ${a.boa?'boa':'ruim'}, aço pela bitola. Bom para imprimir e deixar na obra.</p></details>`;
+ h+=`<p class="muted" style="margin:12px 0 0">Cálculo pela NBR 6118:2023 (itens 9.3 a 9.5), considerando que a barra trabalha no limite (a favor da segurança). Se o projeto der outro comprimento, <b>vale o projeto</b>.</p>`;
+ $('r-emenda').innerHTML=h;
+}
+function draw2(v,cm){
+ const W=360,H=110,S='var(--steel)';let s='';
+ if(v.tipo==='an'){s+=`<rect x="20" y="16" width="70" height="80" fill="var(--conc)" rx="2"/><text x="55" y="60" text-anchor="middle" style="font-size:12px">apoio</text>`;
+  s+=`<line x1="90" x2="340" y1="56" y2="56" stroke="${S}" stroke-width="5" stroke-linecap="round"/><line x1="90" x2="${v.gancho?40:30}" y1="56" y2="56" stroke="${S}" stroke-width="5" stroke-linecap="round"/>${v.gancho?`<path d="M40 56 q-12 0 -12 12 v18" fill="none" stroke="${S}" stroke-width="5" stroke-linecap="round"/>`:''}`;
+  s+=`<path d="M30 30 H90" stroke="var(--acc)" stroke-width="2"/><path d="M30 25 v10 M90 25 v10" stroke="var(--acc)" stroke-width="2"/><text x="60" y="22" text-anchor="middle">${cm} cm</text>`}
+ else{s+=`<line x1="20" x2="230" y1="48" y2="48" stroke="${S}" stroke-width="5" stroke-linecap="round"/><line x1="130" x2="340" y1="62" y2="62" stroke="${S}" stroke-width="5" stroke-linecap="round" opacity=".8"/>`;
+  s+=`<path d="M130 88 H230 M130 82 v12 M230 82 v12" stroke="var(--acc)" stroke-width="2"/><text x="180" y="106" text-anchor="middle">${cm} cm</text><path d="M130 30 v50 M230 30 v50" stroke="var(--mut)" stroke-dasharray="3 3"/>`}
+ return `<svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Desenho da ${v.tipo==='an'?'ancoragem':'emenda'}">${s}</svg>`;
+}
+
+// ---------- 3. Estribo ----------
+function estriboCalc(v){
+ const x={};for(const k in v)x[k]=num(v[k]);const err=[];
+ ['b','h','c'].forEach(k=>{if(!(x[k]>0))err.push(k)});const d=x.d;
+ const a=(x.b-2*x.c)*10,b=(x.h-2*x.c)*10; // medidas externas do estribo em mm
+ if(!err.length&&(a<40||b<40))err.push('c');
+ if(err.length)return {err};
+ const ep=d<=10?3:4,D=ep*d,rc=D/2+d/2,p=v.g==='90'?Math.max(10*d,70):Math.max(5*d,50);
+ const ap=a-d,bp=b-d,loop=2*(ap+bp)-8*rc;
+ const mm=loop+(v.g==='90'?2.5:3)*Math.PI*rc+2*p;
+ const corte=ceilCm(mm);
+ const o={a,b,D,ep,p,corte,err:[]};
+ if(x.L>0&&x.s>0){o.n=Math.floor((x.L*100-2*x.c)/x.s)+1;o.q=x.q>=1?Math.round(x.q):1;o.tot=o.n*o.q;o.kg=o.tot*corte/100*kgm(d)}
+ else if(x.L>0||x.s>0){if(!(x.L>0))o.err.push('L');if(!(x.s>0))o.err.push('s')}
+ return o;
+}
+function formEstribo(){
+ $('f-estribo').innerHTML=`<div class="grp">Tamanho da peça (pilar, viga, baldrame)</div><div class="fields">
+ ${TF('estribo','b','Largura','cm')}${TF('estribo','h','Altura','cm','No pilar, o outro lado.')}
+ ${TF('estribo','c','Cobrimento','cm','Do estribo até a forma. Veja a ferramenta Cobrimento.')}
+ ${TF('estribo','d','Bitola do estribo','','',{sel:BITSEL(10,1)})}
+ ${TF('estribo','g','Tipo de gancho','','O de 135° fica com a ponta virada para dentro (45°) e é obrigatório em pilar. O de 90° nunca pode ser usado com barra lisa.',{wide:1,sel:[['135','135° (o padrão)'],['90','90° (só em viga)']]})}</div>
+ <div class="grp">Quantidade (opcional)</div><div class="fields">
+ ${TF('estribo','L','Comprimento','m','Da viga, ou altura do pilar.')}${TF('estribo','s','Espaçamento (c/)','cm','Está no projeto: c/15 = a cada 15 cm.')}
+ ${TF('estribo','q','Peças iguais','un')}</div>${guide('estribo')}`;
+}
+function resEstribo(){
+ const v=st.t.estribo,o=estriboCalc(v);badF('estribo',o.err);
+ if(o.err.length&&!o.a){$('r-estribo').innerHTML=`<h2>Estribo</h2><p class="err" style="margin-top:12px">${o.err.includes('c')?'O cobrimento não cabe na peça: confira largura, altura e cobrimento.':'Confira os campos em vermelho: use números maiores que zero.'}</p>`;return}
+ const d=num(v.d);
+ let h=`<h2>Estribo pronto: ${fmt(o.a/10,1)} × ${fmt(o.b/10,1)} cm</h2>
+ <div class="big"><b>${o.corte} cm</b><span>de comprimento de corte de cada estribo<small>Ø ${fmtF(d,1)} mm · gancho de ${v.g}° · medida por fora ${fmt(o.a/10,1)} × ${fmt(o.b/10,1)} cm</small></span></div>
+ ${drawEstribo(o,v.g)}
+ <div class="kv"><div>Medida do estribo pronto (por fora)</div><div>${fmt(o.a/10,1)} × ${fmt(o.b/10,1)} cm</div>
+ <div>Ponta reta de cada gancho</div><div>${fmt(o.p/10,1)} cm</div>
+ <div>Pino de dobra (diâmetro)</div><div>${fmt(o.D/10,1)} cm · ${o.ep}Ø</div>`;
+ if(o.n)h+=`<div>Estribos em cada peça</div><div>${o.n}</div>${o.q>1?`<div>Total (${o.q} peças)</div><div>${o.tot}</div>`:''}<div>Aço dos estribos</div><div>${fmt(o.kg,1)} kg</div>`;
+ h+='</div>';
+ if(o.n){const opt=optimize([{nm:'Estribo',d,len:o.corte/100,qty:o.tot}]);h+=`<div class="buy">${buyRows(opt)}</div><button class="btn pri full" id="esAdd" type="button">+ Adicionar à lista de compras</button>`}
+ else if(o.err.length)h+='<p class="err">Para contar os estribos, preencha o comprimento da peça e o espaçamento.</p>';
+ h+=`<p class="muted" style="margin:12px 0 0">Comprimento medido no eixo da barra, com as curvas das dobras e os dois ganchos (NBR 6118:2023, item 9.4.6). Na prática, faça um estribo de teste, confira a medida e só depois corte o resto.</p>`;
+ $('r-estribo').innerHTML=h;
+}
+function drawEstribo(o,g){
+ const W=360,H=230,sc=Math.min(150/o.a,170/o.b),w=o.a*sc,h=o.b*sc,x=(W-w)/2-40,y=(H-h)/2,S='var(--steel)',r=Math.max(4,Math.min(10,o.D*sc));
+ let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="${S}" stroke-width="5"/>`;
+ const pl=Math.min(30,Math.max(14,o.p*sc));
+ s+=g==='90'?`<path d="M${x+r} ${y} l0 ${pl}" stroke="${S}" stroke-width="5" stroke-linecap="round"/><path d="M${x} ${y+r} l${pl} 0" stroke="${S}" stroke-width="5" stroke-linecap="round"/>`
+  :`<path d="M${x+r*.6} ${y+r*.6} l${pl*.7} ${pl*.7}" stroke="${S}" stroke-width="5" stroke-linecap="round"/><path d="M${x+r*1.6} ${y+r*.2} l${pl*.55} ${pl*.85}" stroke="${S}" stroke-width="5" stroke-linecap="round"/>`;
+ s+=`<text x="${x+w/2}" y="${y+h+20}" text-anchor="middle">${fmt(o.a/10,1)} cm</text><text x="${x-10}" y="${y+h/2}" text-anchor="middle" transform="rotate(-90 ${x-10} ${y+h/2})">${fmt(o.b/10,1)} cm</text>`;
+ s+=`<text x="${x+w+20}" y="${y+18}">Corte: ${o.corte} cm</text><text x="${x+w+20}" y="${y+40}" style="fill:var(--mut)">gancho ${g}°</text><text x="${x+w+20}" y="${y+60}" style="fill:var(--mut)">ponta ${fmt(o.p/10,1)} cm</text>`;
+ return `<svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Desenho do estribo">${s}</svg>`;
+}
+
+// ---------- 4. Cobrimento (NBR 6118:2023, tabelas 6.1, 7.1 e 7.2) ----------
+const CAA=[['1','Zona rural, ou peça sempre embaixo d’água'],['2','Cidade (área urbana)'],['3','Perto do mar, ou área industrial'],['4','Respingos de maré, ou indústria química']];
+const CNOM={laje:[20,25,35,45],viga:[25,30,40,50],pilar:[25,30,40,50],solo:[30,30,40,50]};
+const CMIN=['C20','C25','C30','C40'],ACM=['0,65','0,60','0,55','0,45'],CAAN=['I (fraca)','II (moderada)','III (forte)','IV (muito forte)'];
+const ESP=[15,20,25,30,35,40,45,50];
+const PECAS=[['laje','Laje'],['viga','Viga ou cinta (fora do solo)'],['pilar','Pilar'],['solo','Em contato com o solo (sapata, bloco, baldrame)']];
+function cobCalc(v){
+ let k=num(v.caa)-1;const base=k;const brando=v.seco&&v.peca!=='solo'&&k>=1;if(brando)k--;
+ let c=CNOM[v.peca][k];if(v.rig)c-=5;
+ const esp=ESP.find(e=>e>=c)||c;
+ const cl=v.peca==='laje'?'m²':'m';const rule=v.peca==='laje'?4:v.peca==='viga'?6:v.peca==='pilar'?4:4;
+ return {k,base,brando,c,esp,cl,rule};
+}
+function formCob(){
+ const v=st.t.cobrimento;
+ $('f-cobrimento').innerHTML=`<div class="fields">
+ ${TF('cobrimento','caa','Onde fica a obra','','',{wide:1,sel:CAA})}
+ ${TF('cobrimento','peca','Tipo de peça','','',{wide:1,sel:PECAS})}
+ ${v.peca!=='solo'?TF('cobrimento','seco','Peça dentro de casa, em lugar seco, com reboco e pintura (sala, quarto, cozinha, banheiro)','','',{chk:1}):''}
+ ${TF('cobrimento','rig','O projeto pede controle rigoroso de medidas (tolerância de 5 mm)','','',{chk:1})}
+ ${TF('cobrimento','qtd',v.peca==='laje'?'Área da laje (opcional)':v.peca==='solo'?'Área das sapatas ou comprimento do baldrame (opcional)':'Comprimento total das peças (opcional)',v.peca==='laje'?'m²':v.peca==='solo'?'m² ou m':'m','Para estimar quantos espaçadores comprar.')}
+ </div>${guide('cobrimento')}`;
+}
+function resCob(){
+ const v=st.t.cobrimento,o=cobCalc(v),q=num(v.qtd);
+ let h=`<h2>Cobrimento mínimo</h2><div class="big"><b>${fmt(o.c/10,1)} cm</b><span>entre o aço (inclusive o estribo) e a forma<small>Classe de agressividade ${CAAN[o.k]}${o.brando?`, uma abaixo da ${CAAN[o.base].split(' ')[0]} por ser peça interna e seca`:''}</small></span></div>
+ <div class="kv"><div>Espaçador para comprar</div><div>${fmt(o.esp/10,1)} cm</div>
+ <div>Concreto mínimo</div><div>${CMIN[o.k]} (fck ${CMIN[o.k].slice(1)} MPa)</div>
+ <div>Relação água/cimento máxima</div><div>${ACM[o.k]}</div>
+ <div>Brita (tamanho máximo)</div><div>até ${fmt(1.2*o.c,0)} mm${1.2*o.c>=25?' (brita 1 ou 2)':' (brita 1)'}</div>`;
+ if(q>0){const n=Math.ceil(q*o.rule*1.1);h+=`<div>Espaçadores (estimativa)</div><div>${n} un</div>`}
+ h+='</div><ul style="padding-left:20px;margin:10px 0">';
+ h+=`<li>Use espaçador de plástico ou de argamassa, nunca pedaço de tijolo, madeira ou pedra.</li><li>O cobrimento também não pode ser menor que a bitola da barra mais grossa da peça.</li>`;
+ if(v.peca==='solo')h+='<li>Antes da armação, faça um lastro de concreto magro de pelo menos 5 cm no fundo da vala.</li>';
+ if(v.peca==='laje')h+='<li>Na face de cima de laje que vai receber contrapiso e piso, o projeto pode usar cobrimento menor (mínimo 1,5 cm). Siga o projeto.</li>';
+ if(v.rig)h+='<li>A redução de 5 mm só vale se o projeto pedir e se as medidas forem conferidas com rigor na obra.</li>';
+ if(q>0)h+=`<li>Estimativa de obra (não é regra da norma): ${o.rule} espaçadores por ${o.cl}, mais 10% de sobra.</li>`;
+ h+=`</ul><p class="muted" style="margin:0">Valores das tabelas 6.1, 7.1 e 7.2 da NBR 6118:2023 para concreto armado. Se o projeto pedir mais, <b>vale o projeto</b>.</p>`;
+ $('r-cobrimento').innerHTML=h;
+}
+
+// ---------- 5. Checklist ----------
+const CK=[
+ ['g','Forma e escoramento',[
+  ['f1','Forma no prumo, no nível e nas medidas do projeto'],
+  ['f2','Forma limpa (sem serragem, pregos, papel ou água parada)','Desmoldante só na forma, sem sujar o aço.'],
+  ['f3','Forma travada e escoras firmes, apoiadas em base firme'],
+  ['f4','Frestas vedadas, para a nata do concreto não vazar']]],
+ ['g','Armação (todas as peças)',[
+  ['a1','Bitolas e quantidades iguais ao projeto (N1, N2… conferidos)','Use a ferramenta Ler projeto.'],
+  ['a2','Aço limpo: sem óleo, barro, tinta ou ferrugem solta'],
+  ['a3','Espaçadores em todas as faces, na medida do cobrimento','Use a ferramenta Cobrimento.'],
+  ['a4','Nenhuma barra encostando na forma ou no chão'],
+  ['a5','Emendas no tamanho certo e desencontradas','Use a ferramenta Emendas.'],
+  ['a6','Ganchos e dobras como no projeto'],
+  ['a7','Amarração firme: a armação não se mexe ao pisar ou ao vibrar']]],
+ ['pilar','Pilares',[
+  ['p1','Esperas (arranques) no comprimento certo e no lugar certo'],
+  ['p2','Estribos no espaçamento do projeto, inclusive na região da emenda'],
+  ['p3','Estribos com gancho de 135° travando as barras de canto'],
+  ['p4','Armação no prumo e no eixo do gabarito']]],
+ ['viga','Vigas e baldrames',[
+  ['v1','Barras de baixo e de cima no lugar certo (não estão invertidas)'],
+  ['v2','Estribos no espaçamento certo (mais juntos perto dos pilares, se o projeto pedir)'],
+  ['v3','Pontas das barras ancoradas dentro do pilar ou do apoio'],
+  ['v4','Armadura de pele nas vigas com 60 cm ou mais de altura']]],
+ ['laje','Lajes',[
+  ['l1','Malha de baixo apoiada em espaçadores, não no fundo da forma'],
+  ['l2','Armadura negativa (de cima) no lugar, levantada com caranguejos'],
+  ['l3','Caminho de tábuas para ninguém pisar na negativa'],
+  ['l4','Eletrodutos e caixas presos, sem amassar a armação; furos e passagens previstos']]],
+ ['fund','Fundação',[
+  ['s1','Fundo da vala limpo e firme, com lastro de concreto magro'],
+  ['s2','Arranques dos pilares travados e no eixo certo'],
+  ['s3','Medidas da sapata ou do bloco iguais ao projeto']]],
+ ['g','Antes de lançar o concreto',[
+  ['c1','Engenheiro ou responsável conferiu e liberou'],
+  ['c2','Concreto pedido com o fck do projeto (confira na nota)'],
+  ['c3','Vibrador funcionando e equipe combinada'],
+  ['c4','Cura programada: molhar por pelo menos 7 dias']]]
+];
+const ckGroups=t=>CK.filter(g=>g[0]==='g'||t==='tudo'||g[0]===t);
+function formCk(){
+ const v=st.t.checklist;
+ let h=`<div class="fields">${TF('checklist','obra','Obra','', '',{text:1,ph:'Ex.: Casa do Sr. João'})}${TF('checklist','peca','Peça conferida','', '',{text:1,ph:'Ex.: Laje do térreo'})}
+ ${TF('checklist','tipo','Mostrar itens de','','',{wide:1,sel:[['tudo','Todas as peças'],['pilar','Pilar'],['viga','Viga ou baldrame'],['laje','Laje'],['fund','Fundação']]})}</div>`;
+ for(const [,t,its] of ckGroups(v.tipo)){h+=`<div class="ck-g">${t}</div>`;for(const [id,l,sm] of its)h+=`<label class="ck${v.on[id]?' on':''}"><input type="checkbox" data-ck="${id}"${v.on[id]?' checked':''}><span>${l}${sm?`<small>${sm}</small>`:''}</span></label>`}
+ $('f-checklist').innerHTML=h+guide('checklist');
+}
+function ckState(){const v=st.t.checklist,its=ckGroups(v.tipo).flatMap(g=>g[2].map(i=>[g[1],...i]));const ok=its.filter(i=>v.on[i[1]]);return {its,ok,pend:its.filter(i=>!v.on[i[1]])}}
+function ckText(){const v=st.t.checklist,{its,ok,pend}=ckState();const L=['*CHECKLIST ANTES DE CONCRETAR*'];if(v.obra)L.push('Obra: '+v.obra);if(v.peca)L.push('Peça: '+v.peca);L.push('Data: '+new Date().toLocaleDateString('pt-BR'),'',`Conferidos: ${ok.length} de ${its.length}`);
+ if(pend.length){L.push('','*Pendências:*');pend.forEach(i=>L.push('⚠️ '+i[2]))}else L.push('','✅ Tudo conferido.');
+ L.push('','*Conferido:*');ok.forEach(i=>L.push('✅ '+i[2]));return L.join('\n')}
+let ckConfirm=false;
+function resCk(){
+ const {its,ok,pend}=ckState(),p=its.length?Math.round(100*ok.length/its.length):0;
+ let h=`<h2>${pend.length?'Ainda falta conferir':'Tudo conferido'}</h2><div class="big"><b>${ok.length}/${its.length}</b><span>itens conferidos<small>${p}% da lista</small></span></div><div class="bar"><i style="width:${p}%"></i></div>`;
+ if(pend.length)h+=`<h3 style="margin-top:12px">Pendências (${pend.length})</h3><ul style="padding-left:20px;margin:6px 0">${pend.slice(0,40).map(i=>`<li>${esc(i[2])}</li>`).join('')}</ul><p class="muted">Não concrete com pendência. Resolva ou peça a liberação do engenheiro.</p>`;
+ else h+='<p>Pode chamar o responsável para liberar a concretagem.</p>';
+ h+=`<div class="row" style="margin-top:14px"><button class="btn pri" id="ckCopy" type="button">Copiar relatório</button><a class="btn wa" id="ckWa" href="https://wa.me/?text=${encodeURIComponent(ckText())}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn" id="ckClr" type="button">${ckConfirm?'Toque de novo para limpar':'Nova conferência'}</button></div>`;
+ $('r-checklist').innerHTML=h;
+}
+
+// ---------- 6. Bitolas ----------
+function formBit(){
+ $('conv').innerHTML=TF('bitolas','d','Bitola','','',{sel:BITSEL(0,1)})+TF('bitolas','kg','Peso','kg')+TF('bitolas','n','Barras de 12 m','un');
+}
+function resBit(){
+ const v=st.t.bitolas,d=num(v.d),kg=num(v.kg),n=num(v.n),pb=kgm(d)*BAR;let h='<div class="kv">';
+ if(kg>0)h+=`<div>${fmt(kg,1)} kg de ${nomeD(d)}</div><div>${fmt(kg/pb,1)} barras (${Math.ceil(kg/pb-1e-9)} para comprar)</div>`;
+ if(n>0)h+=`<div>${fmt(n,0)} barra${n>1?'s':''} de ${nomeD(d)}</div><div>${fmt(n*pb,1)} kg</div>`;
+ h+=`<div>Cada barra de 12 m</div><div>${fmt(pb,2)} kg</div></div>`;
+ $('convRes').innerHTML=h;
+}
+
+// ---------- navegação ----------
+const FORM={projeto:formProjeto,emenda:formEmenda,estribo:formEstribo,cobrimento:formCob,checklist:formCk,bitolas:formBit};
+const RES={projeto:resProjeto,emenda:resEmenda,estribo:resEstribo,cobrimento:resCob,checklist:resCk,bitolas:resBit};
+const FORMCHG={emenda:['tipo','pos'],cobrimento:['peca'],checklist:['tipo']};
+function renderTools(){$('tools').innerHTML=TOOLS.map(([k,l])=>`<button role="tab" id="tool-${k}" aria-selected="${k===st.view}" data-v="${k}">${TI[k]}<span>${l}</span></button>`).join('')}
+function renderHome(){$('homeGrid').innerHTML=TOOLS.slice(1).map(([k,l,d])=>`<button type="button" data-go="${k}">${TI[k]}<b>${l}</b><span>${d}</span></button>`).join('')}
+function setView(k,opt={}){
+ if(!TOOLS.some(t=>t[0]===k))k='inicio';st.view=k;save();document.body.dataset.view=k;renderTools();
+ document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+k));
+ if(k==='comprar'){renderTabs();renderForm();renderRes();renderList()}
+ else if(FORM[k]){FORM[k]();RES[k]()}
+ if(k==='bitolas')renderBit();
+ const hh=k==='comprar'?st.tab:k;if(!opt.keepHash&&location.hash!=='#'+hh)history.replaceState(null,'','#'+hh);
+ if(opt.scroll)window.scrollTo({top:0});
+}
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v,{scroll:1})});
+$('homeGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.go,{scroll:1})});
+const MAIN=document.querySelector('main');
+MAIN.addEventListener('input',e=>{const t=e.target.dataset.t,k=e.target.dataset.k;if(!t||!k)return;st.t[t][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(e.target.tagName!=='SELECT'&&e.target.type!=='checkbox')RES[t]()});
+MAIN.addEventListener('change',e=>{const t=e.target.dataset.t,k=e.target.dataset.k;
+ if(e.target.dataset.ck){const v=st.t.checklist;v.on[e.target.dataset.ck]=e.target.checked;e.target.closest('.ck').classList.toggle('on',e.target.checked);save();resCk();return}
+ if(!t||!k||(e.target.tagName!=='SELECT'&&e.target.type!=='checkbox'))return;st.t[t][k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();
+ if((FORMCHG[t]||[]).includes(k)||(t==='cobrimento'&&k==='peca')){FORM[t]();const n=$(`t-${t}-${k}`);if(n)n.focus()}RES[t]()});
+MAIN.addEventListener('click',async e=>{const id=e.target.id;
+ if(id==='pjEx'){st.t.projeto={...TDEF.projeto};save();formProjeto();resProjeto();return}
+ if(id==='pjClr'){st.t.projeto.txt='';save();formProjeto();resProjeto();$('t-projeto-txt').focus();return}
+ if(id==='pjAdd'){const v=st.t.projeto;st.list.push({id:Date.now()+''+Math.random().toString(36).slice(2,6),el:'linha',v:{nome:v.nome||'Linhas do projeto',txt:v.txt,mult:v.mult}});save();toast('Adicionado à lista de compras (em Comprar aço)');return}
+ if(id==='esAdd'){const v=st.t.estribo,o=estriboCalc(v);if(!o.tot)return;st.list.push({id:Date.now()+''+Math.random().toString(36).slice(2,6),el:'avulsa',v:{nome:`Estribos ${fmt(o.a/10,1)}×${fmt(o.b/10,1)}`,qb:0,Lb:0,db:num(v.d),qe:o.tot,be:o.a/10,he:o.b/10,de:num(v.d),corte:o.corte/100}});save();toast('Adicionado à lista de compras (em Comprar aço)');return}
+ if(id==='ckCopy'){const ok=await copyText(ckText());toast(ok?'Relatório copiado.':'Não deu para copiar. Use o botão do WhatsApp.');return}
+ if(id==='ckClr'){if(!ckConfirm){ckConfirm=true;resCk();setTimeout(()=>{ckConfirm=false;if($('ckClr'))$('ckClr').textContent='Nova conferência'},4000);return}ckConfirm=false;st.t.checklist.on={};st.t.checklist.peca='';save();formCk();resCk();toast('Checklist zerado');return}
+});
+async function copyText(txt){try{await navigator.clipboard.writeText(txt);return true}catch(err){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();return ok}}
+MAIN.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.dataset.t){e.preventDefault();const box=e.target.closest('.card');const all=[...box.querySelectorAll('input:not([type=checkbox]),select,textarea')].filter(n=>n.offsetParent);const i=all.indexOf(e.target);if(all[i+1])all[i+1].focus();else e.target.blur()}});
+
+renderHome();const h0=location.hash.slice(1);
+if(ELS[h0]&&!ELS[h0].hide){st.tab=h0;setView('comprar',{keepHash:1})}else if(TOOLS.some(t=>t[0]===h0))setView(h0,{keepHash:1});else setView(st.view);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<header>
+ <div class="wrap">
+  <div>
+   <span class="tag">APEX · acompanha o Guia Completo de Ferragens</span>
+   <h1>Kit Ferragem na Obra</h1>
+   <p>As contas da armação na palma da mão: quanto aço comprar, o que quer dizer cada linha do projeto, emenda, gancho, estribo, cobrimento e o checklist antes de concretar.</p>
+  </div>
+ </div>
+ <div class="wrap"><nav class="tools" id="tools" role="tablist" aria-label="Ferramentas"></nav></div>
+</header>
+
+<main class="wrap">
+
+<section class="view" id="v-inicio" role="tabpanel">
+ <h2 class="vh">O que você quer fazer agora?</h2>
+ <p>Escolha uma ferramenta. Tudo funciona no celular, até sem internet depois da primeira vez, e os dados ficam só no seu aparelho.</p>
+ <div class="hgrid" id="homeGrid"></div>
+ <div class="note" style="margin-top:22px">
+  <h3>Importante</h3>
+  <p style="margin:6px 0 0">O kit ajuda a <strong>conferir, comprar e executar</strong> a armação que está no projeto. Ele <strong>não dimensiona a estrutura</strong>: a bitola, a quantidade de barras e o espaçamento vêm do projeto estrutural, feito por engenheiro. Se o projeto disser uma coisa e o kit outra, <strong>vale o projeto</strong>. Na dúvida, pergunte ao engenheiro.</p>
+ </div>
+</section>
+
+<section class="view" id="v-comprar" role="tabpanel">
+ <h2 class="vh">Quanto aço comprar</h2>
+ <p>Digite as medidas da peça e a armação do projeto. O kit diz quantas barras de 12 m comprar, quanto pesam e como cortar com o menor desperdício.</p>
+ <nav class="ptabs" id="tabs" role="tablist" aria-label="Tipo de peça"></nav>
+ <div class="grid">
+  <div class="card" id="form" role="tabpanel"></div>
+  <div class="card res" id="res" aria-live="polite"></div>
+ </div>
+ <section id="lista">
+  <h2>Lista de compras da obra</h2>
+  <p class="muted">Junte todas as peças da obra aqui, inclusive as linhas lidas do projeto. O kit junta os cortes de todas elas para aproveitar as sobras e gastar menos barras.</p>
+  <div class="card" id="listCard"></div>
+ </section>
+</section>
+
+<section class="view" id="v-projeto" role="tabpanel">
+ <h2 class="vh">Ler a linha do projeto</h2>
+ <p>Copie as linhas do quadro de ferros do projeto, do jeito que estão escritas, como <strong>N1 – 3 Ø 10,0 C=444</strong>. O kit explica cada uma em português de obra e soma o aço.</p>
+ <div class="grid"><div class="card" id="f-projeto"></div><div class="card res" id="r-projeto" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-emenda" role="tabpanel">
+ <h2 class="vh">Emenda, ancoragem e gancho</h2>
+ <p>Quanto uma barra tem que passar por cima da outra na emenda, quanto ela entra no apoio e como dobrar a ponta.</p>
+ <div class="grid"><div class="card" id="f-emenda"></div><div class="card res" id="r-emenda" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-estribo" role="tabpanel">
+ <h2 class="vh">Estribo: medida, corte e dobra</h2>
+ <p>A partir do tamanho da peça e do cobrimento, o kit dá a medida do estribo pronto, o comprimento de corte, o pino da dobra e quantos estribos fazer.</p>
+ <div class="grid"><div class="card" id="f-estribo"></div><div class="card res" id="r-estribo" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-cobrimento" role="tabpanel">
+ <h2 class="vh">Cobrimento e espaçador</h2>
+ <p>Quanto de concreto tem que ficar entre o aço e a forma, de acordo com o lugar da obra e o tipo de peça, e qual espaçador comprar.</p>
+ <div class="grid"><div class="card" id="f-cobrimento"></div><div class="card res" id="r-cobrimento" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-checklist" role="tabpanel">
+ <h2 class="vh">Checklist antes de concretar</h2>
+ <p>Confira peça por peça, marque o que está certo e mande o relatório no WhatsApp para o engenheiro, o dono da obra ou a equipe.</p>
+ <div class="grid"><div class="card" id="f-checklist"></div><div class="card res" id="r-checklist" aria-live="polite"></div></div>
+</section>
+
+<section class="view" id="v-bitolas" role="tabpanel">
+ <h2 class="vh">Tabela de bitolas</h2>
+ <p>Peso do vergalhão por metro e por barra de 12 m, área de aço e equivalência em polegadas (valores nominais da NBR 7480).</p>
+ <div class="card scroll"><table id="bitTable"></table></div>
+ <div class="card" style="margin-top:16px">
+  <h3>Converter peso em barras (e o contrário)</h3>
+  <div class="fields" style="margin-top:12px" id="conv"></div>
+  <div id="convRes" aria-live="polite"></div>
+ </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">Kit Ferragem na Obra · APEX Empreendimentos · @apexempreendimentosrj<br>Material de apoio ao Guia Completo de Ferragens. Não substitui o projeto estrutural nem o acompanhamento de profissional habilitado. Os dados ficam só no seu aparelho.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<div class="mini no-print" id="mini"></div>

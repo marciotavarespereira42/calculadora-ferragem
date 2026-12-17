@@ -1,0 +1,45 @@
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding-top:18px}
+.tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:#323a3f;color:#e8ebed;padding:10px 4px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600;font-size:15px;line-height:1.15;min-height:66px;text-align:center}
+.tools button svg{width:26px;height:26px}
+.tools button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tools button[aria-selected=true] svg{color:var(--acc)}
+.view{display:none}.view.on{display:block}
+.vh{margin:0 0 6px}.vh+p{margin:0 0 16px;color:var(--mut);max-width:70ch}
+.ptabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.ptabs button{display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:600;min-height:48px}
+.ptabs button svg{width:24px;height:24px;color:var(--acc2)}
+.ptabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#1b1f22}
+.ptabs button[aria-selected=true] svg{color:#1b1f22}
+textarea{font:inherit;color:inherit;width:100%;min-height:150px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:17px;resize:vertical;outline:none}
+textarea:focus{border-color:var(--acc)}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:14px 16px;margin:12px 0}
+.big b{font:700 56px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.big span{font-weight:600;line-height:1.3}.big small{display:block;color:var(--mut);font-weight:500;font-size:14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:8px 0}
+.kv div{padding:8px 0;border-bottom:1px solid var(--line)}
+.kv div:nth-child(even){text-align:end;font-weight:700;white-space:nowrap}
+.pl{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.pl h3{font-size:21px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pl h3 em{font-style:normal;background:var(--acc);color:#1b1f22;border-radius:6px;padding:0 8px;font-size:18px}
+.pl ul{margin:6px 0 0;padding-left:20px}.pl li{margin:3px 0}
+.pl.bad{border-color:var(--err)}
+.ck-g{margin:16px 0 4px;font-weight:700;color:var(--acc2)}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;line-height:1.35}
+.ck input{width:26px;height:26px;flex:none;accent-color:var(--ok);margin:0}
+.ck small{display:block;color:var(--mut);font-size:14px}
+.ck.on>span{color:var(--mut)}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .2s}
+.guide{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:15px;line-height:1.4}
+.guide b{color:var(--acc2)}
+.hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.hgrid button{text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}
+.hgrid button svg{width:34px;height:34px;color:var(--acc2);grid-row:span 2}
+.hgrid button b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.hgrid button span{color:var(--mut);font-size:15px;line-height:1.35}
+@media(max-width:900px){.tools{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:12px}.tools button{border-radius:10px}.tools button[aria-selected=true]{background:var(--acc);color:#1b1f22}.tools button[aria-selected=true] svg{color:#1b1f22}.hgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:400px){.tools button{font-size:13px;min-height:60px}.tools button svg{width:22px;height:22px}.big b{font-size:46px}}
+@media print{.tools,.ptabs,.mini{display:none!important}}
+.chk input{flex:none}
+@media(max-width:600px){body:not([data-view=inicio]) header p{display:none}body:not([data-view=inicio]) header h1{font-size:30px}.kv{grid-template-columns:minmax(0,1fr) minmax(0,auto)}.kv div:nth-child(even){white-space:normal}}
